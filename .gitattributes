@@ -31,3 +31,7 @@
 /products-detail.html text eol=lf
 /docs/DETAIL-MAKER.md text eol=lf
 /tests/detail-maker.test.cjs text eol=lf
+
+/assets/labels/*.pdf -text
+/_tools/make_label_alignment.py text eol=lf
+/tests/labels-print.test.cjs text eol=lf

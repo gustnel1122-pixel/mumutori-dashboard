@@ -30,7 +30,8 @@ def make_labels(payload):
             p,L=_cache[key];layouts[key]=(p,L)
             desc,notes=V.describe(p,L);summaries.append({'name':p['name'],'barcode':p['code'],'layout':desc,'notes':notes})
     if not layouts:raise ValueError('상품을넣을칸을먼저골라주세요.')
-    buf=io.BytesIO();c=canvas.Canvas(buf,pagesize=(210*mm,297*mm),invariant=1)
+    buf=io.BytesIO();c=canvas.Canvas(buf,pagesize=(210*mm,297*mm),invariant=1,pdfVersion=(1,6))
+    c.setViewerPreference('PrintScaling','None')
     c.setTitle('무무토리 PP7108 라벨');c.setAuthor('무무토리');c.setSubject('실제크기100% · 여백없음해제 · 오른쪽0.7mm·위0.6mm')
     forms={}
     for i,(key,(p,L)) in enumerate(layouts.items()):

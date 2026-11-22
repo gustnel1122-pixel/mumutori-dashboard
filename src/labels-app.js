@@ -134,6 +134,7 @@ async function verifyPDF(pdf,meta,version){
 function filename(){const d=new Date(),date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('');return `무무토리_라벨_${state.meta.total}칸_${state.meta.pages}장_${date}.pdf`;}
 $('download-pdf').onclick=()=>{if(state.readyVersion!==state.version)return;const a=document.createElement('a');a.href=state.pdfUrl;a.download=filename();a.click();};
 $('print-pdf').onclick=()=>{if(state.readyVersion===state.version)window.open(state.pdfUrl,'_blank','noopener');};
+$('alignment-pdf').onclick=()=>{const url=new URL('../assets/labels/pp7108-alignment.pdf',import.meta.url);url.searchParams.set('v',document.body.dataset.build||'');window.open(url.href,'_blank','noopener');};
 function storage(){try{return window.localStorage;}catch{return null;}}
 function showRemembered(){const last=readUsed(storage());$('last-used').textContent=last?`지난번 ${last.slot}번까지 기억했어요.`:'';}
 $('remember-print').onclick=()=>{let slot=0;for(const page of state.pages)for(let s=0;s<108;s++)if(page[s])slot=s+1;if(rememberUsed(storage(),slot)){showRemembered();say(`${slot}번까지 쓴 것으로 기억했어요.`);}else say('이 브라우저에는 기억할 수 없지만 라벨은 계속 만들 수 있어요.');};

@@ -61,7 +61,8 @@ def dynamic(c,item,x,y,w,h,reverse=False):
   c.setStrokeColorRGB(.62,.62,.62);c.setLineWidth(.22/scale);c.rect(0,0,85*MM,55*MM,stroke=1,fill=0)
  c.restoreState()
 def make_pdf(items,kind,reverse=False):
- capacity=18 if kind=='sticker' else 10;pages=math.ceil(len(items)/capacity);buf=io.BytesIO();c=canvas.Canvas(buf,pagesize=(210*MM,297*MM),invariant=1)
+ capacity=18 if kind=='sticker' else 10;pages=math.ceil(len(items)/capacity);buf=io.BytesIO();c=canvas.Canvas(buf,pagesize=(210*MM,297*MM),invariant=1,pdfVersion=(1,6))
+ c.setViewerPreference('PrintScaling','None')
  c.setTitle('무무토리 가격표 '+('스티커' if kind=='sticker' else '카드 뒷면' if reverse else '카드 앞면'));c.setAuthor('무무토리')
  for pg in range(pages):
   guide=META['pages']['stickerGuide' if kind=='sticker' else 'backGuide' if reverse else 'frontGuide'];form(c,guide,0,0,210,297)
