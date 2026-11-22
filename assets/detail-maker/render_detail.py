@@ -64,7 +64,7 @@ def render_detail(payload):
         # The approved 1028 panel uses the alpha bounding box without extra padding.
         hero_pic=q.crop(q.getchannel('A').getbbox())
     paper(im,hero_pic,(70,421),(720,625),'관찰일기 - '+caption,-2,'#FAF4E6',False);tape(im,(350,403),180,-5)
-    text(im,(430,1106),f.get('hero_footer','작은 표정까지, 천천히 구경해요.'),35,'hand',anchor='mm');save(im,'01_소품관찰일기')
+    text(im,(430,1106),f.get('hero_footer','가까이서, 천천히 구경해요.'),35,'hand',anchor='mm');save(im,'01_소품관찰일기')
 
     q=images['detail'];flat=Image.new('RGBA',q.size,PAPER);flat.alpha_composite(q);flat=flat.convert('RGB')
     im=page(1320);chapter(im,1,'가까이 구경하기');text(im,(60,140),f.get('detail_title',''),78,'hand',spacing=4)

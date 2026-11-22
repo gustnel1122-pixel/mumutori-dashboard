@@ -9,6 +9,21 @@ const modulePromise=import(pathToFileURL(path.join(root,'src/detail-maker-core.m
 const zipPromise=import(pathToFileURL(path.join(root,'src/detail-maker-zip.mjs')));
 const fakeAuth=()=>{let uid='owner';return {current:()=>uid?{uid}:null,dbUrl:async p=>'https://database.invalid/'+p+'.json',setUid:v=>uid=v};};
 const product={key:'20000271',name:'고추 키링',price:'3000',barcodes:['20000271']};
+test('새 상품 기본 글은 오늘 공통 안내를 쓰고 저장된 글은 그대로 보존한다',async()=>{
+ const m=await modulePromise,defaults=m.defaultFields(product);
+ assert.doesNotMatch(JSON.stringify(defaults),/자수|표정/);
+ assert.equal(defaults.detail_note,'가까이서 천천히 살펴봐요.\n봉제 모양은 제품마다 조금씩 다를 수 있어요.');
+ const saved={...defaults,caption:'매운 표정',detail_note:'봉제와 자수를 자세히 살펴봐요.\n봉제 · 자수 모양은 제품마다 조금씩 다를 수 있어요.'};
+ const restored=m.cleanFields({...m.defaultFields(product),...saved});assert.deepEqual(restored,saved);
+ assert.deepEqual(m.cloudDocument({key:product.key,fields:restored},'owner').fields,saved);
+});
+test('관찰일기 안내는 두 단어를 함께 알려 주며 글을 고치거나 저장을 막지 않는다',async()=>{
+ const m=await modulePromise;
+ for(const [caption,messages] of [['',[]],['그냥 빵이다',[]],['자수',['자수는 쓰지 않아요']],['매운 표정',['표정은 되도록 빼요']],['자수 표정',['자수는 쓰지 않아요','표정은 되도록 빼요']]]){
+  assert.deepEqual(m.captionGuidance(caption),messages);
+  assert.equal(m.cleanFields({...m.defaultFields(product),caption}).caption,caption);
+ }
+});
 test('상세 목록은 기존 상품 읽기만 사용하고 원가와 사진을 버린다',async()=>{
  const m=await modulePromise,auth=fakeAuth(),calls=[];
  const rows=await m.readDetailCatalog({auth,rules:{},fetchImpl:async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify({products:[{id:'p1',name:'고추 키링',sale:{barcode:'20000271',storePrice:3000,decision:'판매'},unitCost:9876543,imageData:'https://seller.invalid/raw.jpg',goods:{stock:66}}]}));}});
