@@ -22,3 +22,12 @@
 
 /src/catalog-groups.* text eol=lf
 /tests/catalog-groups.test.cjs text eol=lf
+
+/assets/detail-maker/*.py text eol=lf
+/assets/detail-maker/*.json text eol=lf
+/assets/detail-maker/*.ttf -text
+/assets/detail-maker/*.png -text
+/src/detail-maker* text eol=lf
+/products-detail.html text eol=lf
+/docs/DETAIL-MAKER.md text eol=lf
+/tests/detail-maker.test.cjs text eol=lf

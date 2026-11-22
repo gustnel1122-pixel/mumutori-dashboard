@@ -1,0 +1,50 @@
+{
+  "template": "C4 가 / 0315 + 1028 고추",
+  "thumbnail_parameters": [
+    -2.5,
+    -4,
+    -6,
+    4,
+    22
+  ],
+  "assets": {
+    "thumbnail_template.py": {
+      "ast_sha256": "d61748876d02fb7c473d8779111f75f6df8a0d8002f6606b3f18d6ccf19dbca6",
+      "functions": [
+        "fit",
+        "cover",
+        "make"
+      ]
+    },
+    "detail_template.py": {
+      "ast_sha256": "29be5c16c59b6d98a0b633ac519c70a48834678fd9cb496e0302be121bd1df8a",
+      "functions": [
+        "font",
+        "text",
+        "page",
+        "chapter",
+        "tape",
+        "logo",
+        "paper",
+        "circle",
+        "save"
+      ]
+    },
+    "hand.ttf": {
+      "sha256": "6f0d1ab29c7894010dc88831fb7a0a51edb79136e450344183de5b1a8b52bd43",
+      "bytes": 3201664
+    },
+    "body.ttf": {
+      "sha256": "a5fc4140a334ac3dec8076721daa713c22d5af01f7d12d8de80ea4e1262c2e2e",
+      "bytes": 2787060
+    },
+    "bold.ttf": {
+      "sha256": "d6598cd8f336402e9fdbdf1b9dec18da4934d5904c4c62827006796a229a395b",
+      "bytes": 2844492
+    },
+    "logo.png": {
+      "sha256": "9fe20f97123095cc2abf73cd1c63312b9bda8e0fac1755a4cdeb687f3f23b2d9",
+      "bytes": 271587
+    }
+  }
+}
