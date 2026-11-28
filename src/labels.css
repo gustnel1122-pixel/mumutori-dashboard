@@ -5,3 +5,16 @@
 .variant-picker{margin:17px 0;padding:14px 0;border-top:2px solid var(--green);border-bottom:1px solid var(--line)}.variant-heading{display:flex;justify-content:space-between;gap:8px;align-items:start}.variant-heading h3{font-size:14px;line-height:1.6;margin:0}.variant-heading button{font-size:11px;padding:5px 8px}.variant-picker p{font-size:11px;color:var(--muted);line-height:1.7}.variant-picker #label-variant-options{display:grid;gap:6px;max-height:270px;overflow:auto}.variant-picker button[aria-pressed=true]{border:2px solid var(--green);background:var(--mint)}
 
 .print-size-guide{display:grid;gap:8px;background:#fff9e9;border:1px solid #ddcc9c;border-radius:6px;padding:15px!important;margin:7px 0!important;line-height:1.7}.export-panel .print-size-guide strong{font-size:16px;color:#543822}.print-size-guide span{font-size:12px;color:#56634f}.export-actions{align-items:center}@media(max-width:760px){.export-panel .print-size-guide strong{font-size:14px}.print-size-guide span{font-size:11px}}
+
+.print-position{margin:14px 0 20px;padding:16px 18px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--green);border-radius:8px}
+.print-position-controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.print-position-heading{flex:1 1 225px}
+.print-position-heading h2{margin:0 0 4px;font-size:17px}
+.print-position p{margin:8px 0 0;font-size:13px;line-height:1.55}
+.print-position #print-position-value{margin:0;color:var(--green);font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.print-position-axis,.print-position-actions{display:flex;gap:6px}
+.print-position button{font-size:13px;white-space:nowrap}
+.print-position p.print-position-guide{margin-top:12px;padding-top:9px;border-top:1px solid var(--line);font-weight:650}
+.print-position #print-position-storage{color:var(--red)}
+@media(max-width:760px){.print-position{padding:12px}.print-position-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.print-position-heading,.print-position-axis,.print-position-actions{grid-column:1/-1}.print-position button{flex:1}}
+@media print{.print-position{display:none}}

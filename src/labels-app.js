@@ -1,10 +1,20 @@
 import {catalogRows,rowMembers,rowMatches} from './catalog-groups.mjs';
-import {initPricetags} from './pricetags-app.js?v=groups20261122';
+import {initPricetags} from './pricetags-app.js?v=printPosition20261128';
+import {initPrintPosition} from './print-position.mjs';
 import {current,onAuth,signIn,dbUrl} from './fbauth.js?v=access20261028';
 import {SHEET,SIZE,newSheet,clonePages,rangeSelection,fillFrom,stats,labelErrors,toEngine,readCatalog,readUsed,rememberUsed} from './labels-core.mjs';
 const $=id=>document.getElementById(id);
-const priceMaker=initPricetags();
 const state={pages:[newSheet()],locked:[0],page:0,selected:new Set(),catalog:[],candidate:null,history:[],version:0,readyVersion:-1,pdf:null,bytes:null,meta:null,decoded:null,pdfUrl:null,worker:null,busy:false,user:'',loaded:false,rendering:false,openGroup:null};
+const priceMaker=initPricetags(()=>printPosition());
+let nextAlignmentId=0,activeAlignmentId=null;
+const printPosition=initPrintPosition(storage(),()=>{
+ activeAlignmentId=null;
+ $('alignment-pdf').disabled=false;
+ $('alignment-status').hidden=true;
+ priceMaker.positionChanged();
+ clearPdf();
+ changed();
+});
 let rules,groupRules,timer,searchTimer,toastTimer,authSequence=0,paintSequence=0;
 const fields=['name','barcode','material','origin','age','seller','sellerRole','originWord'];
 const say=text=>{$('label-toast').textContent=text;$('label-toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('label-toast').hidden=true,3500);};
@@ -84,16 +94,26 @@ $('label-form').onsubmit=e=>{e.preventDefault();if(!state.selected.size)return s
 for(const k of fields)$('field-'+k).addEventListener('input',()=>validateForm());
 $('field-origin').addEventListener('change',()=>{const domestic=['대한민국','한국'].includes($('field-origin').value.trim());$('field-sellerRole').value=domestic?'판매원':'수입·판매원';$('field-originWord').value=domestic?'제조국':'원산지';});
 $('fill-range').onclick=()=>{const p=formValue();validateForm();const start=+$('fill-start').value,count=+$('fill-count').value;try{const next=fillFrom(state.pages,state.page,start,count,p,state.locked);checkpoint();const end=state.page*108+start-1+count;state.pages=next;while(state.locked.length<next.length)state.locked.push(0);state.page=Math.floor((end-1)/108);state.selected=new Set();$('fill-start').value=end%108+1;changed();mobileMode(false);say(`${count}칸을 이어 넣었어요.`);}catch(e){say(e.message);}};
-function initWorker(){if(state.worker)return state.worker;const url=new URL('./labels-worker.js',import.meta.url);url.searchParams.set('v',document.body.dataset.build||'');const w=new Worker(url);w.onmessage=receive;w.onerror=()=>{state.busy=false;state.worker?.terminate();state.worker=null;$('render-status').textContent='라벨 도구를 불러오지 못했어요. 연결을 확인하고 칸을 다시 넣어 주세요.';};state.worker=w;return w;}
+function initWorker(){if(state.worker)return state.worker;const url=new URL('./labels-worker.js',import.meta.url);url.searchParams.set('v',document.body.dataset.build||'');const w=new Worker(url);w.onmessage=receive;w.onerror=()=>{state.busy=false;state.rendering=false;state.worker?.terminate();state.worker=null;$('render-status').textContent='라벨 도구를 불러오지 못했어요. 연결을 확인하고 칸을 다시 넣어 주세요.';if(activeAlignmentId!==null)finishAlignment('시험지를 만들지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.');};state.worker=w;return w;}
 async function generate(){
  const st=stats(state.pages);if(!state.user||!st.total||st.invalid||state.busy)return;
  state.busy=true;state.rendering=true;$('render-status').textContent='라벨 도구를 준비하고 있어요.';$('decode-status').textContent='';
- initWorker().postMessage({id:state.version,pages:state.pages.map(p=>p.map(v=>v?toEngine(v):null))});
+ initWorker().postMessage({id:state.version,offset:printPosition(),pages:state.pages.map(p=>p.map(v=>v?toEngine(v):null))});
 }
 let pdfjsPromise;
 async function pdfjs(){const lib=await(pdfjsPromise??=import('../assets/vendor/labels/pdf.min.mjs'));lib.GlobalWorkerOptions.workerSrc=new URL('../assets/vendor/labels/pdf.worker.min.mjs',import.meta.url).href;return lib;}
 async function receive(event){
- const r=event.data;if(r.type==='status'){if(state.busy)$('render-status').textContent=r.text;return;}
+ const r=event.data;
+ if(r.alignment){
+  if(r.id!==activeAlignmentId)return;
+  if(r.type==='error'){finishAlignment('시험지를 만들지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.');return;}
+  const url=URL.createObjectURL(new Blob([r.bytes],{type:'application/pdf'}));
+  const link=document.createElement('a');link.href=url;link.download='PP7108_위치_맞춤_시험지_A4.pdf';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  finishAlignment('지금 위치를 반영한 A4 시험지를 내려받았어요.');
+  return;
+ }
+ if(r.type==='status'){if(state.busy)$('render-status').textContent=r.text;return;}
  state.busy=false;state.rendering=false;if(r.id!==state.version){generate();return;}
  if(r.type==='error'){$('render-status').textContent=r.message||'라벨을 만들지 못했어요. 내용을 확인해 주세요.';$('decode-status').textContent='';return;}
  if(r.type!=='result'||!state.user)return;
@@ -123,7 +143,9 @@ async function verifyPDF(pdf,meta,version){
   const page=await pdf.getPage(pi+1),vp=page.getViewport({scale:300/72}),full=document.createElement('canvas');full.width=Math.ceil(vp.width);full.height=Math.ceil(vp.height);await page.render({canvasContext:full.getContext('2d'),viewport:vp}).promise;
   for(const c of meta.cells.filter(c=>c.page===pi)){
    if(version!==state.version)return {available:true,passed,total:meta.total,stale:true};
-   const row=Math.floor(c.slot/9),col=c.slot%9,scale=300/25.4,x=(15.7+col*22.5-10.7)*scale,y=(24.15+row*22.5-10.7)*scale,w=Math.round(21.4*scale),crop=document.createElement('canvas');crop.width=crop.height=w;crop.getContext('2d').drawImage(full,Math.round(x),Math.round(y),w,w,0,0,w,w);
+   const row=Math.floor(c.slot/SHEET.columns),col=c.slot%SHEET.columns,scale=300/25.4;
+   const x=(SHEET.cx+col*SHEET.pitch+meta.offset.x-10.7)*scale,y=(SHEET.cy+row*SHEET.pitch+meta.offset.y-10.7)*scale;
+   const w=Math.round(21.4*scale),crop=document.createElement('canvas');crop.width=crop.height=w;crop.getContext('2d').drawImage(full,Math.round(x),Math.round(y),w,w,0,0,w,w);
    try{const rgba=crop.getContext('2d').getImageData(0,0,w,w).data,gray=new Uint8ClampedArray(w*w);for(let i=0,j=0;i<gray.length;i++,j+=4)gray[i]=(rgba[j]+2*rgba[j+1]+rgba[j+2])/4;const bitmap=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(gray,w,w)));const found=reader.decode(bitmap,hints);if(found.getText()===c.barcode)passed++;else failed.push(c);}catch{failed.push(c);}finally{reader.reset();}
    $('decode-status').textContent=`${meta.total}칸 중 ${passed}칸 읽힘`;
    if((passed+failed.length)%20===0)await new Promise(resolve=>setTimeout(resolve,0));
@@ -134,11 +156,17 @@ async function verifyPDF(pdf,meta,version){
 function filename(){const d=new Date(),date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('');return `무무토리_라벨_${state.meta.total}칸_${state.meta.pages}장_${date}.pdf`;}
 $('download-pdf').onclick=()=>{if(state.readyVersion!==state.version)return;const a=document.createElement('a');a.href=state.pdfUrl;a.download=filename();a.click();};
 $('print-pdf').onclick=()=>{if(state.readyVersion===state.version)window.open(state.pdfUrl,'_blank','noopener');};
-$('alignment-pdf').onclick=()=>{const url=new URL('../assets/labels/pp7108-alignment.pdf',import.meta.url);url.searchParams.set('v',document.body.dataset.build||'');window.open(url.href,'_blank','noopener');};
+function alignmentStatus(text){const status=$('alignment-status');status.textContent=text;status.hidden=false;}
+function finishAlignment(text){activeAlignmentId=null;$('alignment-pdf').disabled=false;alignmentStatus(text);}
+$('alignment-pdf').onclick=()=>{
+ activeAlignmentId=++nextAlignmentId;$('alignment-pdf').disabled=true;
+ alignmentStatus('지금 위치로 시험지를 만들고 있어요.');
+ initWorker().postMessage({id:activeAlignmentId,alignment:true,offset:printPosition()});
+};
 function storage(){try{return window.localStorage;}catch{return null;}}
 function showRemembered(){const last=readUsed(storage());$('last-used').textContent=last?`지난번 ${last.slot}번까지 기억했어요.`:'';}
 $('remember-print').onclick=()=>{let slot=0;for(const page of state.pages)for(let s=0;s<108;s++)if(page[s])slot=s+1;if(rememberUsed(storage(),slot)){showRemembered();say(`${slot}번까지 쓴 것으로 기억했어요.`);}else say('이 브라우저에는 기억할 수 없지만 라벨은 계속 만들 수 있어요.');};
-function wipe(){priceMaker.reset();++authSequence;state.user='';state.loaded=false;state.catalog=[];state.candidate=null;state.openGroup=null;$('label-variants').hidden=true;$('label-variant-options').replaceChildren();state.pages=[newSheet()];state.locked=[0];state.selected.clear();state.history=[];state.version++;state.readyVersion=-1;state.worker?.terminate();state.worker=null;state.busy=false;state.rendering=false;clearPdf();$('label-workspace').hidden=true;for(const k of fields)$('field-'+k).value='';$('product-results').replaceChildren();}
+function wipe(){priceMaker.reset();++authSequence;state.user='';state.loaded=false;state.catalog=[];state.candidate=null;state.openGroup=null;$('label-variants').hidden=true;$('label-variant-options').replaceChildren();state.pages=[newSheet()];state.locked=[0];state.selected.clear();state.history=[];state.version++;state.readyVersion=-1;state.worker?.terminate();state.worker=null;if(activeAlignmentId!==null)finishAlignment('위치 맞춤 시험지 단추를 다시 눌러 주세요.');state.busy=false;state.rendering=false;clearPdf();$('label-workspace').hidden=true;for(const k of fields)$('field-'+k).value='';$('product-results').replaceChildren();}
 function authMessage(text,button,action){const root=$('auth-status');root.replaceChildren();const p=document.createElement('p');p.textContent=text;root.append(p);if(button){const b=document.createElement('button');b.textContent=button;b.onclick=async()=>{b.disabled=true;try{await action();}catch{$('auth-status').firstChild.textContent='연결하지 못했어요. 다시 시도해 주세요.';b.disabled=false;}};root.append(b);}root.hidden=false;}
 onAuth(async user=>{
  if(!user?.uid){wipe();authMessage('운영홈에서 쓰는 계정으로 로그인해 주세요.','Google 로그인',signIn);return;}

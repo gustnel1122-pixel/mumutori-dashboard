@@ -1,5 +1,8 @@
 """Browser-only adapter. Original v6 solve/draw functions are kept unchanged."""
-import io,json,hashlib
+import io,json
+from pathlib import Path
+from print_position import offsets
+from alignment_sheet import make_sheet
 from reportlab.pdfgen import canvas
 from reportlab.lib.units import mm
 import rlkit as R
@@ -7,11 +10,12 @@ import make_round_label_offset as V
 _keys={'A','G','NB','NEB','NR','B','M'}
 R.FONT_FILES={k:v for k,v in R.FONT_FILES.items() if k in _keys}
 R.FALLBACK={k:v for k,v in R.FALLBACK.items() if k in _keys and v in _keys}
-R.load_fonts('/home/pyodide/round_label_v6/fonts');R.DIGIT_FK=V.FONT['digits']
+R.load_fonts(Path(__file__).with_name('fonts'));R.DIGIT_FK=V.FONT['digits']
 R.SHEET['CX0']=15.7;R.SHEET['CY0']=24.15
 _cache={}
 def make_labels(payload):
     job=json.loads(payload);pages=job['pages']
+    dx,dy=offsets(job)
     if not isinstance(pages,list) or not 1<=len(pages)<=100:raise ValueError('라벨 장수를 확인해 주세요.')
     layouts={};codes=[];summaries=[]
     for page in pages:
@@ -39,10 +43,14 @@ def make_labels(payload):
     for pi,page in enumerate(pages):
         for slot,raw in enumerate(page):
             if raw is None:continue
-            row,col=divmod(slot,9);x=15.7+col*22.5;y=297-(24.15+row*22.5)
+            row,col=divmod(slot,9);x=15.7+col*22.5+dx;y=297-(24.15+row*22.5+dy)
             key=json.dumps(raw,sort_keys=True,ensure_ascii=False)
             c.saveState();c.translate(x*mm,y*mm);c.doForm(forms[key]);c.restoreState()
             codes.append({'page':pi,'slot':slot,'barcode':str(raw['바코드'])})
         c.showPage()
     c.save()
-    return buf.getvalue(),json.dumps({'cells':codes,'layouts':summaries,'pages':len(pages),'total':len(codes),'blank':len(pages)*108-len(codes)},ensure_ascii=False)
+    return buf.getvalue(),json.dumps({'cells':codes,'offset':{'x':dx,'y':dy},'layouts':summaries,'pages':len(pages),'total':len(codes),'blank':len(pages)*108-len(codes)},ensure_ascii=False)
+
+
+def make_alignment(payload):
+    return make_sheet(*offsets(json.loads(payload)))[0]

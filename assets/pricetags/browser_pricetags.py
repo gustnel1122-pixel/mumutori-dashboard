@@ -1,5 +1,6 @@
 """v3d vector forms plus the original v3b typography for local browser edits."""
 import io,json,math
+from print_position import offsets
 from pathlib import Path
 from reportlab.pdfgen import canvas
 from reportlab.pdfbase import pdfmetrics
@@ -60,11 +61,14 @@ def dynamic(c,item,x,y,w,h,reverse=False):
  if item['kind']=='sticker':
   c.setStrokeColorRGB(.62,.62,.62);c.setLineWidth(.22/scale);c.rect(0,0,85*MM,55*MM,stroke=1,fill=0)
  c.restoreState()
-def make_pdf(items,kind,reverse=False):
+def make_pdf(items,kind,reverse=False,*,offset=(0,0)):
  capacity=18 if kind=='sticker' else 10;pages=math.ceil(len(items)/capacity);buf=io.BytesIO();c=canvas.Canvas(buf,pagesize=(210*MM,297*MM),invariant=1,pdfVersion=(1,6))
  c.setViewerPreference('PrintScaling','None')
  c.setTitle('무무토리 가격표 '+('스티커' if kind=='sticker' else '카드 뒷면' if reverse else '카드 앞면'));c.setAuthor('무무토리')
+ dx,dy=offset
  for pg in range(pages):
+  c.saveState()
+  if dx or dy:c.translate(dx*MM,-dy*MM)
   guide=META['pages']['stickerGuide' if kind=='sticker' else 'backGuide' if reverse else 'frontGuide'];form(c,guide,0,0,210,297)
   batch=items[pg*capacity:(pg+1)*capacity]
   for i,item in enumerate(batch):
@@ -80,10 +84,11 @@ def make_pdf(items,kind,reverse=False):
    for x in [20,105,190]:c.line(x*MM,(297-(12+55*rows+1))*MM,x*MM,(297-(12+55*rows+2.5))*MM)
    for yy in [12+55*i for i in range(rows+1)]:
     for a,b in [(17,19),(191,193)]:c.line(a*MM,(297-yy)*MM,b*MM,(297-yy)*MM)
+  c.restoreState()
   c.showPage()
  c.save();return buf.getvalue()
 def make_pricetags(payload):
- items=json.loads(payload)['items']
+ job=json.loads(payload);items=job['items'];offset=offsets(job)
  if not items or len(items)>300:raise ValueError('가격표는1~300개를 담아 주세요.')
  shapes={}
  for item in items:
@@ -91,6 +96,6 @@ def make_pricetags(payload):
   key=str(item.get('productId',''));shapes.setdefault(key,set()).add(item['kind']);validate(item)
  if any(len(k)>1 for k in shapes.values()):raise ValueError('같은 상품이 카드와 스티커에 모두 담겼어요.')
  cards=[p for p in items if p['kind']=='card'];stickers=[p for p in items if p['kind']=='sticker'];out=[]
- if cards:out.extend([('front',make_pdf(cards,'card')),('back',make_pdf(cards,'card',True))])
- if stickers:out.append(('sticker',make_pdf(stickers,'sticker')))
+ if cards:out.extend([('front',make_pdf(cards,'card',offset=offset)),('back',make_pdf(cards,'card',True,offset=offset))])
+ if stickers:out.append(('sticker',make_pdf(stickers,'sticker',offset=offset)))
  return out
