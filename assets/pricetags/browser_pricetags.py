@@ -1,6 +1,7 @@
 """v3d vector forms plus the original v3b typography for local browser edits."""
 import io,json,math
 from print_position import offsets
+from itertools import product
 from pathlib import Path
 from reportlab.pdfgen import canvas
 from reportlab.pdfbase import pdfmetrics
@@ -61,21 +62,23 @@ def dynamic(c,item,x,y,w,h,reverse=False):
  if item['kind']=='sticker':
   c.setStrokeColorRGB(.62,.62,.62);c.setLineWidth(.22/scale);c.rect(0,0,85*MM,55*MM,stroke=1,fill=0)
  c.restoreState()
-def make_pdf(items,kind,reverse=False,*,offset=(0,0)):
+def make_pdf(items,kind,*,offset=(0,0)):
  capacity=18 if kind=='sticker' else 10;pages=math.ceil(len(items)/capacity);buf=io.BytesIO();c=canvas.Canvas(buf,pagesize=(210*MM,297*MM),invariant=1,pdfVersion=(1,6))
  c.setViewerPreference('PrintScaling','None')
- c.setTitle('무무토리 가격표 '+('스티커' if kind=='sticker' else '카드 뒷면' if reverse else '카드 앞면'));c.setAuthor('무무토리')
+ title = '카드 앞·뒤' if kind == 'card' else '스티커'
+ c.setTitle('무무토리 가격표 '+title);c.setAuthor('무무토리')
  dx,dy=offset
- for pg in range(pages):
+ sides = (False, True) if kind == 'card' else (False,)
+ for pg, back in product(range(pages), sides):
   c.saveState()
   if dx or dy:c.translate(dx*MM,-dy*MM)
-  guide=META['pages']['stickerGuide' if kind=='sticker' else 'backGuide' if reverse else 'frontGuide'];form(c,guide,0,0,210,297)
+  guide=META['pages']['stickerGuide' if kind=='sticker' else 'backGuide' if back else 'frontGuide'];form(c,guide,0,0,210,297)
   batch=items[pg*capacity:(pg+1)*capacity]
   for i,item in enumerate(batch):
    w,h=(60,55*60/85) if kind=='sticker' else (85,55)
    x,y=(10+(i%3)*65,20+(i//3)*(h+5)) if kind=='sticker' else (20+(i%2)*85,12+(i//2)*55)
    known=exact(item)
-   if reverse:form(c,META['pages']['back'],x,y,w,h)
+   if back:form(c,META['pages']['back'],x,y,w,h)
    elif known:form(c,known['page'],x,y,w,h)
    else:dynamic(c,item,x,y,w,h)
   if kind=='card':
@@ -96,6 +99,6 @@ def make_pricetags(payload):
   key=str(item.get('productId',''));shapes.setdefault(key,set()).add(item['kind']);validate(item)
  if any(len(k)>1 for k in shapes.values()):raise ValueError('같은 상품이 카드와 스티커에 모두 담겼어요.')
  cards=[p for p in items if p['kind']=='card'];stickers=[p for p in items if p['kind']=='sticker'];out=[]
- if cards:out.extend([('front',make_pdf(cards,'card',offset=offset)),('back',make_pdf(cards,'card',True,offset=offset))])
+ if cards:out.append(('card',make_pdf(cards,'card',offset=offset)))
  if stickers:out.append(('sticker',make_pdf(stickers,'sticker',offset=offset)))
  return out
