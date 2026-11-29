@@ -1,5 +1,5 @@
 import {catalogRows,rowMembers,rowMatches} from './catalog-groups.mjs';
-import {initPricetags} from './pricetags-app.js?v=printPosition20261128';
+import {initPricetags} from './pricetags-app.js?v=cardDuplex20261129';
 import {initPrintPosition} from './print-position.mjs';
 import {current,onAuth,signIn,dbUrl} from './fbauth.js?v=access20261028';
 import {SHEET,SIZE,newSheet,clonePages,rangeSelection,fillFrom,stats,labelErrors,toEngine,readCatalog,readUsed,rememberUsed} from './labels-core.mjs';
