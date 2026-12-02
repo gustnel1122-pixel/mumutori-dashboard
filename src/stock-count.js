@@ -1,5 +1,7 @@
 import { dbUrl, current, onAuth, signIn } from './fbauth.js?v=access20261028';
-import { calculateCount, countsOnDay, koreaMinute, saveCountEntry } from './stock-count-core.mjs';
+
+const { calculateCount, countsOnDay, koreaMinute, saveCountEntry } =
+  await import('./stock-count-core.mjs' + new URL(import.meta.url).search);
 
 const get = id => document.getElementById('stock-count-' + id);
 const workspace = get('workspace');
