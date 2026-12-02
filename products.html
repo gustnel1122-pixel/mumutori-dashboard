@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mumutori-letter-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com wss://*.asia-southeast1.firebasedatabase.app; frame-src 'self' https://mumutori-letter.firebaseapp.com https://accounts.google.com; object-src 'none'; form-action 'none'; base-uri 'self'"><title>상품 관리 v5</title>
-  <link rel="stylesheet" href="preview-v5/styles.css?v=8981eeb93765">
-<link rel="stylesheet" href="src/stock-count.css?v=8981eeb93765"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=8981eeb93765"><script src="src/pwa.js?v=8981eeb93765" defer></script></head>
-<body data-build="8981eeb93765">
+  <link rel="stylesheet" href="preview-v5/styles.css?v=f7cf5394cd17">
+<link rel="stylesheet" href="src/stock-count.css?v=f7cf5394cd17"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=f7cf5394cd17"><script src="src/pwa.js?v=f7cf5394cd17" defer></script></head>
+<body data-build="f7cf5394cd17">
 <div id="fresh-status" role="status">접근 권한을 확인하고 있어요.</div><div id="fresh-protected" hidden>
   <header class="band"><div class="wrap">
     <h1>상품 관리</h1>
@@ -20,12 +20,62 @@
   </div></header>
   <main class="main"><div class="wrap layout"><div class="preview-content">
     <section id="view-p" role="tabpanel" aria-labelledby="tab-p" aria-description="접힌 상품 줄에서 판매가와 현 재고를 확인할 수 있어요.">
-      <details class="count-page count-embedded" id="stock-actions"><summary>실사 기록 · POS 미등록 판매</summary>    <div class="count-status" id="stock-count-status" role="status">로그인 상태를 확인하고 있어요.</div>
+      <div id="sale-filters" class="sale-filters"></div><div id="settings-panel"></div><div class="filters" id="filters"></div>
+      <div class="product-list-toolbar">
+        <div class="summary" id="sum-p"></div>
+        <div class="product-list-actions" id="stock-actions"><button class="btn" type="button" data-stock-record="count" aria-haspopup="dialog">실사 기록</button>
+          <button class="btn" type="button" data-stock-record="manual" aria-haspopup="dialog">POS 미등록 판매</button></div>
+      </div>
+      <p id="product-error" role="alert"></p><div class="grid" id="grid-p"></div>
+    </section>
+    <section id="view-s" role="tabpanel" aria-labelledby="tab-s" hidden>
+      <div class="summary" id="sum-s"></div><div class="grid" id="grid-s"></div>
+      <div class="box form-box"><h3>세트 만들기</h3>
+        <form class="form" id="setform">
+          <label>세트 이름 <input type="text" id="sf-name" required maxlength="80" placeholder="세트 이름"></label>
+          <fieldset id="sf-items"><legend>구성품 고르기</legend></fieldset>
+          <fieldset id="sf-pack"><legend>포장 부자재 고르기</legend></fieldset>
+          <label>세트 판매가 <input type="number" id="sf-price" min="0" step="1" required> 원</label>
+          <div class="calc" id="sf-calc" aria-live="polite"></div>
+          <div class="hint">구성품의 재고를 기준으로 만들 수 있는 수량을 계산합니다. 실제 재고는 바뀌지 않아요.</div>
+          <div><button class="btn pri" type="submit">세트 추가</button></div>
+        </form>
+      </div>
+    </section>
+    <section id="view-m" role="tabpanel" aria-labelledby="tab-m" hidden>
+      <div class="summary" id="sum-m"></div><div class="tablewrap"><table id="tbl-m"></table></div>
+      <form class="box form form-box" id="mform"><h3 id="material-title">새 부자재 등록</h3>
+        <div class="material-fields">
+          <label>이름 <input type="text" id="mf-name" maxlength="80" required></label>
+          <label>종류 <select id="mf-kind"><option value="unknown" disabled>확인 필요</option><option value="item">상품에 붙음</option><option value="pack">포장</option></select></label>
+          <label>단가 <input type="number" id="mf-price" min="0" step="0.01"></label>
+          <label>단가 통화 <select id="mf-currency"><option value="" disabled>통화 확인 필요</option><option value="KRW" selected>원 (KRW)</option><option value="CNY">위안 (CNY)</option></select></label>
+          <label>재고 <input type="number" id="mf-stock" min="0" step="1"></label>
+          <label>부족 기준 <input type="number" id="mf-min" min="0" step="1"></label>
+          <label>사진 <input type="file" id="mf-photo" accept="image/png,image/jpeg,image/webp" aria-label="부자재 대표 사진 선택"></label>
+          <span class="thumb" id="mf-photo-preview" aria-hidden="true"></span>
+          <button class="btn pri" id="material-submit" type="submit">등록</button>
+          <button class="btn" id="material-cancel" type="button" hidden>수정 취소</button>
+        </div><p id="material-error" role="alert"></p><div class="hint">여기 등록한 것만 상품의 부자재 연결 칸에 나와요.</div>
+      </form>
+    </section>
+  </div><aside class="side">
+    <div class="box"><h3>상품 장부 안내</h3><p class="empty">이 화면은 새 상품 자료를 사용합니다.</p></div>
+    <div class="box"><h3>색 읽는 법</h3><div class="legend">
+      <span><i class="sw good-dot"></i>최소 ROAS 250% 이하</span>
+      <span><i class="sw warn-dot"></i>250~400%</span>
+      <span><i class="sw bad-dot"></i>400% 넘음 또는 확인 필요</span>
+      <span>소진율 = (판매용 수량 − 지금 재고) ÷ 판매용 수량</span></div>
+      <p class="hint">최소 ROAS = 판매가 ÷ (정산금 − 원가). 스마트스토어 수수료 6.62% · 자사몰 3.63%로 계산합니다.</p>
+    </div>
+  </aside></div></main><dialog class="count-page count-dialog" id="stock-dialog" aria-labelledby="stock-dialog-title">
+  <div class="count-dialog-header"><h2 id="stock-dialog-title">재고 기록</h2><button class="btn" id="stock-dialog-close" type="button">닫기</button></div>
+      <div class="count-status" id="stock-count-status" role="status">로그인 상태를 확인하고 있어요.</div>
     <button type="button" class="count-button" id="stock-count-auth" hidden>구글로 로그인</button>
     <button type="button" class="count-button count-quiet" id="stock-count-reload" hidden>상품 다시 불러오기</button>
     <section id="stock-count-workspace" hidden>
       <section class="count-panel">
-        <h2>재고 기록</h2>
+        <h2>기록 입력</h2>
         <form id="stock-count-form">
           <div class="count-fields">
             <label class="count-wide">상품 또는 바코드
@@ -100,51 +150,9 @@
         <p class="count-help">직접 입력한 식스샵 수량은 이력을 저장할 때 확인한 값이에요.</p>
       </section>
     </section>
-</details>
-      <div id="sale-filters" class="sale-filters"></div><div id="settings-panel"></div><div class="filters" id="filters"></div><div class="summary" id="sum-p"></div><p id="product-error" role="alert"></p><div class="grid" id="grid-p"></div>
-    </section>
-    <section id="view-s" role="tabpanel" aria-labelledby="tab-s" hidden>
-      <div class="summary" id="sum-s"></div><div class="grid" id="grid-s"></div>
-      <div class="box form-box"><h3>세트 만들기</h3>
-        <form class="form" id="setform">
-          <label>세트 이름 <input type="text" id="sf-name" required maxlength="80" placeholder="세트 이름"></label>
-          <fieldset id="sf-items"><legend>구성품 고르기</legend></fieldset>
-          <fieldset id="sf-pack"><legend>포장 부자재 고르기</legend></fieldset>
-          <label>세트 판매가 <input type="number" id="sf-price" min="0" step="1" required> 원</label>
-          <div class="calc" id="sf-calc" aria-live="polite"></div>
-          <div class="hint">구성품의 재고를 기준으로 만들 수 있는 수량을 계산합니다. 실제 재고는 바뀌지 않아요.</div>
-          <div><button class="btn pri" type="submit">세트 추가</button></div>
-        </form>
-      </div>
-    </section>
-    <section id="view-m" role="tabpanel" aria-labelledby="tab-m" hidden>
-      <div class="summary" id="sum-m"></div><div class="tablewrap"><table id="tbl-m"></table></div>
-      <form class="box form form-box" id="mform"><h3 id="material-title">새 부자재 등록</h3>
-        <div class="material-fields">
-          <label>이름 <input type="text" id="mf-name" maxlength="80" required></label>
-          <label>종류 <select id="mf-kind"><option value="unknown" disabled>확인 필요</option><option value="item">상품에 붙음</option><option value="pack">포장</option></select></label>
-          <label>단가 <input type="number" id="mf-price" min="0" step="0.01"></label>
-          <label>단가 통화 <select id="mf-currency"><option value="" disabled>통화 확인 필요</option><option value="KRW" selected>원 (KRW)</option><option value="CNY">위안 (CNY)</option></select></label>
-          <label>재고 <input type="number" id="mf-stock" min="0" step="1"></label>
-          <label>부족 기준 <input type="number" id="mf-min" min="0" step="1"></label>
-          <label>사진 <input type="file" id="mf-photo" accept="image/png,image/jpeg,image/webp" aria-label="부자재 대표 사진 선택"></label>
-          <span class="thumb" id="mf-photo-preview" aria-hidden="true"></span>
-          <button class="btn pri" id="material-submit" type="submit">등록</button>
-          <button class="btn" id="material-cancel" type="button" hidden>수정 취소</button>
-        </div><p id="material-error" role="alert"></p><div class="hint">여기 등록한 것만 상품의 부자재 연결 칸에 나와요.</div>
-      </form>
-    </section>
-  </div><aside class="side">
-    <div class="box"><h3>상품 장부 안내</h3><p class="empty">이 화면은 새 상품 자료를 사용합니다.</p></div>
-    <div class="box"><h3>색 읽는 법</h3><div class="legend">
-      <span><i class="sw good-dot"></i>최소 ROAS 250% 이하</span>
-      <span><i class="sw warn-dot"></i>250~400%</span>
-      <span><i class="sw bad-dot"></i>400% 넘음 또는 확인 필요</span>
-      <span>소진율 = (판매용 수량 − 지금 재고) ÷ 판매용 수량</span></div>
-      <p class="hint">최소 ROAS = 판매가 ÷ (정산금 − 원가). 스마트스토어 수수료 6.62% · 자사몰 3.63%로 계산합니다.</p>
-    </div>
-  </aside></div></main>
+
+</dialog>
 </div>
 <script src="assets/vendor/firebase/firebase-app-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-auth-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-database-compat.js?sdk=12.19.0"></script>
-<script type="module" src="preview-v5/fresh-entry.js?v=8981eeb93765"></script>
-<script type="module" src="src/stock-count.js?v=8981eeb93765"></script></body></html>
+<script type="module" src="preview-v5/fresh-entry.js?v=f7cf5394cd17"></script>
+<script type="module" src="src/stock-count.js?v=f7cf5394cd17"></script></body></html>

@@ -49,6 +49,10 @@ input[type=number]{width:64px}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--bark);box-shadow:0 1px 0 var(--line)}
 .summary{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 2px 12px;font-size:13px;color:var(--muted)}
 .summary b{color:var(--bark);font-weight:700;font-variant-numeric:tabular-nums}
+.product-list-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin-bottom:10px}
+.product-list-toolbar .summary{margin:0}
+.product-list-actions{display:flex;flex-wrap:wrap;gap:6px;padding-block:6px}
+.product-list-actions .btn{white-space:nowrap}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}

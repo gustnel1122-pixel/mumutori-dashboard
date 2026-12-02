@@ -15,7 +15,8 @@ const search = get('search');
 const product = get('product');
 const day = get('day');
 const records = get('records');
-const embedded = document.getElementById('stock-actions');
+const embedded = document.getElementById('stock-dialog');
+const dialogTitle = document.getElementById('stock-dialog-title');
 const countFields = get('count-fields');
 const manualFields = get('manual-fields');
 const save = form.querySelector('button[type=submit]');
@@ -100,6 +101,7 @@ function renderChoices() {
 
 function renderPreview() {
   const manual = form.elements.namedItem('recordKind').value === 'manual';
+  if (dialogTitle) dialogTitle.textContent = manual ? 'POS 미등록 판매' : '실사 기록';
   countFields.hidden = countFields.disabled = manual;
   manualFields.hidden = manualFields.disabled = !manual;
   get('count-help').hidden = manual;
@@ -199,11 +201,24 @@ async function saveRecord(uid, key, expected, entry, saveEntry) {
   return written.json();
 }
 
-const now = koreaMinute();
-form.elements.namedItem('countedAt').value = now;
-day.value = now.slice(0, 10);
-if (embedded && location.hash === '#stock-actions') embedded.open = true;
-embedded?.addEventListener('toggle', () => { if (embedded.open && !activeUid) load(current()); });
+function setInitialDates() {
+  const now = koreaMinute();
+  form.elements.namedItem('countedAt').value = now;
+  day.value = now.slice(0, 10);
+}
+
+if (embedded) {
+  document.getElementById('stock-dialog-close').addEventListener('click', () => embedded.close());
+  for (const button of document.querySelectorAll('[data-stock-record]')) {
+    button.addEventListener('click', () => {
+      form.elements.namedItem('recordKind').value = button.dataset.stockRecord;
+      if (!day.value) setInitialDates();
+      renderPreview();
+      embedded.showModal();
+      if (!activeUid) load(current());
+    });
+  }
+} else setInitialDates();
 search.addEventListener('input', renderChoices);
 form.addEventListener('input', renderPreview);
 day.addEventListener('change', renderCounts);

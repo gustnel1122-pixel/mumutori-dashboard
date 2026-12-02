@@ -78,8 +78,14 @@ product_v5=product_v5.replace('src="../assets/', 'src="assets/')
 product_v5=product_v5.replace('src="./fresh-entry.js"',f'src="preview-v5/fresh-entry.js?v={version}"')
 stock_panel=(R/'src/stock-count-panel.html').read_text(encoding='utf-8')
 stock_link='<a class="btn" href="../stock-count.html" id="stock-actions-link">실사 기록 · POS 미등록 판매</a>'
-stock_tools=f'<details class="count-page count-embedded" id="stock-actions"><summary>실사 기록 · POS 미등록 판매</summary>{stock_panel}</details>'
+stock_tools='''<button class="btn" type="button" data-stock-record="count" aria-haspopup="dialog">실사 기록</button>
+          <button class="btn" type="button" data-stock-record="manual" aria-haspopup="dialog">POS 미등록 판매</button>'''
+stock_dialog=f'''<dialog class="count-page count-dialog" id="stock-dialog" aria-labelledby="stock-dialog-title">
+  <div class="count-dialog-header"><h2 id="stock-dialog-title">재고 기록</h2><button class="btn" id="stock-dialog-close" type="button">닫기</button></div>
+  {stock_panel}
+</dialog>'''
 product_v5=product_v5.replace(stock_link,stock_tools)
+product_v5=product_v5.replace('</main>','</main>'+stock_dialog,1)
 product_v5=product_v5.replace('</head>',f'<link rel="stylesheet" href="src/stock-count.css?v={version}"></head>')
 product_v5=product_v5.replace('</body>',f'<script type="module" src="src/stock-count.js?v={version}"></script></body>')
 product_v5=product_v5.replace('</head>',PWA_HEAD+'</head>')

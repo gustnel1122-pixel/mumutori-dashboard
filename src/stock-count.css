@@ -1,8 +1,10 @@
 .count-page { max-width: 65rem; margin: 0 auto; padding: 2rem 1rem 4rem; color: #26372d; }
 .count-back { color: #174d3c; font-weight: 650; }
 .count-page h1 { margin: 1rem 0 .25rem; font-size: clamp(1.7rem, 4vw, 2.4rem); }
-.count-embedded { max-width: none; padding: .75rem 1rem; margin: 0 0 1rem; background: #ecf5ed; border: 1px solid #dce8df; border-radius: .65rem; }
-.count-embedded > summary { cursor: pointer; font-weight: 700; }
+.count-dialog { box-sizing: border-box; width: calc(100% - 2rem); max-height: 90dvh; margin: auto; padding: 0 1rem .75rem; border: 1px solid #dce8df; border-radius: 1rem; background: #f5faf6; overflow: auto; }
+.count-dialog::backdrop { background: rgb(24 40 31 / .48); }
+.count-dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 0; background: #f5faf6; }
+.count-dialog-header h2 { margin: 0; font-size: 1.2rem; }
 .count-intro, .count-help { color: #4f6459; }
 .count-status { margin: 1rem 0; }
 .count-status:empty { display: none; }
@@ -28,6 +30,7 @@
 .count-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
 .count-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
 @media (max-width: 35rem) {
-  .count-page { padding-top: 1rem; }
+  .count-page:not(dialog) { padding-top: 1rem; }
+  .count-dialog { width: calc(100% - 1rem); max-height: 95dvh; padding-inline: .75rem; }
   .count-fields { grid-template-columns: minmax(0, 1fr); }
 }
