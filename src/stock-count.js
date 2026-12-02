@@ -14,12 +14,13 @@ const product = get('product');
 const day = get('day');
 const records = get('records');
 const save = form.querySelector('button[type=submit]');
+const calculationFields = ['reserved', 'salesAfter', 'unitsPerSale', 'onlineCount'];
 const basePath = 'productCatalogPrivate/products_v5/products';
 const stageNames = {
   'before-packing': '포장 전',
   'after-packing': '포장 후',
   'shelf-count': '일반 실사',
-  'unconfirmed': '포장 확인 필요',
+  'unconfirmed': '포장 확인 대기',
 };
 const clock = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -92,6 +93,12 @@ function renderChoices() {
 }
 
 function renderPreview() {
+  const awaitingPacking = form.elements.namedItem('packingStage').value === 'unconfirmed';
+  for (const key of calculationFields) form.elements.namedItem(key).disabled = awaitingPacking;
+  if (awaitingPacking) {
+    preview.textContent = '센 수량을 먼저 저장해요. 포장 여부를 확인한 뒤 판매 가능 수량을 계산할 수 있어요.';
+    return;
+  }
   const values = Object.fromEntries(new FormData(form));
   if (!product.value || !values.packingStage || ['shelfCount', 'reserved', 'salesAfter'].some(key => values[key] === '')) {
     preview.textContent = '필수 항목을 입력하면 판매 가능 수량과 식스샵 목표가 나와요.';
@@ -200,7 +207,8 @@ form.addEventListener('submit', async event => {
     products.set(key, row);
     day.value = koreaMinute(new Date(result.countedAt)).slice(0, 10);
     renderCounts();
-    feedback.textContent = expected.name + ' 실사 기록을 상품홈 이력에 저장했어요.';
+    feedback.textContent = expected.name + (result.packingStage === 'unconfirmed'
+      ? ' 실사 수량을 포장 확인 대기로 저장했어요.' : ' 실사 기록을 상품홈 이력에 저장했어요.');
     form.elements.namedItem('shelfCount').value = '';
     form.elements.namedItem('reserved').value = '';
     form.elements.namedItem('salesAfter').value = '';

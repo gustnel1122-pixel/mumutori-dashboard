@@ -1,5 +1,5 @@
 const countType = 'closing_count_record';
-const stages = new Set(['before-packing', 'after-packing', 'shelf-count']);
+const stages = new Set(['before-packing', 'after-packing', 'shelf-count', 'unconfirmed']);
 const onlineBuffer = 5;
 
 export function koreaMinute(date = new Date()) {
@@ -24,6 +24,7 @@ export function calculateCount(input, now = new Date()) {
   }
   if (!stages.has(packingStage)) throw new Error('포장 상태를 선택해 주세요.');
   const shelfCount = integer(input.shelfCount, '선반 재고');
+  if (packingStage === 'unconfirmed') return { countedAt: date.toISOString(), packingStage, shelfCount };
   const reserved = integer(input.reserved, '미포장 주문 수량');
   const salesAfter = integer(input.salesAfter, '실사 이후 매장 판매 수량');
   const unitsPerSale = integer(input.unitsPerSale, '한 주문의 낱개 수량', 1);
@@ -54,10 +55,14 @@ export function saveCountEntry(row, entry) {
 }
 
 export function countsOnDay(row, day) {
-  return Object.values(row.lotHistory ?? {}).filter(item => {
+  const entries = Object.values(row.lotHistory ?? {}).filter(item => {
     if (!item || ![countType, 'physical_count'].includes(item.eventType)) return false;
     const time = new Date(item.countedAt);
     return Number.isFinite(time.getTime()) && koreaMinute(time).slice(0, 10) === day;
-  }).sort((a, b) => Date.parse(b.countedAt) - Date.parse(a.countedAt) ||
+  });
+  const confirmed = new Set(entries.filter(item => item.packingStage !== 'unconfirmed')
+    .map(item => koreaMinute(new Date(item.countedAt))));
+  return entries.filter(item => item.packingStage !== 'unconfirmed' || !confirmed.has(koreaMinute(new Date(item.countedAt))))
+    .sort((a, b) => Date.parse(b.countedAt) - Date.parse(a.countedAt) ||
     (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
 }

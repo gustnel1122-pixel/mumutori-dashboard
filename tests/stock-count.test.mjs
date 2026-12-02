@@ -33,6 +33,16 @@ test('미확인 수량을 0으로 읽거나 잘못된 시각을 저장하지 않
   assert.equal(koreaMinute(new Date('2026-12-01T15:00:00Z')), '2026-12-02T00:00');
 });
 
+test('포장 확인 대기에는 관측한 실사 수량만 남기고 목표를 계산하지 않는다', () => {
+  const result = calculateCount({ ...before, packingStage: 'unconfirmed', reserved: '', salesAfter: '' }, now);
+  assert.deepEqual(result, { countedAt: '2026-12-02T03:37:00.000Z', packingStage: 'unconfirmed', shelfCount: 13 });
+  const draft = saveCountEntry({ id: 'test-sku', stock: 17 }, { ...result, eventId: 'draft' });
+  const closed = saveCountEntry(draft, { ...calculateCount(before, now), eventId: 'confirmed' });
+  assert.equal(countsOnDay(draft, '2026-12-02')[0].eventId, 'draft');
+  assert.deepEqual(countsOnDay(closed, '2026-12-02').map(x => x.eventId), ['confirmed']);
+  assert.equal(closed.lotHistory.length, 2);
+});
+
 test('기존 상품 정보와 이력을 보존하고 같은 저장 요청은 한 번만 추가한다', () => {
   const old = { eventType: 'physical_count', countedAt: '2026-12-02T00:00:00Z', stockAfter: 17 };
   const row = { id: 'test-sku', stock: 17, meta: { sample: true }, lotHistory: { 2: old } };
