@@ -26,7 +26,7 @@ seed=R/'data/seed.json'
 if seed.exists(): (R/'data/seed.json.gz').write_bytes(gzip.compress(seed.read_bytes(),mtime=0))
 pages={'index':('overview','운영 홈'),'finance':('finance','재무'),'bank':('bank','재무 · 계좌별'),'products':('products','상품'),'purchases':('purchases','구매·원가'),'sourcing':('sourcing','소싱'),'sales':('sales','판매·정산'),'stock':('stock','물류·재고'),'partners':('partners','거래처'),'audit':('audit','변경 이력'),'settings':('settings','설정·백업'),'branding':('branding','브랜딩'),'characters':('characters','캐릭터'),'agents':('agents','AI 조직도'),'ads':('ads','광고')}
 private_documents=['letter-hub.html']
-network_only_documents=['products-preview.html','preview-v5/fresh.html','labels.html','products-detail.html']
+network_only_documents=['products-preview.html','preview-v5/fresh.html','labels.html','products-detail.html','stock-count.html']
 version_files=[R/'build.py',R/'manifest.webmanifest',R/'offline.html',R/'firebase-messaging-sw.js']
 version_files += [R/name for name in private_documents]
 version_files += [p for folder in ['src','assets','_tools','preview-v4','preview-v5'] for p in (R/folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts and p.suffix!='.pyc']
@@ -87,6 +87,8 @@ labels=(R/'src/labels-shell.html').read_text(encoding='utf-8').replace('{{VERSIO
 (R/'labels.html').write_text(labels,encoding='utf-8',newline=chr(10))
 detail=(R/'src/detail-maker-shell.html').read_text(encoding='utf-8').replace('{{VERSION}}',version).replace('{{PWA_HEAD}}',PWA_HEAD).replace('{{AUTH_TAGS}}',AUTH_TAGS)
 (R/'products-detail.html').write_text(detail,encoding='utf-8',newline=chr(10))
+stock_count=(R/'src/stock-count-shell.html').read_text(encoding='utf-8').replace('{{VERSION}}',version).replace('{{PWA_HEAD}}',PWA_HEAD).replace('{{AUTH_TAGS}}',AUTH_TAGS)
+(R/'stock-count.html').write_text(stock_count,encoding='utf-8',newline=chr(10))
 # Public operations pages share versioned source templates; keep their source in src.
 operations_pages={'store-opening':'store-opening-shell.html','project-hub':'project-hub-shell.html','qr':'qr-shell.html'}   # qr: QR 현황(11/4 사장님) — 레터 사이트 go/ 넘김 페이지만 읽음
 # Keep old bookmarks as network-only redirects; checklist code lives in the project repo.
@@ -101,7 +103,7 @@ for name,template in {**operations_pages,**redirect_pages}.items():
         shell=shell.replace('</head>',AUTH_TAGS+NOTICE_TAGS+'</head>')
     (R/f'{name}.html').write_text(shell,encoding='utf-8',newline=chr(10))
 # A strict allowlist keeps all JSON/seed, login, finance code and APIs out of Cache Storage.
-excluded={'fbauth.js','home-fin.js','home-ops.js','finance.js','bank.js','overview.js','app-push.js'}
+excluded={'fbauth.js','home-fin.js','home-ops.js','finance.js','bank.js','overview.js','app-push.js','stock-count.js'}
 assets={p.relative_to(R).as_posix():hashlib.sha256(content_bytes(p)).hexdigest()
         for folder in ['src','assets'] for p in sorted((R/folder).rglob('*'))
         if p.is_file() and p.suffix in {'.js','.css','.svg','.png','.jpg','.jpeg','.webp','.woff','.woff2'}
