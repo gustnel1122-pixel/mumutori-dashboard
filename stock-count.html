@@ -8,23 +8,23 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self'; connect-src 'self' https://mumutori-letter-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src https://mumutori-letter.firebaseapp.com https://accounts.google.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <title>실사 기록 — 무무토리 스튜디오</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="src/erp.css?v=3afbcd4e15aa">
-  <link rel="stylesheet" href="src/stock-count.css?v=3afbcd4e15aa">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=3afbcd4e15aa"><script src="src/pwa.js?v=3afbcd4e15aa" defer></script>
+  <link rel="stylesheet" href="src/erp.css?v=8981eeb93765">
+  <link rel="stylesheet" href="src/stock-count.css?v=8981eeb93765">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=8981eeb93765"><script src="src/pwa.js?v=8981eeb93765" defer></script>
   <script src="assets/vendor/firebase/firebase-app-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-auth-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-database-compat.js?sdk=12.19.0"></script>
-  <script type="module" src="src/stock-count.js?v=3afbcd4e15aa"></script>
+  <script type="module" src="src/stock-count.js?v=8981eeb93765"></script>
 </head>
 <body>
   <main class="count-page">
-    <a class="count-back" href="index.html">← 운영 홈</a>
+    <a class="count-back" href="products.html#stock-actions">← 상품 탭</a>
     <h1>실사 기록</h1>
     <p class="count-intro">선반에 있는 수량과 아직 포장하지 않은 주문을 기록하고, 마감 때 식스샵 목표 수량을 확인해요.</p>
-    <div class="count-status" id="stock-count-status" role="status">로그인 상태를 확인하고 있어요.</div>
+        <div class="count-status" id="stock-count-status" role="status">로그인 상태를 확인하고 있어요.</div>
     <button type="button" class="count-button" id="stock-count-auth" hidden>구글로 로그인</button>
     <button type="button" class="count-button count-quiet" id="stock-count-reload" hidden>상품 다시 불러오기</button>
     <section id="stock-count-workspace" hidden>
       <section class="count-panel">
-        <h2>실사 입력</h2>
+        <h2>재고 기록</h2>
         <form id="stock-count-form">
           <div class="count-fields">
             <label class="count-wide">상품 또는 바코드
@@ -33,6 +33,11 @@
             <label class="count-wide">상품 선택
               <select id="stock-count-product" name="product" required></select>
             </label>
+            <label class="count-wide">기록 종류
+              <select name="recordKind"><option value="count">실사</option><option value="manual">POS 미등록 판매</option></select>
+            </label>
+          </div>
+          <fieldset class="count-fields count-mode" id="stock-count-count-fields">
             <label>실사 시각 (한국)
               <input name="countedAt" type="datetime-local" required>
             </label>
@@ -60,11 +65,22 @@
             <label>식스샵에서 확인한 현재 수량 (선택)
               <input name="onlineCount" type="number" min="0" step="1" inputmode="numeric">
             </label>
-          </div>
-          <p class="count-help">포장 후에는 박스 안 물건을 선반 수량에서 빼고, 아직 포장하지 않은 주문만 입력하세요. 확인한 주문이나 매장 판매가 없으면 0을 입력하세요.</p>
+            <label class="count-wide count-check"><input name="applyStock" type="checkbox"> 계산한 수량을 상품홈 판매 재고에 반영</label>
+          </fieldset>
+          <fieldset class="count-fields count-mode" id="stock-count-manual-fields" hidden disabled>
+            <label>판매 수량 <input name="quantity" type="number" min="1" step="1" inputmode="numeric" required></label>
+            <label>결제 수단
+              <select name="payment"><option value="cash">현금</option><option value="transfer">계좌이체</option><option value="other">기타</option></select>
+            </label>
+            <label class="count-wide">실제 판매 시각 (한국, 알고 있다면)
+              <input name="saleAt" type="datetime-local">
+            </label>
+          </fieldset>
+          <p class="count-help" id="stock-count-count-help">포장 후에는 박스 안 물건을 선반 수량에서 빼고, 아직 포장하지 않은 주문만 입력하세요. 확인한 주문이나 매장 판매가 없으면 0을 입력하세요.</p>
+          <p class="count-help" id="stock-count-manual-help" hidden>토스 POS에 등록하지 않은 판매를 입력하면 상품홈 재고와 판매 이력에 반영돼요. 오늘 실사한 상품은 판매 시각을 입력해 주세요.</p>
           <output class="count-preview" id="stock-count-preview" for="stock-count-product" aria-live="polite"></output>
           <button class="count-button" type="submit">실사 기록 저장</button>
-          <p class="count-help">상품홈 이력에 계산을 기록해요. 실제 판매 재고는 상품홈과 식스샵 화면에서 확인하고 조정하세요.</p>
+          <p class="count-help">저장 후 식스샵 목표는 마감 표에서 확인하세요. 식스샵 판매 수량은 식스샵에서 반영해요.</p>
         </form>
         <p id="stock-count-feedback" role="status"></p>
       </section>
@@ -75,14 +91,15 @@
         </div>
         <div class="count-table-scroll">
           <table class="count-table">
-            <caption class="count-visually-hidden">실사 기록과 판매 가능 수량</caption>
-            <thead><tr><th scope="col">상품</th><th scope="col">실사 시각</th><th scope="col">선반</th><th scope="col">미포장</th><th scope="col">이후 판매</th><th scope="col">판매 가능</th><th scope="col">상품홈 현재</th><th scope="col">식스샵 목표</th><th scope="col">식스샵 확인</th></tr></thead>
+            <caption class="count-visually-hidden">실사와 POS 미등록 판매 기록</caption>
+            <thead><tr><th scope="col">상품</th><th scope="col">실사 시각</th><th scope="col">선반</th><th scope="col">미포장</th><th scope="col">판매</th><th scope="col">판매 가능</th><th scope="col">상품홈 현재</th><th scope="col">식스샵 목표</th><th scope="col">식스샵 확인</th></tr></thead>
             <tbody id="stock-count-records"></tbody>
           </table>
         </div>
         <p class="count-help">직접 입력한 식스샵 수량은 이력을 저장할 때 확인한 값이에요.</p>
       </section>
     </section>
+
   </main>
 </body>
 </html>

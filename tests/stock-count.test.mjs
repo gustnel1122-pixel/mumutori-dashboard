@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateCount, countsOnDay, koreaMinute, saveCountEntry } from '../src/stock-count-core.mjs';
+import { calculateCount, countsOnDay, koreaMinute, manualSale, saveCountEntry, saveManualSale } from '../src/stock-count-core.mjs';
 
 const now = new Date('2026-12-02T07:00:00Z');
 const countedAt = '2026-12-02T12:37';
@@ -55,4 +55,35 @@ test('기존 상품 정보와 이력을 보존하고 같은 저장 요청은 한
   assert.equal(saveCountEntry(saved, entry), saved);
   assert.deepEqual(countsOnDay(saved, '2026-12-02').map(x => x.eventType), ['closing_count_record', 'physical_count']);
   assert.deepEqual(countsOnDay(saved, '2026-12-01'), []);
+});
+
+test('실사 재고 반영은 이력과 함께 한 번만 저장하고 더 최근 판매를 보호한다', () => {
+  const counted = calculateCount(before, now);
+  const entry = { ...counted, eventId: 'inventory-one', applyStock: true };
+  const row = { stock: 16, lotHistory: [] };
+  const next = saveCountEntry(row, entry);
+  assert.equal(next.stock, 11);
+  assert.equal(next.lotHistory[0].eventType, 'physical_count');
+  assert.equal(next.lotHistory[0].stockDelta, -5);
+  assert.equal(saveCountEntry(next, entry), next);
+  assert.throws(() => saveCountEntry({ ...row, lotHistory: [
+    { stockApplied: true, at: '2026-12-02T04:00:00Z' },
+  ] }, entry), /이후에 재고가 변경/);
+  assert.throws(() => saveCountEntry(row, { ...entry, salesAfter: 1 }), /다시 세어/);
+});
+
+test('POS 미등록 판매는 한 번 차감하고 이미 실사에 포함된 판매는 이력만 남긴다', () => {
+  const applied = { eventType: 'physical_count', countedAt: countedAt + ':00+09:00', stockApplied: true };
+  const row = { stock: 10, lotHistory: [applied] };
+  const sale = { ...manualSale({ payment: 'cash', quantity: '2', saleAt: '2026-12-02T13:00' }, now),
+    eventId: 'manual-one', at: now.toISOString() };
+  const updated = saveManualSale(row, sale);
+  assert.equal(updated.stock, 8);
+  assert.equal(updated.lotHistory[1].payment, 'cash');
+  assert.equal(saveManualSale(updated, sale), updated);
+  const covered = saveManualSale(row, { ...sale, saleAt: '2026-12-02T03:30:00Z' });
+  assert.equal(covered.stock, 10);
+  assert.equal(covered.lotHistory[1].stockApplied, false);
+  assert.throws(() => saveManualSale(row, { ...sale, saleAt: null }), /판매 시각/);
+  assert.throws(() => saveManualSale({ ...row, stock: 1 }, sale), /재고보다/);
 });

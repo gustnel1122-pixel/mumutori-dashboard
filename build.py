@@ -76,6 +76,12 @@ product_v5=product_v5.replace('href="./styles.css"',f'href="preview-v5/styles.cs
 product_v5=product_v5.replace('href="../products-preview.html"','href="products-preview.html"')
 product_v5=product_v5.replace('src="../assets/', 'src="assets/')
 product_v5=product_v5.replace('src="./fresh-entry.js"',f'src="preview-v5/fresh-entry.js?v={version}"')
+stock_panel=(R/'src/stock-count-panel.html').read_text(encoding='utf-8')
+stock_link='<a class="btn" href="../stock-count.html" id="stock-actions-link">실사 기록 · POS 미등록 판매</a>'
+stock_tools=f'<details class="count-page count-embedded" id="stock-actions"><summary>실사 기록 · POS 미등록 판매</summary>{stock_panel}</details>'
+product_v5=product_v5.replace(stock_link,stock_tools)
+product_v5=product_v5.replace('</head>',f'<link rel="stylesheet" href="src/stock-count.css?v={version}"></head>')
+product_v5=product_v5.replace('</body>',f'<script type="module" src="src/stock-count.js?v={version}"></script></body>')
 product_v5=product_v5.replace('</head>',PWA_HEAD+'</head>')
 product_v5=product_v5.replace('<body>',f'<body data-build="{version}">')
 (R/'products.html').write_text(product_v5,encoding='utf-8',newline=chr(10))
@@ -87,7 +93,7 @@ labels=(R/'src/labels-shell.html').read_text(encoding='utf-8').replace('{{VERSIO
 (R/'labels.html').write_text(labels,encoding='utf-8',newline=chr(10))
 detail=(R/'src/detail-maker-shell.html').read_text(encoding='utf-8').replace('{{VERSION}}',version).replace('{{PWA_HEAD}}',PWA_HEAD).replace('{{AUTH_TAGS}}',AUTH_TAGS)
 (R/'products-detail.html').write_text(detail,encoding='utf-8',newline=chr(10))
-stock_count=(R/'src/stock-count-shell.html').read_text(encoding='utf-8').replace('{{VERSION}}',version).replace('{{PWA_HEAD}}',PWA_HEAD).replace('{{AUTH_TAGS}}',AUTH_TAGS)
+stock_count=(R/'src/stock-count-shell.html').read_text(encoding='utf-8').replace('{{VERSION}}',version).replace('{{PWA_HEAD}}',PWA_HEAD).replace('{{AUTH_TAGS}}',AUTH_TAGS).replace('{{STOCK_COUNT_PANEL}}',stock_panel)
 (R/'stock-count.html').write_text(stock_count,encoding='utf-8',newline=chr(10))
 # Public operations pages share versioned source templates; keep their source in src.
 operations_pages={'store-opening':'store-opening-shell.html','project-hub':'project-hub-shell.html','qr':'qr-shell.html'}   # qr: QR 현황(11/4 사장님) — 레터 사이트 go/ 넘김 페이지만 읽음

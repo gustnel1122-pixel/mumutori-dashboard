@@ -29,7 +29,7 @@ export default function overview(ctx){
   // 하셔서 — AI 조직도(agents.html)의 '총괄 운영실' 바로가기 작은 카드 하나. 실제 숫자는 home-ops.js가 로그인
   // 뒤 hub/chongwalOps를 읽어 이 자리(#home-ops-line)에 채운다(아래는 로딩 전 기본 글).
   const opsLine=`<a class="task-link" id="home-ops-line" href="agents.html#ops-room"><span class="task-dept tone-green">운영실</span><b>총괄 운영실<small class="task-basis">로그인하면 보여요</small></b><strong>보기<em>↗</em></strong><span class="task-arrow">↗</span></a>`;
-  const countLine=`<a class="task-link" href="stock-count.html"><span class="task-dept tone-green">재고</span><b>실사 기록<small class="task-basis">포장 전후 수량 · 마감 확인</small></b><strong>열기</strong><span class="task-arrow">↗</span></a>`;
+  const countLine=`<a class="task-link" href="products.html#stock-actions"><span class="task-dept tone-green">재고</span><b>실사 기록<small class="task-basis">포장 전후 수량 · 마감 확인</small></b><strong>열기</strong><span class="task-arrow">↗</span></a>`;
   // 이번 달: 공용 장부 숫자는 재무 화면 맨 위(홈에서 장부 열기는 검수 2번과 함께). 시연이면 가짜 장부로 보여 준다.
   const m=fin.month;
   const monthBody=m

@@ -621,4 +621,15 @@ $('mform').addEventListener('submit',async e=>{
   }catch(error){$('material-error').textContent=error.message;}
 });
 $('setform').addEventListener('submit',async e=>{e.preventDefault();if(state.saleDrafts.size)return;const form=e.currentTarget,draft=draftSet();if(!draft.name||!draft.components.length){$('sf-calc').textContent='세트 이름과 구성품을 확인해 주세요.';return;}try{await store.createSet({...draft,id:'demo-s-'+Date.now(),priceStatus:'제안'});await reload();state.draft={items:{},materials:{}};form.reset();render();}catch(error){$('sf-calc').textContent=error.message;}});
+document.addEventListener('stock-record-saved', async () => {
+  const notice = $('product-error');
+  if (!notice) return;
+  try {
+    await reload();
+    if (!state.saleDrafts.size && !state.editReceipt.size && !state.openProduct) render();
+    else notice.textContent = '재고를 저장했어요. 상품 목록을 다시 열면 최신 수량이 보여요.';
+  } catch (_) {
+    notice.textContent = '재고를 저장했어요. 상품 목록에서 새로고침해 주세요.';
+  }
+});
 render();

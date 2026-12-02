@@ -1,6 +1,6 @@
 import { dbUrl, current, onAuth, signIn } from './fbauth.js?v=access20261028';
 
-const { calculateCount, countsOnDay, koreaMinute, saveCountEntry } =
+const { calculateCount, countsOnDay, koreaMinute, manualSale, saveCountEntry, saveManualSale } =
   await import('./stock-count-core.mjs' + new URL(import.meta.url).search);
 
 const get = id => document.getElementById('stock-count-' + id);
@@ -15,8 +15,12 @@ const search = get('search');
 const product = get('product');
 const day = get('day');
 const records = get('records');
+const embedded = document.getElementById('stock-actions');
+const countFields = get('count-fields');
+const manualFields = get('manual-fields');
 const save = form.querySelector('button[type=submit]');
-const calculationFields = ['reserved', 'salesAfter', 'unitsPerSale', 'onlineCount'];
+const calculationFields = ['reserved', 'salesAfter', 'unitsPerSale', 'onlineCount', 'applyStock'];
+const paymentNames = { cash: '현금', transfer: '계좌이체', other: '기타' };
 const basePath = 'productCatalogPrivate/products_v5/products';
 const stageNames = {
   'before-packing': '포장 전',
@@ -95,6 +99,17 @@ function renderChoices() {
 }
 
 function renderPreview() {
+  const manual = form.elements.namedItem('recordKind').value === 'manual';
+  countFields.hidden = countFields.disabled = manual;
+  manualFields.hidden = manualFields.disabled = !manual;
+  get('count-help').hidden = manual;
+  get('manual-help').hidden = !manual;
+  save.textContent = manual ? 'POS 미등록 판매 저장' : '실사 기록 저장';
+  if (manual) {
+    const quantity = form.elements.namedItem('quantity').value;
+    preview.textContent = quantity && product.value ? '현장 판매 ' + quantity + '개' : '상품, 판매 수량, 결제 수단을 확인해 주세요.';
+    return;
+  }
   const awaitingPacking = form.elements.namedItem('packingStage').value === 'unconfirmed';
   for (const key of calculationFields) form.elements.namedItem(key).disabled = awaitingPacking;
   if (awaitingPacking) {
@@ -143,11 +158,17 @@ function renderCounts() {
     return;
   }
   for (const { row, entry } of items) {
+    const manual = entry.eventType === 'manual_store_sale';
     const target = amount(entry.target);
     const line = records.insertRow();
+    const date = entry.countedAt || entry.saleAt || entry.at;
+    let status = stageNames[entry.packingStage] ?? '기존 실사';
+    if (manual) status = 'POS 미등록 · ' + paymentNames[entry.payment] +
+      (entry.stockApplied ? '' : ' · 실사에 포함') + (entry.saleAt ? '' : ' · 기록 시각');
+    else if (entry.eventType === 'physical_count' && entry.stockApplied) status += ' · 재고 반영';
     const fields = [
-      row.name, clock.format(new Date(entry.countedAt)) + ' · ' + (stageNames[entry.packingStage] ?? '기존 실사'),
-      amount(entry.shelfCount ?? entry.stockAfter), amount(entry.reserved), amount(entry.salesAfter),
+      row.name, clock.format(new Date(date)) + ' · ' + status,
+      amount(manual ? null : entry.shelfCount ?? entry.stockAfter), amount(entry.reserved), amount(manual ? entry.quantity : entry.salesAfter),
       amount(entry.available), amount(row.stock),
       target === '—' ? '—' : target + (entry.unitsPerSale > 1 ? '세트' : '개'),
       onlineSummary(entry),
@@ -156,7 +177,7 @@ function renderCounts() {
   }
 }
 
-async function saveRecord(uid, key, expected, entry) {
+async function saveRecord(uid, key, expected, entry, saveEntry) {
   verifySession(uid);
   const url = await dbUrl(basePath + '/' + key);
   verifySession(uid);
@@ -165,7 +186,7 @@ async function saveRecord(uid, key, expected, entry) {
   if (!response.ok || !etag) throw new Error('현재 이력을 확인하지 못했어요. 다시 시도해 주세요.');
   const row = await response.json();
   if (row?.id !== expected.id) throw new Error('상품 정보가 바뀌었어요. 목록을 다시 불러와 주세요.');
-  const next = saveCountEntry(row, entry);
+  const next = saveEntry(row, entry);
   if (next === row) return row;
   verifySession(uid);
   const written = await fetch(url, {
@@ -181,6 +202,8 @@ async function saveRecord(uid, key, expected, entry) {
 const now = koreaMinute();
 form.elements.namedItem('countedAt').value = now;
 day.value = now.slice(0, 10);
+if (embedded && location.hash === '#stock-actions') embedded.open = true;
+embedded?.addEventListener('toggle', () => { if (embedded.open && !activeUid) load(current()); });
 search.addEventListener('input', renderChoices);
 form.addEventListener('input', renderPreview);
 day.addEventListener('change', renderCounts);
@@ -199,24 +222,31 @@ form.addEventListener('submit', async event => {
   save.disabled = true;
   feedback.textContent = '';
   try {
-    const result = calculateCount(Object.fromEntries(new FormData(form)));
-    const signature = JSON.stringify([key, expected.id, result]);
+    const values = Object.fromEntries(new FormData(form));
+    const manual = values.recordKind === 'manual';
+    const result = manual ? manualSale(values) : { ...calculateCount(values), applyStock: values.applyStock === 'on' };
+    const signature = JSON.stringify([key, expected.id, values.recordKind, result]);
     if (pending?.signature !== signature || pending.uid !== uid) {
-      pending = { uid, signature, entry: { ...result, at: new Date().toISOString(), eventId: 'closing-count:' + crypto.randomUUID() } };
+      const prefix = manual ? 'manual-sale:' : 'closing-count:';
+      pending = { uid, signature, entry: { ...result, at: new Date().toISOString(), eventId: prefix + crypto.randomUUID() } };
     }
-    const row = await saveRecord(uid, key, expected, pending.entry);
+    const entry = pending.entry;
+    const row = await saveRecord(uid, key, expected, entry, manual ? saveManualSale : saveCountEntry);
     if (activeUid !== uid) return;
     products.set(key, row);
-    day.value = koreaMinute(new Date(result.countedAt)).slice(0, 10);
+    day.value = koreaMinute(new Date(result.countedAt || result.saleAt || entry.at)).slice(0, 10);
     renderCounts();
-    feedback.textContent = expected.name + (result.packingStage === 'unconfirmed'
+    feedback.textContent = expected.name + (manual
+      ? ' POS 미등록 판매 ' + result.quantity + '개를 저장했어요. 상품홈 재고 ' + row.stock + '개.'
+      : result.applyStock ? ' 실사를 저장하고 상품홈 재고를 ' + row.stock + '개로 반영했어요.'
+      : result.packingStage === 'unconfirmed'
       ? ' 실사 수량을 포장 확인 대기로 저장했어요.' : ' 실사 기록을 상품홈 이력에 저장했어요.');
-    form.elements.namedItem('shelfCount').value = '';
-    form.elements.namedItem('reserved').value = '';
-    form.elements.namedItem('salesAfter').value = '';
-    form.elements.namedItem('onlineCount').value = '';
+    const inputs = manual ? ['quantity', 'saleAt'] : ['shelfCount', 'reserved', 'salesAfter', 'onlineCount'];
+    for (const key of inputs) form.elements.namedItem(key).value = '';
+    form.elements.namedItem('applyStock').checked = false;
     pending = null;
     renderPreview();
+    if (embedded) document.dispatchEvent(new Event('stock-record-saved'));
   } catch (error) {
     if (activeUid === uid) {
       feedback.textContent = error instanceof TypeError
@@ -228,6 +258,7 @@ form.addEventListener('submit', async event => {
   }
 });
 onAuth(user => {
+  if (embedded && !embedded.open && !activeUid) return;
   if ((user?.uid ?? null) !== activeUid || !status.dataset.authReady) {
     status.dataset.authReady = '1';
     load(user);
