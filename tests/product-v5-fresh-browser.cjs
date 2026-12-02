@@ -122,6 +122,7 @@ async function main(){
       });
       await page.goto(base+'/preview-v5/fresh.html');
       await page.locator('#grid-p .card').first().waitFor();
+      await page.locator('#grid-p [data-product-toggle]').click();
       await page.getByRole('button',{name:'자세히 (입고 기록)'}).click();
       await page.locator('[data-receipt-edit="1"]').click();
       const draft=page.locator('[data-receipt-form="fake-p1"] [name="memo"]');
