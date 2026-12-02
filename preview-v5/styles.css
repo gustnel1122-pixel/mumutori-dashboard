@@ -53,6 +53,8 @@ input[type=number]{width:64px}
 .product-list-toolbar .summary{margin:0}
 .product-list-actions{display:flex;flex-wrap:wrap;gap:6px;padding-block:6px}
 .product-list-actions .btn{white-space:nowrap}
+.product-search{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;color:var(--bark);font-size:13px;font-weight:700}
+.product-search input{flex:1;min-width:0;max-width:28rem;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--bark);padding:8px 10px;font:inherit;font-weight:400}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 @media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}

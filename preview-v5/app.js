@@ -23,7 +23,9 @@ const store = window.__MMT_V5_FRESH_STORE__ || createMemoryStore({products:examp
 let {products,materials,sets,settings} = await store.load();
 settings = normalizeSettings(settings);
 async function reload(){({products,materials,sets,settings}=await store.load());settings=normalizeSettings(settings);}
-const state = {tab:'p',filters:{batch:new Set(),channel:new Set(),kind:new Set(),status:new Set()},saleFilter:'전체',saleBusy:false,openProduct:null,openSale:new Set(),saleMessages:new Map(),saleDrafts:new Map(),saleUncertain:new Set(),sort:'name',includeMaterials:true,channel:'smart',openDetails:new Set(),openLinks:new Set(),linkMessage:'',editReceipt:new Map(),editReceiptRevision:new Map(),editMaterial:null,editMaterialRevision:null,editMaterialCurrency:null,draft:{items:{},materials:{}},settingsOpen:false,settingsBusy:false,settingsMessage:'',tagPick:new Set(),tagBatchQty:'',tagBatchMessage:''};
+const productSearch = document.getElementById('product-search');
+const defaultSaleFilter = productSearch ? '판매 중' : '전체';
+const state = {tab:'p',filters:{batch:new Set(),channel:new Set(),kind:new Set(),status:new Set()},saleFilter:defaultSaleFilter,productQuery:'',saleBusy:false,openProduct:null,openSale:new Set(),saleMessages:new Map(),saleDrafts:new Map(),saleUncertain:new Set(),sort:'name',includeMaterials:true,channel:'smart',openDetails:new Set(),openLinks:new Set(),linkMessage:'',editReceipt:new Map(),editReceiptRevision:new Map(),editMaterial:null,editMaterialRevision:null,editMaterialCurrency:null,draft:{items:{},materials:{}},settingsOpen:false,settingsBusy:false,settingsMessage:'',tagPick:new Set(),tagBatchQty:'',tagBatchMessage:''};
 const saleEditRevision = new WeakMap();
 const revision = () => typeof store.revision === 'function' ? store.revision() : undefined;
 const $ = id => document.getElementById(id);
@@ -66,16 +68,21 @@ const groups = [
   {key:'batch',label:'입고',values:['1차','2차']},
   {key:'channel',label:'판매처',values:['자사몰','스마트스토어','쿠팡']},
   {key:'kind',label:'종류',values:['인형','생활','소품','제작상품','기타']},
-  {key:'status',label:'상태',values:['판매 중','판매 준비','배송 중','배대지 창고','구매취소','확인 필요']},
+  {key:'status',label:'상태',values:[...(productSearch?[]:['판매 중']),'판매 준비','배송 중','배대지 창고','구매취소','확인 필요']},
 ];
-const saleFilters = ['전체','미정','판매 확정 미등록','등록 완료','보류/안 팜'];
+const saleFilters = [...(productSearch?['판매 중']:[]),'전체','미정','판매 확정 미등록','등록 완료','보류/안 팜'];
 const saleChannels = [['own','자사몰'],['smart','스마트스토어'],['coupang','쿠팡']];
 function roasClass(v) { return v === null || v === undefined ? 'b' : v <= 250 ? 'g' : v <= 400 ? 'w' : 'b'; }
+function matchesSaleFilter(p, filter) {
+  if (filter === '전체') return true;
+  if (filter === '판매 중') return normalizeSale(p.sale).decision === '판매';
+  return saleStatus(p.sale) === filter;
+}
 function renderSaleFilters(){
   const batch=state.filters.batch;
   const base=products.filter(p=>!batch.size || (Array.isArray(p.batch)?p.batch:[p.batch]).some(x=>batch.has(x)));
-  const counts=Object.fromEntries(saleFilters.map(label=>[label,label==='전체'?base.length:base.filter(p=>saleStatus(p.sale)===label).length]));
-  $('sale-filters').innerHTML=`<div class="sale-filter-heading"><h2>판매 준비</h2><span>판매할 상품을 고르고 등록 상태를 기록해요</span></div><div class="sale-filter-tabs" role="group" aria-label="판매 준비 상태">${saleFilters.map(label=>`<button type="button" class="sale-filter" data-sale-filter="${esc(label)}" aria-pressed="${state.saleFilter===label}">${esc(label)} <span>${counts[label]}</span></button>`).join('')}</div>`;
+  const counts=Object.fromEntries(saleFilters.map(label=>[label,base.filter(p=>matchesSaleFilter(p,label)).length]));
+  $('sale-filters').innerHTML=`<div class="sale-filter-heading"><h2>${productSearch?'판매 상태':'판매 준비'}</h2></div><div class="sale-filter-tabs" role="group" aria-label="판매 상태">${saleFilters.map(label=>`<button type="button" class="sale-filter" data-sale-filter="${esc(label)}" aria-pressed="${state.saleFilter===label}">${esc(label)} <span>${counts[label]}</span></button>`).join('')}</div>`;
 }
 function renderFilters(){
   $('filters').innerHTML = groups.map(g=>`<div class="frow"><span class="flabel">${esc(g.label)}</span>${g.values.map(v=>`<button type="button" class="chip" data-group="${g.key}" data-value="${esc(v)}" aria-pressed="${state.filters[g.key].has(v)}">${esc(v)}</button>`).join('')}</div>`).join('')+
@@ -84,7 +91,12 @@ function renderFilters(){
       <label><input type="checkbox" id="material-cost" ${state.includeMaterials?'checked':''}> 부자재 원가 포함</label><button type="button" class="btn" id="clear-filters">초기화</button></div>`;
   $('sort').value=state.sort;
 }
-function matching(p){return (state.saleFilter==='전체'||saleStatus(p.sale)===state.saleFilter)&&groups.every(g=>{const selected=state.filters[g.key];if(!selected.size)return true;if(g.key==='status')return selected.has(p.status)||(p.receipts||[]).some(r=>selected.has(r.status));const value=g.key==='channel'?p.channels:p[g.key];return Array.isArray(value)?value.some(v=>selected.has(v)):selected.has(value);});}
+const searchText = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+function matching(p){
+  const query=searchText(state.productQuery);
+  if(query && ![p.name,p.sale?.barcode,p.barcode].some(value=>searchText(value).includes(query)))return false;
+  return matchesSaleFilter(p,state.saleFilter)&&groups.every(g=>{const selected=state.filters[g.key];if(!selected.size)return true;if(g.key==='status')return selected.has(p.status)||(p.receipts||[]).some(r=>selected.has(r.status));const value=g.key==='channel'?p.channels:p[g.key];return Array.isArray(value)?value.some(v=>selected.has(v)):selected.has(value);});
+}
 function ordered(list){
   return [...list].sort((a,b)=>{
     if(state.sort==='name')return a.name.localeCompare(b.name,'ko');
@@ -285,7 +297,8 @@ function card(p){
 function renderProducts(){
   const shown=ordered(products.filter(matching));
   $('sum-p').innerHTML=`<span>상품 <b>${shown.length}</b>개</span><span>${isLive?'새 상품 장부':'금액과 상품은 가상의 예시'}</span>`;
-  $('grid-p').innerHTML=tagBatchBar()+(shown.length?shown.map(card).join(''):'<div class="empty-card">조건에 맞는 상품이 없어요. 필터를 바꿔 주세요.</div>');
+  const emptyMessage=searchText(state.productQuery)?'일치하는 상품이 없어요. 검색어 또는 판매 상태를 바꿔 보세요.':'조건에 맞는 상품이 없어요. 필터를 바꿔 주세요.';
+  $('grid-p').innerHTML=tagBatchBar()+(shown.length?shown.map(card).join(''):`<div class="empty-card">${emptyMessage}</div>`);
   if(state.editReceipt.size)for(const control of $('grid-p').querySelectorAll('[data-sale-decision],[data-sale-store-price],[data-sale-barcode],[data-bundle-price],[data-sale-price],[data-sale-registered],[data-sale-url],[data-sale-detail],[data-photo-product],[data-rename-product],[data-link-quantity],[data-tag-request],[data-tag-qty],[data-tag-pick]'))control.disabled=true;
   const dialog=$('grid-p').querySelector('.links-dialog');
   if(dialog){
@@ -350,6 +363,7 @@ function saleMessage(card,text,isError=false){
 function syncSaleLocks(){
   const draft=state.saleDrafts.values().next().value;
   for(const control of document.querySelectorAll(saleInputs+', [data-sale-filter]')) control.disabled=state.saleBusy||Boolean(draft&&control!==draft);
+  if(productSearch) productSearch.readOnly=state.saleBusy||Boolean(draft);
 }
 function saleFailure(t,text,uncertain=false){
   const card=t.closest('[data-product]'),id=card?.dataset.product;
@@ -473,7 +487,7 @@ document.addEventListener('click',async e=>{
   if(t.dataset.tab){state.tab=t.dataset.tab;render();return;}
   if(t.dataset.saleFilter){state.saleFilter=t.dataset.saleFilter;render();return;}
   if(t.dataset.group){const s=state.filters[t.dataset.group];s.has(t.dataset.value)?s.delete(t.dataset.value):s.add(t.dataset.value);render();return;}
-  if(t.id==='clear-filters'){Object.values(state.filters).forEach(s=>s.clear());state.saleFilter='전체';render();return;}
+  if(t.id==='clear-filters'){Object.values(state.filters).forEach(s=>s.clear());state.saleFilter=defaultSaleFilter;state.productQuery='';if(productSearch)productSearch.value='';render();return;}
   if(t.dataset.channel){state.channel=t.dataset.channel;render();return;}
   if(t.id==='material-cancel'){state.editMaterial=null;state.editMaterialCurrency=null;$('mform').reset();$('mf-photo-preview').innerHTML='';$('material-title').textContent='새 부자재 등록';$('material-submit').textContent='등록';t.hidden=true;$('material-error').textContent='';return;}
   if(t.dataset.editMaterial){
@@ -581,6 +595,18 @@ document.addEventListener('change',async e=>{
   if(t.dataset.quantityProduct){state.draft.items[t.dataset.quantityProduct]=Math.max(1,Math.min(999,Math.floor(Number(t.value)||1)));updateSetCalculation();return;}
   if(t.dataset.quantityPack){state.draft.materials[t.dataset.quantityPack]=Math.max(1,Math.min(999,Math.floor(Number(t.value)||1)));updateSetCalculation();}
 });
+function updateProductSearch(event){
+  if(event.isComposing||productSearch.value===state.productQuery)return;
+  if(state.editReceipt.size){
+    productSearch.value=state.productQuery;
+    $('product-error').textContent='입고 기록을 저장하거나 취소한 뒤 계속해 주세요.';
+    return;
+  }
+  state.productQuery=productSearch.value;
+  renderProducts();
+}
+productSearch?.addEventListener('input',updateProductSearch);
+productSearch?.addEventListener('compositionend',updateProductSearch);
 document.addEventListener('input',e=>{if(e.target.id==='sf-price'||e.target.id==='sf-name')updateSetCalculation();});
 document.addEventListener('submit',async e=>{
   if(state.saleDrafts.size){e.preventDefault();return;}

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'), http=require('node:http'), fs=require('node:fs'), path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 const server=http.createServer((req,res)=>{
   const file=path.resolve(root,'.'+decodeURIComponent(req.url.split('?')[0]));
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
@@ -13,10 +13,10 @@ async function main(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base=`http://127.0.0.1:${server.address().port}`;
   const browser=await chromium.launch({headless:true,executablePath:process.env.ERP_CHROME||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'});
-  const data={schema:'product-v5-fresh-v1',products:[{id:'fake-p1',name:'가상 상품',batch:['1차','2차'],channels:[],kind:'인형',status:'판매 준비',stock:null,salePrice:null,links:[],receipts:[
+  const data={schema:'product-v5-fresh-v1',products:[{id:'fake-p1',name:'가상 상품',batch:['1차','2차'],channels:[],kind:'인형',status:'판매 준비',stock:null,salePrice:null,sale:{decision:'판매',barcode:'000123'},links:[],receipts:[
     {batch:1,date:'2026-10-24',status:'입고 완료',quantity:2,saleQuantity:2,eventQuantity:0,unitCost:null,currency:'CNY'},
     {batch:2,date:'',status:'배송 중',orderDate:'2026-10-29',orderedQuantity:3,quantity:0,saleQuantity:0,eventQuantity:0,unitCost:null,currency:'CNY'}
-  ]}],materials:[{id:'fake-m1',name:'가상 부자재',kind:'unknown',stock:null,minStock:null,unitCost:null,receipts:[{batch:2,date:'',status:'배대지 창고',orderedQuantity:1}]}],sets:[]};
+  ]},{id:'fake-p2',name:'보류 상품',status:'판매 준비',stock:10,sale:{decision:'보류',barcode:'000456'}}],materials:[{id:'fake-m1',name:'가상 부자재',kind:'unknown',stock:null,minStock:null,unitCost:null,receipts:[{batch:2,date:'',status:'배대지 창고',orderedQuantity:1}]}],sets:[]};
   try {
     for(const width of [390,1280]) {
       const page=await browser.newPage({viewport:{width,height:900}}); let accesses=[],modules=[]; const errors=[];
@@ -39,8 +39,20 @@ async function main(){
       await page.goto(base+'/products.html',{waitUntil:'domcontentloaded'});
       await page.locator('#grid-p .card').first().waitFor();
       assert.equal(await page.locator('#grid-p .card').count(),1);
+      assert.equal(await page.locator('[data-sale-filter="판매 중"]').getAttribute('aria-pressed'),'true');
+      const search=page.getByRole('searchbox',{name:'상품 검색'});
+      await search.fill('가상상품');
+      assert.equal(await page.locator('#grid-p [data-product="fake-p1"]').count(),1);
+      await search.fill('000456');
+      assert.equal(await page.locator('#grid-p .card').count(),0);
+      await page.locator('[data-sale-filter="전체"]').click();
+      assert.equal(await page.locator('#grid-p [data-product="fake-p2"]').count(),1);
+      await page.getByRole('button',{name:'초기화',exact:true}).click();
+      assert.equal(await search.inputValue(),'');
+      assert.equal(await page.locator('#grid-p .card').count(),1);
       assert.equal(await page.getByRole('link',{name:'옛 상품 화면'}).getAttribute('href'),'products-preview.html');
       assert.ok(modules.length>=5 && modules.every(url=>new URL(url).searchParams.has('v')));
+      await page.locator('#grid-p [data-product-toggle]').click();
       await page.getByRole('button',{name:'자세히 (입고 기록)'}).click();
       assert.match(await page.locator('.record').nth(1).innerText(),/입고일 확인 필요 · 배송 중/);
       assert.match(await page.locator('.record').nth(1).innerText(),/주문 수 3/);
@@ -73,6 +85,7 @@ async function main(){
       assert.equal(await page.getByText('입고 확인 필요',{exact:true}).count(),1);
       await page.locator('button[data-group="status"][data-value="확인 필요"]').click();
       assert.equal(await page.locator('#grid-p .card').count(),1);
+      await page.locator('#grid-p [data-product-toggle]').click();
       await page.getByRole('button',{name:'자세히 (입고 기록)'}).click();
       assert.match(await page.locator('.record').nth(1).innerText(),/입고일 확인 필요 · 확인 필요/);
       await page.locator('[data-receipt-edit="1"]').click();
