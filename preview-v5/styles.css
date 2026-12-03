@@ -273,3 +273,16 @@ button,input,select{min-height:36px}
 .links-dialog:not([open]){display:none}
 
 .product-row-cost .product-cost-note{font-size:7px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.stock-history summary{display:list-item;width:fit-content}
+.stock-history-content{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--card);font-size:13px}
+.stock-history-content p{margin:0}
+.stock-history-content table{width:100%;min-width:0;margin-top:8px;border-collapse:collapse;table-layout:fixed;font-size:inherit}
+.stock-history-content th,.stock-history-content td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.stock-history-content th{color:var(--bark)}
+.stock-history-content th:nth-child(1){width:24%}
+.stock-history-content th:nth-child(2){width:19%}
+.stock-history-content th:nth-child(3),.stock-history-content th:nth-child(4){width:12%;text-align:right}
+.stock-history-content td:nth-child(3),.stock-history-content td:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
+.stock-history-content tbody tr:last-child td{border-bottom:0}
+@media(max-width:480px){.stock-history-content{padding:7px;font-size:12px}.stock-history-content th,.stock-history-content td{padding:5px 3px}}

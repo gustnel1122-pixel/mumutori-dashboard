@@ -144,6 +144,15 @@ export function createAuthenticatedStore({auth, fetchImpl, schema = null, onChan
         throw error;
       } finally { pending.delete(request.controller); }
     },
+    async readProductStock(id) {
+      const request = begin();
+      try {
+        const {snapshot} = await read(request);
+        const product = snapshot.products.find(item => item.id === id);
+        if (!product) throw Error('상품을 찾을 수 없어요.');
+        return product;
+      } finally { pending.delete(request.controller); }
+    },
     revision() { return lastEtag; },
     // 'allowed' means both already authorized accounts, not owner-only.
     canViewMargin() { return marginVisibleTo === 'allowed' && !!auth.current()?.uid; },

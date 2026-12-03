@@ -3,6 +3,7 @@ const buildQuery = buildVersion ? `?v=${encodeURIComponent(buildVersion)}` : '';
 const {calcProduct, calcSet, validateMaterialLinks, validateMaterialLinkUpdate, receiptAllocation, receiptCurrency, minimumRoas, CHANNEL_FEES, COUPANG_LOGISTICS_DEFAULT, DEFAULT_TARGET_ROAS, DEFAULT_MIN_LISTING_STOCK, SETTINGS_FIELDS, normalizeSettings, channelFeesFrom, channelBreakdown, coupangBundleOptions} = await import('./model.js' + buildQuery);
 const {createMemoryStore} = await import('./store.js' + buildQuery);
 const {normalizeSale, saleStatus, saleMargin} = await import('./sale-model.js' + buildQuery);
+const {stockHistory} = await import('./stock-history.mjs' + buildQuery);
 
 // This isolated preview deliberately contains fictional examples only.
 // It never fetches or writes an operations ledger.
@@ -278,6 +279,34 @@ function updateRowSummary(card,p){
   const button=card?.querySelector('[data-product-toggle]');
   if(button)button.innerHTML=rowSummary(p);
 }
+function stockHistoryPanel(product) {
+  const {stock, entries} = stockHistory(product);
+  const quantity = (value, signed = false) => value === null ? '—' :
+    `${signed && value > 0 ? '+' : ''}${fmt(value)}`;
+  const body = entries.map(({date, type, delta, remaining, memo}) => `<tr>
+    <td>${esc(date?.day ?? '—')}</td><td>${esc(type)}</td><td>${quantity(delta, true)}</td>
+    <td>${quantity(remaining)}</td><td>${esc(memo)}</td></tr>`).join('');
+  return `<p class="stock-history-current">지금 재고 <strong>${stock === null ? '확인 필요' : `${fmt(stock)}개`}</strong></p>
+    ${body ? `<table aria-label="상품 재고 이력"><thead><tr><th scope="col">날짜(KST)</th><th scope="col">구분</th>
+    <th scope="col">수량</th><th scope="col">남은 수량</th><th scope="col">메모</th></tr></thead><tbody>${body}</tbody></table>` :
+    '<p class="empty">기록된 입출고나 실사가 없어요.</p>'}`;
+}
+
+document.addEventListener('toggle', async event => {
+  const disclosure = event.target;
+  if (!disclosure.matches?.('details[data-stock-history]') || !disclosure.open) return;
+  const content = disclosure.querySelector('.stock-history-content');
+  const loading = document.createElement('p');
+  loading.textContent = '재고 이력을 불러오고 있어요.';
+  content.replaceChildren(loading);
+  try {
+    const product = await store.readProductStock(disclosure.closest('[data-product]').dataset.product);
+    if (disclosure.isConnected && disclosure.open && content.firstChild === loading) content.innerHTML = stockHistoryPanel(product);
+  } catch (_) {
+    if (content.firstChild === loading) loading.textContent = '재고 이력을 불러오지 못했어요. 닫았다 다시 열어 주세요.';
+  }
+}, true);
+
 function card(p){
   const c=calculate(p),rate=c.sellRate,bar=rate==null?0:Math.max(0,Math.min(100,rate));
   const showCost=canViewCost();
@@ -290,6 +319,7 @@ function card(p){
     <div class="num"><div class="k">기존 계산 기준가 <span class="ps ${p.priceStatus==='확정'?'확정':'제안'}">${esc(p.priceStatus||'제안')}</span></div><div class="v">${money(c.price)}</div></div>
     ${showCost?`<div class="num"><div class="k">기존 기준 최소 ROAS</div><div class="roas"><div><span class="c">스스</span><span class="${roasClass(c.roas.smart)}">${pct(c.roas.smart)}</span></div><div><span class="c">자사몰</span><span class="${roasClass(c.roas.own)}">${pct(c.roas.own)}</span></div></div></div>`:''}</div><p class="sale-legacy-note">기존 계산 기준가는 아래 판매 준비 가격과 별도예요.</p>
     <div class="sell"><div class="row"><span>소진율 ${pct(rate)}</span><span>판매용 ${fmt(c.saleReceived)} · 재고 ${fmt(c.stock)}</span></div><div class="bar"><i class="g" style="width:${bar}%"></i></div></div>
+    ${isLive && open ? '<details class="stock-history" data-stock-history><summary class="btn">재고 현황 보기</summary><div class="stock-history-content" aria-live="polite"></div></details>' : ''}
     ${showCost?`<div class="earn"><span>기존 기준 번 돈</span><b>${money(c.earned)}</b><small>판매용과 현재 재고 차이 · ${state.channel==='smart'?'스마트스토어':'자사몰'} 수수료 기준</small></div>`:''}
     ${salePanel(p)}<div class="mats">${attached.length?attached.map(x=>`<span class="mtag">${esc(x)}</span>`).join(''):'<span class="example-note">연결된 부자재 없음</span>'}</div>
     <div class="acts">${showCost?`<button type="button" class="btn" data-action="details" aria-expanded="${state.openDetails.has(p.id)}">자세히 (입고 기록)</button>`:''}<button type="button" class="btn" data-action="links" aria-expanded="${state.openLinks.has(p.id)}">부자재 연결</button><label class="btn file-control">누끼 사진 선택<input type="file" data-photo-product="${esc(p.id)}" accept="image/png,image/jpeg,image/webp" aria-label="${esc(p.name)} 누끼 사진 선택"></label>${tagRequestBlock(p,sale)}</div>${showCost?receiptPanel(p):''}${linksPanel(p)}</div></article>`;
