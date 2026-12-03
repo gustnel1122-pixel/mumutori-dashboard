@@ -79,12 +79,28 @@ function movement(row) {
   } else if (!event && /입고|차수/.test(legacyAction)) {
     memo = '입고 자료 정리';
   }
-  const date = dates.map(eventDate).find(Boolean) ?? null;
-  return {date, type, delta, remaining, memo};
+  const date = dates.map(eventDate).find(Boolean) ?? eventDate(row.countedAt);
+  const time = [row.at, row.recordedAt, row.countedAt]
+    .filter(value => typeof value === 'string' && value.includes('T'))
+    .map(eventDate).find(Boolean)?.time;
+  return {entry:{date, type, delta, remaining, memo}, time};
 }
 
 export function stockHistory(product) {
-  const entries = [...incomingRows(product), ...rows(product.lotHistory).map(movement).filter(Boolean)];
-  entries.sort((a, b) => (b.date?.time ?? -Infinity) - (a.date?.time ?? -Infinity));
+  const movements = rows(product.lotHistory).map(movement).filter(Boolean).reverse();
+  const receipts = incomingRows(product).map(entry => ({entry, time:entry.date?.time}));
+  const byDay = new Map();
+  for (const row of [...movements, ...receipts]) {
+    const day = row.entry.date?.day ?? '';
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(row);
+  }
+  const entries = [...byDay.keys()].sort().reverse().flatMap(day => {
+    const group = byDay.get(day);
+    // Keep records without an exact time in their reverse append-order positions.
+    const timed = group.filter(row => row.time !== undefined).sort((a, b) => b.time - a.time);
+    let index = 0;
+    return group.map(row => row.time === undefined ? row.entry : timed[index++].entry);
+  });
   return {stock:units(product.stock), entries};
 }

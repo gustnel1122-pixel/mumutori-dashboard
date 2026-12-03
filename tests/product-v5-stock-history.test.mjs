@@ -37,3 +37,31 @@ test('현장 판매 및 실사 이력은 기록된 값만 사용하고 원문 �
     ['실사',null,null,'실사 기록 · 재고 미반영'], ['현장 판매',-2,11,'현금'], ['실사',null,91,'실사 반영'],
   ]);
 });
+
+test('same-day POS adjustment keeps its sale date and preserves the balance chain', () => {
+  const {entries} = stockHistory({stock:11, lotHistory:[
+    {eventType:'pos_stock_reconciliation', at:'2026-11-29T13:02:38Z', stockBefore:20, stockAfter:15},
+    {eventType:'pos_sale_deduction', saleDate:'2026-11-29', at:'2026-11-30T16:17:49Z', stockBefore:15, stockAfter:14},
+    {eventType:'physical_count', countedAt:'2026-12-01T20:30:39+09:00', stockBefore:14, stockAfter:13},
+    {eventType:'manual_store_sale', at:'2026-12-02T08:19:49Z', stockBefore:13, stockAfter:11},
+  ]});
+  assert.deepEqual(entries.map(row => [row.date.day, row.delta, row.remaining]), [
+    ['2026-12-02',-2,11], ['2026-12-01',-1,13],
+    ['2026-11-29',-1,14], ['2026-11-29',-5,15],
+  ]);
+  for (let i = 0; i < entries.length - 1; i++) {
+    assert.equal(entries[i + 1].remaining + entries[i].delta, entries[i].remaining);
+  }
+});
+
+test('ties and records without times use reverse append order', () => {
+  const date = '2026-11-29';
+  const {entries} = stockHistory({lotHistory:{
+    a:{date, countedAt:`${date}T20:00:01+09:00`, stockAfter:15},
+    b:{date, at:date, recordedAt:`${date}T20:00:01+09:00`, stockAfter:14},
+    c:{date, stockAfter:13},
+    d:{date, stockAfter:12},
+    e:{date, at:`${date}T20:00:02+09:00`, recordedAt:`${date}T19:00:00+09:00`, stockAfter:11},
+  }});
+  assert.deepEqual(entries.map(row => row.remaining), [11,12,13,14,15]);
+});
