@@ -9,13 +9,13 @@ const STR_MAX=200,SHORT_MAX=60;
 function str(v,max){if(typeof v!=='string')return '';return v.length>max?v.slice(0,max):v;}
 function isDataUri(s){return typeof s==='string'&&s.length<200_000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);}
 
-// 자리 9개 — 폴더 영문키 → 보여줄 한글 이름·얼굴(ops.json seats[]와 같은 캐릭터 배정을 그대로 따름, 다만
+// 자리 10개 — 폴더 영문키 → 보여줄 한글 이름·얼굴(ops.json seats[]와 같은 캐릭터 배정을 그대로 따름, 다만
 // 자료 자체는 공유하지 않는다). 순서는 화면에 보여줄 고정 순서.
-export const SEAT_ORDER=['coupang','detail-mall','kakao','purchase','sourcing','design3d','video','video-analysis','hamili'];
+export const SEAT_ORDER=['coupang','detail-mall','kakao','purchase','sourcing','design3d','video','video-analysis','hamili','instagram'];
 const SEAT_LABEL={coupang:'광고',   'detail-mall':'자사몰·상세', kakao:'카카오채널', purchase:'구매·장부',
-  sourcing:'소싱', design3d:'디자인', video:'영상', 'video-analysis':'영상분석', hamili:'해밀리'};
+  sourcing:'소싱', design3d:'디자인', video:'영상', 'video-analysis':'영상분석', hamili:'해밀리', instagram:'인스타'};
 const SEAT_FACE={coupang:'밤','detail-mall':'완두콩', kakao:'해바라기씨', purchase:'밤',
-  sourcing:'땅콩', design3d:'완두콩', video:'완두콩', 'video-analysis':'완두콩', hamili:'도토리'};
+  sourcing:'땅콩', design3d:'완두콩', video:'완두콩', 'video-analysis':'완두콩', hamili:'도토리', instagram:'해바라기씨'};
 const FACE_FILE={'도토리':'dotori','밤':'chestnut','땅콩':'peanut','완두콩':'peas','해바라기씨':'sunflower','쌀':'rice','병아리콩':'chickpea'};
 function faceNode(name){
   if(!name||!FACE_FILE[name])return null;
@@ -28,7 +28,7 @@ function faceNode(name){
 const STATUS_CLASS={'움직이는 중':'wr-run','쉬는 중':'wr-idle','막힘':'wr-blocked','확인 필요':'wr-unknown'};
 
 // 바깥(Firebase)에서 들어오는 값은 모양이 안 맞으면 그 자리만 '확인 필요'로 보여주고(throw 하지 않음) —
-// 자리 9개 중 하나가 깨진 자료를 보내도 나머지 8개는 그대로 보이게(한 자리 사고가 전체를 막지 않음, 이 화면만의 태도).
+// 한 자리가 깨진 자료를 보내도 나머지 자리는 그대로 보이게(한 자리 사고가 전체를 막지 않음, 이 화면만의 태도).
 function validatedSeat(x){
   if(!x||typeof x!=='object'||Array.isArray(x))return {status:'확인 필요',job:'',progress:'',lastMovedAt:'',steps:[],images:[],autoEstimated:false};
   const steps=Array.isArray(x.steps)?x.steps.slice(0,50).map(s=>({
