@@ -776,6 +776,7 @@ function updateProductSearch(event){
     return;
   }
   state.productQuery=productSearch.value;
+  if (queryBasketNumber() !== null) state.openProduct = null;
   renderProducts();
 }
 productSearch?.addEventListener('input',updateProductSearch);

@@ -314,3 +314,9 @@ button,input,select{min-height:36px}
 #basket-message:empty{display:none}
 
 #view-p[data-basket-search] :is(#sale-filters,#settings-panel,#filters){display:none}
+@media(max-width:600px){
+  #view-p[data-basket-search] .product-row-toggle{grid-template-columns:32px minmax(0,1fr) 14px;gap:10px;padding:10px;min-height:68px}
+  #view-p[data-basket-search] .product-row-toggle > :not(.product-row-photo,.product-row-name,.product-row-arrow){display:none}
+  #view-p[data-basket-search] .product-row-name{font-size:16px;white-space:normal}
+  #view-p[data-basket-search] .product-basket-labels strong{font-size:14px}
+}
