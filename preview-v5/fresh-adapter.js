@@ -3,6 +3,8 @@ const buildQuery = buildVersion ? `?v=${encodeURIComponent(buildVersion)}` : '';
 const {validateMaterialLinks, validateMaterialLinkUpdate, receiptAllocation, receiptCurrency, validOptionalDate, normalizeSettings} = await import('./model.js' + buildQuery);
 const {normalizeSale, mergeSalePatch, prepareSaleChange, MARGIN_VISIBLE_TO} = await import('./sale-model.js' + buildQuery);
 
+const {applyBasketChange, normalizeBaskets} = await import('./baskets.mjs' + buildQuery);
+
 // Operational integration draft. No connection starts until a caller invokes
 // load or a mutation. The public demo must keep using its memory store.
 // The Firebase rules, root-level ETag writes and migration mappings must be
@@ -39,6 +41,7 @@ function project(schema, raw) {
     out[key] = clone(value[key]);
   }
   out.settings = normalizeSettings(value.settings);
+  out.basketData = normalizeBaskets(value.basketData);
   return out;
 }
 
@@ -181,6 +184,14 @@ export function createAuthenticatedStore({auth, fetchImpl, schema = null, onChan
           return !!product && canonical(normalizeSale(product.sale)) === canonical(normalizeSale(outcome.sale));
         }
       });
+    },
+    async saveBaskets(change, expectedRevision = lastEtag) {
+      await transact((raw, snapshot) => {
+        const next = applyBasketChange(snapshot.basketData, snapshot.products, change);
+        if (next.baskets.length || next.assignments.length) raw.basketData = next;
+        else delete raw.basketData;
+        return next;
+      }, expectedRevision, {verifyWrite: (snapshot, outcome) => canonical(snapshot.basketData) === canonical(outcome)});
     },
     async saveSettings(fields, expectedRevision = lastEtag) {
       if (!object(fields) || !Object.keys(fields).length) throw Error('설정 칸을 확인해 주세요.');

@@ -6,7 +6,7 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 
 const root = path.resolve(__dirname, '..', 'preview-v5');
-const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const types = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 const server = http.createServer((req,res)=>{
   const name = decodeURIComponent((req.url || '/').split('?')[0]);
   const relative = name === '/' ? '/index.html' : name;

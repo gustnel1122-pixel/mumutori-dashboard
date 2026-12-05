@@ -286,3 +286,31 @@ button,input,select{min-height:36px}
 .stock-history-content td:nth-child(3),.stock-history-content td:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
 .stock-history-content tbody tr:last-child td{border-bottom:0}
 @media(max-width:480px){.stock-history-content{padding:7px;font-size:12px}.stock-history-content th,.stock-history-content td{padding:5px 3px}}
+
+/* Basket labels sit with the product name so they stay visible on a phone. */
+.product-basket-labels{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:4px}
+.product-basket-labels strong{font-size:13px;line-height:1.4;color:var(--bark);background:var(--butter-soft);padding:1px 5px;border-radius:4px}
+.basket-dialog{position:fixed;width:min(34rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid var(--line);border-radius:14px;color:var(--bark);background:var(--card)}
+.basket-dialog::backdrop{background:#26150799}
+.basket-dialog:open{display:block}
+.basket-heading,.basket-entry-head,.basket-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.basket-heading{position:sticky;z-index:1;top:0;background:var(--card);padding:12px 16px;border-bottom:1px solid var(--line)}
+.basket-heading h2,.basket-entry h3,#basket-body h3{margin:0;font-size:17px}
+#basket-body{padding:14px 16px}
+.basket-dialog .btn,#basket-open,.basket-assign{min-height:44px}
+.basket-list{margin-top:10px}
+.basket-entry{padding:9px 0;border-bottom:1px solid var(--line)}
+.basket-entry p,.basket-entry ul{margin:4px 0 7px}
+.basket-entry ul{padding-left:1.2em}
+.basket-form{display:grid;gap:12px;font-size:16px;margin:8px 0}
+.basket-form>label{display:grid;gap:4px}
+.basket-form input:not([type=checkbox]){min-height:44px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:var(--card);color:var(--bark);font:inherit}
+.basket-form fieldset{min-width:0;border:1px solid var(--line);border-radius:8px;padding:6px 10px 8px}
+.basket-choices{display:grid;gap:4px}
+.basket-choices label{display:flex;align-items:center;gap:9px;min-height:44px;overflow-wrap:anywhere}
+.basket-choices input{inline-size:19px;block-size:19px;accent-color:var(--caramel);flex:none}
+.basket-actions{justify-content:flex-start}
+#basket-message{margin:0;padding:0 16px 10px}
+#basket-message:empty{display:none}
+
+#view-p[data-basket-search] :is(#sale-filters,#settings-panel,#filters){display:none}

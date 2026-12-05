@@ -1,6 +1,7 @@
 // Separate v5-only data. Never reads or writes the old product catalog.
 const buildVersion = new URL(import.meta.url).searchParams.get('v');
 const buildQuery = buildVersion ? `?v=${encodeURIComponent(buildVersion)}` : '';
+const {normalizeBaskets} = await import('./baskets.mjs' + buildQuery);
 const {normalizeSale} = await import('./sale-model.js' + buildQuery);
 const {normalizeSettings, SETTINGS_FIELDS} = await import('./model.js' + buildQuery);
 const array = value => value == null ? [] : Array.isArray(value) ? value : Object.values(value);
@@ -30,7 +31,7 @@ function material(value) {
 export const freshSchema = Object.freeze({
   project(raw) {
     requireRoot(raw);
-    return {products: array(raw.products).map(product), materials: array(raw.materials).map(material), sets: array(raw.sets), settings: normalizeSettings(raw.settings)};
+    return {products: array(raw.products).map(product), materials: array(raw.materials).map(material), sets: array(raw.sets), settings: normalizeSettings(raw.settings), basketData: normalizeBaskets(raw.basketData)};
   },
   apply(raw, operation) {
     requireRoot(raw);

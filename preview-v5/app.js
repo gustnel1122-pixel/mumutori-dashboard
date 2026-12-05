@@ -5,6 +5,8 @@ const {createMemoryStore} = await import('./store.js' + buildQuery);
 const {normalizeSale, saleStatus, saleMargin} = await import('./sale-model.js' + buildQuery);
 const {stockHistory} = await import('./stock-history.mjs' + buildQuery);
 
+const {basketNumber, basketOptions, normalizeBaskets, assignedBaskets, productBaskets} = await import('./baskets.mjs' + buildQuery);
+
 // This isolated preview deliberately contains fictional examples only.
 // It never fetches or writes an operations ledger.
 const exampleProducts = [
@@ -21,9 +23,10 @@ const exampleMaterials = [
 const exampleSets = [{id:'demo-s1',name:'예시 선물 세트',components:[{id:'demo-p1',quantity:1},{id:'demo-p2',quantity:1}],materials:[{materialId:'demo-m3',quantity:1}],salePrice:19500,priceStatus:'제안'}];
 const isLive = Boolean(window.__MMT_V5_FRESH_STORE__);
 const store = window.__MMT_V5_FRESH_STORE__ || createMemoryStore({products:exampleProducts,materials:exampleMaterials,sets:exampleSets});
-let {products,materials,sets,settings} = await store.load();
+let {products,materials,sets,settings,basketData} = await store.load();
+basketData = normalizeBaskets(basketData);
 settings = normalizeSettings(settings);
-async function reload(){({products,materials,sets,settings}=await store.load());settings=normalizeSettings(settings);}
+async function reload(){({products,materials,sets,settings,basketData}=await store.load());settings=normalizeSettings(settings);basketData=normalizeBaskets(basketData);}
 const productSearch = document.getElementById('product-search');
 const defaultSaleFilter = productSearch ? '판매 중' : '전체';
 const state = {tab:'p',filters:{batch:new Set(),channel:new Set(),kind:new Set(),status:new Set()},saleFilter:defaultSaleFilter,productQuery:'',saleBusy:false,openProduct:null,openSale:new Set(),saleMessages:new Map(),saleDrafts:new Map(),saleUncertain:new Set(),sort:'name',includeMaterials:true,channel:'smart',openDetails:new Set(),openLinks:new Set(),linkMessage:'',editReceipt:new Map(),editReceiptRevision:new Map(),editMaterial:null,editMaterialRevision:null,editMaterialCurrency:null,draft:{items:{},materials:{}},settingsOpen:false,settingsBusy:false,settingsMessage:'',tagPick:new Set(),tagBatchQty:'',tagBatchMessage:''};
@@ -95,7 +98,9 @@ function renderFilters(){
 const searchText = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 function matching(p){
   const query=searchText(state.productQuery);
-  if(query && ![p.name,p.sale?.barcode,p.barcode].some(value=>searchText(value).includes(query)))return false;
+  const number = queryBasketNumber();
+  if(number !== null) return productBaskets(basketData,p).includes(number);
+  if(query && ![p.name,p.sale?.barcode,p.barcode,p.goods?.barcode,...basketOptions(p).map(option=>option.barcode)].some(value=>searchText(value).includes(query)))return false;
   return matchesSaleFilter(p,state.saleFilter)&&groups.every(g=>{const selected=state.filters[g.key];if(!selected.size)return true;if(g.key==='status')return selected.has(p.status)||(p.receipts||[]).some(r=>selected.has(r.status));const value=g.key==='channel'?p.channels:p[g.key];return Array.isArray(value)?value.some(v=>selected.has(v)):selected.has(value);});
 }
 function ordered(list){
@@ -273,7 +278,7 @@ function rowSummary(p){
   }).join('');
   const costCell=showCost?`<span class="product-row-cost" aria-label="${esc(productCostText(calc))}${pendingCostText(calc)?` · ${esc(pendingCostText(calc))}`:''}" title="${esc(productCostText(calc))}${pendingCostText(calc)?` · ${esc(pendingCostText(calc))}`:''}"><small>${cost===null&&calc.costReason==='통화 확인 필요'?'통화 확인 필요':calc.provisional?'원가 · 잠정':'원가'}</small><span>${esc(cost===null?'—':money(cost))}</span>${calc.partialCost?`<small class="product-cost-note">${calc.issues.includes('부자재 통화 확인 필요')?'통화 확인 필요':'부자재 확인 필요'}</small>`:calc.costNotes?.length?`<small class="product-cost-note">${calc.costNotes.some(note=>note.includes('추가'))?'추가비용 확인':'비용 확인'}</small>`:''}</span>`:'<span class="product-row-cost-placeholder" aria-hidden="true"></span>';
   const roasCell=showCost?`<span class="product-row-roas ${colour}" role="img" aria-label="최소 ROAS ${colourLabel}" title="최소 ROAS ${colourLabel}"></span>`:'<span class="product-row-roas-placeholder" aria-hidden="true"></span>';
-  return `<span class="product-row-photo" aria-hidden="true">${img}</span><span class="product-row-name" title="${esc(p.name)}">${esc(p.name)}</span><span class="product-row-batch" aria-label="${esc(batch||'차수 미확인')}">${esc(shortBatch||'–')}</span><span class="product-row-decision ${decisionClass(sale.decision)}">${esc(sale.decision)}</span>${costCell}<span class="product-row-price" aria-label="${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스마트스토어':''} 판매가 ${esc(price===null?'없음':money(price))}"><small>${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스스':'판매가'}</small><span>${esc(price===null?'판매가 없음':money(price))}</span></span><span class="product-row-stock" aria-label="재고 ${esc(stock)}${stock==='—'?'':'개'}"><small>재고</small><span>${esc(stock)}</span></span>${roasCell}<span class="product-row-market">${marks}</span><span class="product-row-arrow" aria-hidden="true">⌄</span>`;
+  return `<span class="product-row-photo" aria-hidden="true">${img}</span><span class="product-row-name" title="${esc(p.name)}"><span>${esc(p.name)}</span>${basketLabels(p)}</span><span class="product-row-batch" aria-label="${esc(batch||'차수 미확인')}">${esc(shortBatch||'–')}</span><span class="product-row-decision ${decisionClass(sale.decision)}">${esc(sale.decision)}</span>${costCell}<span class="product-row-price" aria-label="${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스마트스토어':''} 판매가 ${esc(price===null?'없음':money(price))}"><small>${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스스':'판매가'}</small><span>${esc(price===null?'판매가 없음':money(price))}</span></span><span class="product-row-stock" aria-label="재고 ${esc(stock)}${stock==='—'?'':'개'}"><small>재고</small><span>${esc(stock)}</span></span>${roasCell}<span class="product-row-market">${marks}</span><span class="product-row-arrow" aria-hidden="true">⌄</span>`;
 }
 function updateRowSummary(card,p){
   const button=card?.querySelector('[data-product-toggle]');
@@ -314,6 +319,7 @@ function card(p){
   const attached=(p.links||[]).filter(x=>x.always).map(l=>{const m=materials.find(x=>x.id===l.materialId);return m?`${m.name} ×${l.quantity}`:'연결 확인 필요';});
   const open=state.openProduct===p.id, detailId=`product-detail-${p.id}`;
   return `<article class="card product-row" data-product="${esc(p.id)}"><label class="tag-pick-row"><input type="checkbox" data-tag-pick="${esc(p.id)}" ${state.tagPick.has(p.id)?'checked':''} aria-label="${esc(p.name)} 택 요청용 선택"></label><button type="button" class="product-row-toggle" data-product-toggle aria-expanded="${open}" aria-controls="${esc(detailId)}">${rowSummary(p)}</button><div class="product-detail" id="${esc(detailId)}" ${open?'':'hidden'}><div class="ctop"><div class="cname">${picture(p)}<span class="name-edit"><input type="text" data-rename-product="${esc(p.id)}" value="${esc(p.name)}" maxlength="60" aria-label="상품 이름"><small data-name-save-status role="status" aria-live="polite"></small></span></div><div class="tags"><span class="pill t-batch">${esc(Array.isArray(p.batch)?p.batch.join(' · '):p.batch)}</span><span class="pill st-on">${esc(p.status)}</span>${(p.receipts||[]).some(r=>r.status==='확인 필요')?'<span class="pill st-hold">입고 확인 필요</span>':''}</div></div>
+    ${isLive && basketDialog ? `<button type="button" class="btn basket-assign" data-basket-assign="${esc(p.id)}" aria-haspopup="dialog">바구니 정하기</button>` : ''}
     <div class="chs">${esc((p.channels||[]).join(' · ')||'판매처 확인 필요')}</div>
     <div class="nums">${showCost?`<div class="num"><div class="k">원가${c.provisional?' · 잠정':''}</div><div class="v">${c.cost===null?esc(c.costReason||'확인 필요'):money(c.cost)}</div><div class="s">${state.includeMaterials?'부자재 포함':'부자재 제외'}${c.partialCost?(c.issues.includes('부자재 통화 확인 필요')?' · 부자재 통화 확인 필요':' · 일부 부자재 제외 · 확인 필요'):''}${pendingCostText(c)?` · 원가 기준: ${esc(pendingCostText(c))}`:''}</div></div>`:''}
     <div class="num"><div class="k">기존 계산 기준가 <span class="ps ${p.priceStatus==='확정'?'확정':'제안'}">${esc(p.priceStatus||'제안')}</span></div><div class="v">${money(c.price)}</div></div>
@@ -325,9 +331,13 @@ function card(p){
     <div class="acts">${showCost?`<button type="button" class="btn" data-action="details" aria-expanded="${state.openDetails.has(p.id)}">자세히 (입고 기록)</button>`:''}<button type="button" class="btn" data-action="links" aria-expanded="${state.openLinks.has(p.id)}">부자재 연결</button><label class="btn file-control">누끼 사진 선택<input type="file" data-photo-product="${esc(p.id)}" accept="image/png,image/jpeg,image/webp" aria-label="${esc(p.name)} 누끼 사진 선택"></label>${tagRequestBlock(p,sale)}</div>${showCost?receiptPanel(p):''}${linksPanel(p)}</div></article>`;
 }
 function renderProducts(){
+  const number = queryBasketNumber();
+  $('view-p').toggleAttribute('data-basket-search',number !== null);
   const shown=ordered(products.filter(matching));
   $('sum-p').innerHTML=`<span>상품 <b>${shown.length}</b>개</span><span>${isLive?'새 상품 장부':'금액과 상품은 가상의 예시'}</span>`;
-  const emptyMessage=searchText(state.productQuery)?'일치하는 상품이 없어요. 검색어 또는 판매 상태를 바꿔 보세요.':'조건에 맞는 상품이 없어요. 필터를 바꿔 주세요.';
+  const basket = basketData.baskets.find(item=>item.number===number);
+  const emptyMessage = number !== null ? (basket ? '이 바구니에 담긴 상품이 없어요.' : '등록된 바구니 번호를 확인해 주세요.') :
+    searchText(state.productQuery) ? '일치하는 상품이 없어요. 검색어 또는 판매 상태를 바꿔 보세요.' : '조건에 맞는 상품이 없어요. 필터를 바꿔 주세요.';
   $('grid-p').innerHTML=tagBatchBar()+(shown.length?shown.map(card).join(''):`<div class="empty-card">${emptyMessage}</div>`);
   if(state.editReceipt.size)for(const control of $('grid-p').querySelectorAll('[data-sale-decision],[data-sale-store-price],[data-sale-barcode],[data-bundle-price],[data-sale-price],[data-sale-registered],[data-sale-url],[data-sale-detail],[data-photo-product],[data-rename-product],[data-link-quantity],[data-tag-request],[data-tag-qty],[data-tag-pick]'))control.disabled=true;
   const dialog=$('grid-p').querySelector('.links-dialog');
@@ -336,6 +346,139 @@ function renderProducts(){
     dialog.showModal();
   }
 }
+const basketDialog = document.getElementById('basket-dialog');
+let basketView = 'list';
+let basketSelection = null;
+let basketBusy = false;
+
+function queryBasketNumber() {
+  const query = searchText(state.productQuery);
+  const explicit = /^바구니(\d+)번?$/.exec(query);
+  if (explicit) return basketNumber(explicit[1]);
+  const number = basketNumber(query);
+  return basketData.baskets.some(item => item.number === number) ? number : null;
+}
+
+function basketLabels(product) {
+  const numbers = productBaskets(basketData,product);
+  if (!numbers.length) return '';
+  return '<span class="product-basket-labels">'+numbers.map(number=>`<strong>바구니 ${number}번</strong>`).join('')+'</span>';
+}
+
+function basketMembers(number) {
+  return products.flatMap(product => basketOptions(product)
+    .filter(option => assignedBaskets(basketData,product.id,option.key).includes(number))
+    .map(option => [product.name,option.name].filter(Boolean).join(' · ')))
+    .sort((a,b)=>a.localeCompare(b,'ko'));
+}
+
+function drawBasketDialog() {
+  const body = basketDialog.querySelector('#basket-body');
+  if (basketView === 'list') {
+    body.innerHTML = `<button type="button" class="btn pri" data-basket-action="new">바구니 추가</button>
+      ${basketData.baskets.length ? '<div class="basket-list">'+basketData.baskets.map(basket=>{
+        const members = basketMembers(basket.number);
+        return `<section class="basket-entry"><div class="basket-entry-head"><h3>${basket.number}번${basket.name ? ' · '+esc(basket.name) : ''}</h3>
+          <button type="button" class="btn" data-basket-action="edit" data-basket-number="${basket.number}">수정</button></div>
+          ${members.length ? '<ul>'+members.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul>' : '<p>담긴 상품 없음</p>'}</section>`;
+      }).join('')+'</div>' : '<p>등록된 바구니가 없어요.</p>'}`;
+    return;
+  }
+  if (basketView === 'edit') {
+    const basket = basketData.baskets.find(item=>item.number===basketSelection);
+    body.innerHTML = `<form id="basket-editor" class="basket-form">
+      <label>바구니 번호<input name="number" inputmode="numeric" required maxlength="9" value="${basket?.number??''}"></label>
+      <label>이름 (선택)<input name="name" maxlength="60" value="${esc(basket?.name)}"></label>
+      <div class="basket-actions"><button class="btn pri" type="submit">저장</button>
+      <button class="btn" type="button" data-basket-action="list">목록</button>
+      ${basket ? '<button class="btn" type="button" data-basket-action="remove">바구니 삭제</button>' : ''}</div></form>`;
+    return;
+  }
+  const product = byId(basketSelection);
+  if (!product) { basketView='list'; drawBasketDialog(); return; }
+  const options = basketOptions(product);
+  body.innerHTML = `<h3>${esc(product.name)}</h3>
+    ${basketData.baskets.length ? `<form id="basket-assigner" class="basket-form">
+      ${options.map((option,index)=>{
+        const selected = assignedBaskets(basketData,product.id,option.key);
+        return `<fieldset><legend>${esc(option.name || '바구니 선택')}</legend><div class="basket-choices">
+          ${basketData.baskets.map(basket=>`<label><input type="checkbox" name="option-${index}" value="${basket.number}" ${selected.includes(basket.number)?'checked':''}>
+            <span>${basket.number}번${basket.name?' · '+esc(basket.name):''}</span></label>`).join('')}</div></fieldset>`;
+      }).join('')}<div class="basket-actions"><button type="submit" class="btn pri">바구니 저장</button></div></form>`
+      : '<p>선택할 바구니가 없어요.</p><button type="button" class="btn pri" data-basket-action="new">바구니 추가</button>'}`;
+}
+
+function changeBasketView(view,selection=null) {
+  basketView = view;
+  basketSelection = selection;
+  basketDialog.querySelector('#basket-message').textContent = '';
+  drawBasketDialog();
+}
+
+function openBaskets(view,selection) {
+  if (!basketDialog || state.editReceipt.size || state.saleBusy || state.saleDrafts.size) return;
+  changeBasketView(view,selection);
+  if (!basketDialog.open) basketDialog.showModal();
+}
+
+async function saveBaskets(change) {
+  if (basketBusy) return;
+  basketBusy = true;
+  const status = basketDialog.querySelector('#basket-message');
+  const controls = [...basketDialog.querySelectorAll('button,input')];
+  for (const control of controls) control.disabled=true;
+  try {
+    await store.saveBaskets(change,revision());
+    await reload();
+    renderProducts();
+    if (change.type !== 'assign') changeBasketView('list');
+    status.textContent = change.type === 'remove' ? '바구니와 연결을 삭제했어요.' : '저장했어요.';
+  } catch (error) {
+    if (!revision()) {
+      try { await reload(); renderProducts(); drawBasketDialog(); } catch (_) { /* Reload the page to reconnect. */ }
+    }
+    status.textContent = error.message;
+  } finally {
+    basketBusy = false;
+    for (const control of controls) control.disabled=false;
+  }
+}
+
+document.getElementById('basket-open')?.addEventListener('click',()=>openBaskets('list'));
+$('grid-p').addEventListener('click',event=>{
+  const trigger = event.target.closest('[data-basket-assign]');
+  if (trigger) openBaskets('assign',trigger.dataset.basketAssign);
+});
+basketDialog?.addEventListener('cancel',event=>{if(basketBusy)event.preventDefault();});
+basketDialog?.addEventListener('click',event=>{
+  const button = event.target.closest('[data-basket-action]');
+  if (!button || basketBusy) return;
+  const {basketAction:action,basketNumber:number} = button.dataset;
+  if (action === 'close') basketDialog.close();
+  else if (action === 'list') changeBasketView('list');
+  else if (action === 'new') changeBasketView('edit');
+  else if (action === 'edit') changeBasketView('edit',Number(number));
+  else if (action === 'remove') {
+    if (window.confirm(`바구니 ${basketSelection}번과 상품 연결을 삭제할까요?`)) {
+      saveBaskets({type:'remove',number:basketSelection});
+    }
+  }
+});
+basketDialog?.addEventListener('submit',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  if (basketBusy) return;
+  const data = new FormData(event.target);
+  if (event.target.id === 'basket-editor') {
+    saveBaskets({type:'save',original:basketSelection,number:data.get('number'),name:data.get('name')});
+  } else if (event.target.id === 'basket-assigner') {
+    const product = byId(basketSelection);
+    if (!product) return;
+    const options = basketOptions(product).map((option,index)=>({key:option.key,baskets:data.getAll('option-'+index).map(Number)}));
+    saveBaskets({type:'assign',productId:product.id,options});
+  }
+});
+
 function closeLinks(){
   const id=state.openProduct;
   state.openLinks.clear();state.linkMessage='';renderProducts();
