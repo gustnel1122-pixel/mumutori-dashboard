@@ -1,0 +1,50 @@
+/* 광고 페이지 '트렌드 → 광고' 칸 — 폰(390) 먼저, 이 칸 안에서만 적용 */
+.trend-root{margin-top:34px;min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+.trend-title{margin:0 0 14px;font-size:20px}
+.trend-panel{min-width:0;margin-bottom:14px}
+.trend-panel .panelhead{flex-wrap:wrap;justify-content:flex-start;align-items:baseline;padding:15px 17px}
+.trend-panel .panelhead h3{margin:0;font-size:15px}
+.trend-panel .panelbody{padding:6px 17px 14px}
+.trend-panel h4{margin:14px 0 4px;font-size:12px}
+.trend-none{margin:10px 0 4px;color:var(--muted);font-size:13px}
+.trend-pair{display:grid;grid-template-columns:1fr;gap:0 14px}
+.trend-chips{display:flex;flex-wrap:wrap;gap:7px;list-style:none;margin:10px 0 2px;padding:0}
+.trend-chips li{background:var(--pale);border-radius:16px;padding:7px 12px;font-size:13px}
+.trend-reasons,.trend-change{list-style:none;margin:0;padding:0}
+.trend-reasons li{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid #edf0ec;font-size:13px;line-height:1.5}
+.trend-reasons li:last-child,.trend-change li:last-child{border-bottom:0}
+.trend-reasons span{font-size:12px}
+.trend-reasons+.note{margin-top:10px}
+.trend-change li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:10px 0;border-bottom:1px solid #edf0ec;font-size:13px}
+.trend-change li>.badge,.trend-change li>small{justify-self:start}
+.trend-change li>small{justify-self:end}
+.trend-numbers{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.trend-asof{margin:8px 0 0;font-size:12px}
+.trend-day summary,.trend-more summary{cursor:pointer;padding:11px 0;font-size:13px;font-weight:600;line-height:1.6}
+.trend-day+.trend-day{border-top:1px solid var(--line)}
+.trend-more{border-top:1px solid var(--line);margin-top:6px}
+
+/* 좁은 화면: 표 한 줄을 카드 하나로 */
+.trend-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.trend-table,.trend-table tbody{display:block}
+.trend-table tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px 8px;padding:11px 0;border-bottom:1px solid #edf0ec}
+.trend-table tbody tr:last-child{border-bottom:0}
+.trend-table td{display:block;padding:0;border:0;font-size:13px;min-width:0}
+.trend-table td:before{content:attr(data-label);display:block;color:var(--muted);font-size:11px}
+.trend-table td:nth-child(-n+4){grid-column:span 2}
+.trend-table td:nth-child(5){grid-column:span 4}
+.trend-table td:nth-child(6){grid-column:span 2}
+.trend-table td.trend-word{grid-column:1/-1;font-size:15px}
+.trend-table td.trend-word:before{content:none}
+.trend-rank{display:inline-block;min-width:22px;color:var(--muted);font-size:12px}
+
+@media(min-width:900px){
+  .trend-pair{grid-template-columns:1fr 1fr}
+  .trend-table{display:table}
+  .trend-table thead{position:static;width:auto;height:auto;overflow:visible;clip-path:none;display:table-header-group}
+  .trend-table tbody{display:table-row-group}
+  .trend-table tr{display:table-row;padding:0}
+  .trend-table th,.trend-table td{display:table-cell;padding:11px 12px;border-bottom:1px solid #edf0ec;vertical-align:middle}
+  .trend-table td:before{content:none}
+  .trend-table td.trend-word{font-size:13px}
+}
