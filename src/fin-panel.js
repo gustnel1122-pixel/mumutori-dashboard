@@ -15,6 +15,7 @@ let ledgerCount = filter.account || filter.method ? 20 : 8;
 const SHELL = `<div class="panelhead"><h2>이번 달 장부 · 수기 입력</h2><span class="section-en">공용 장부 · 폰과 같은 칸</span></div>
 <div class="panelbody">
   <div class="fin-glance" hidden></div>
+  <div class="fin-status" hidden></div>
   <section class="fin-chat" hidden aria-label="AI에게 말하기"><h3>AI에게 말하기 <small>"이건 이런 거야" 하면 맞는 거래를 찾아 분류해요</small></h3>
     <div class="fc-log" aria-live="polite"></div>
     <form class="fc-form" autocomplete="off"><textarea rows="2" maxlength="300" placeholder="예: 11/2 다이소 12,000원은 포장 상자야 (날짜 · 금액 · 가게를 같이 적으면 잘 찾아요)"></textarea><button type="submit" class="q-btn q-primary">보내기</button></form>
@@ -65,6 +66,7 @@ function draw() {
   host.querySelector('.fin-needs-box h3 b').textContent = n;
   drawSummary(n);
   host.querySelector('.fin-glance').innerHTML = glanceView(book);   // 맨 위 '돈 한눈에'(사장님 11/3)
+  host.querySelector('.fin-status').innerHTML = window.FinStatus.view(book);   // 재무 현황: 달마다 · 부가세 · 소득(사장님 12/8)
   drawChat();
   host.querySelector('.fin-settle').innerHTML = coupangCalendar(book.meta, book.entries);   // 쿠팡 돈 달력(주차표가 없으면 한 줄 칸)
   if (!loaded) return;
@@ -100,6 +102,7 @@ function showState() {
   host.querySelector('.fin-cols').hidden = !ok;
   host.querySelector('.fin-sum').hidden = !ok;
   host.querySelector('.fin-glance').hidden = !ok;
+  host.querySelector('.fin-status').hidden = !ok;
   host.querySelector('.fin-chat').hidden = !ok || !chatOn(book);
   host.querySelector('.fin-settle').hidden = !ok;
 }

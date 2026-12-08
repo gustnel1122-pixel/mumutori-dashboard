@@ -136,3 +136,19 @@
 .fc-form textarea{flex:1 1 auto;width:auto;min-width:0;min-height:44px;resize:vertical;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--fline);border-radius:8px}
 .fin-chat .fc-form button{flex:0 0 auto;width:auto;min-width:76px;margin:0;font-size:14px;padding:10px 16px}
 .fc-note{margin:6px 0 0;font-size:11px;color:var(--fsub)}
+
+/* 재무 현황판(12/8): 달마다 · 부가세 미리 보기 · 소득 현황 */
+.fin-status-box{border:1px solid var(--fline);border-radius:12px;padding:12px 14px;background:#fffdf7;margin:0 0 16px}
+.fin-status-box h3{margin:0 0 8px;font-size:15px;color:var(--fg)}.fin-status-box h4{margin:18px 0 8px;font-size:14px;color:var(--fg)}
+.fin-status-box h3 small,.fin-status-box h4 small,.fin-status-box>small{font-weight:400;font-size:12px;color:var(--fsub)}
+.fin-status-box>small{display:block;margin:6px 0 0;line-height:1.5}
+.fin-status-box .fs-strong{font-weight:700}.fin-status-box td.minus{color:var(--fred)}
+.fin-status-box .cc-table{min-width:0}.fin-status-box .cc-table th[scope=row]{white-space:normal}.fs-rough{font-style:normal}.fs-months td small{display:block;font-size:11px;color:var(--fsub)}
+.fs-tops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 0}
+.fs-tops b{font-size:13px}.fs-tops ol{list-style:none;margin:4px 0 0;padding:0}
+.fs-tops li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0;border-top:1px solid var(--fline)}
+.fs-due{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px}
+.fs-due strong{font-size:22px}.fs-due em{font-style:normal;font-size:12px;color:var(--fred)}
+.fs-vat+.fs-vat{margin-top:8px}.fs-rough{color:var(--fred);font-size:11px}
+.fs-missing{margin:14px 0 0;font-size:13px}.fs-missing ul{margin:4px 0 0;padding-left:18px;line-height:1.6}
+@media (max-width:700px){.fs-tops{grid-template-columns:1fr}.fin-status-box{padding:10px}.fin-status-box .cc-table th,.fin-status-box .cc-table td{padding-left:3px;padding-right:3px;font-size:12px}}

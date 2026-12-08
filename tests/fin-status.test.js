@@ -1,0 +1,54 @@
+// 재무 현황판 계산 시험 — 가짜 금액만. 실행: node --test tests/fin-status.test.js
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const F=require('../src/fin-core.js');
+const S=require('../src/fin-status.js');
+const NOW=new Date('2026-12-08T09:00:00Z');
+let n=0;
+const e=(o={})=>F.normEntry({id:'t'+(++n),amount:11000,method:'현대카드',category:'소모품',date:'2026-11-02',...o},NOW);
+const book=(rows,statusInputs)=>({entries:Object.fromEntries(rows.map(r=>[r.id,r])),sales:{},meta:statusInputs?{statusInputs}:{}});
+
+test('달마다: 매출 − 지출 = 남은 돈 · 사장님 인출과 계좌 이동은 지출 아님 · 증빙 없는 지출 수',()=>{
+  const b=book([
+    e({kind:'in',category:'매출',method:'토스이체',amount:100000}),
+    e({amount:30000}),
+    e({amount:5000,method:'토스이체',category:'배송비'}),
+    e({amount:2000,method:F.OFFSET_METHOD,category:'광고비'}),
+    e({amount:40000,method:'토스이체',category:F.OWNER_OUT}),
+    e({kind:'move',amount:70000,method:'토스이체'}),
+    e({amount:999,status:'void'}),
+  ]);
+  const m=S.monthRow(b,'2026-11');
+  assert.deepEqual([m.sales,m.spend,m.left,m.ownerOut,m.noProof,m.noProofOffset],[100000,37000,63000,40000,1,1]);
+  assert.deepEqual(m.top.map(t=>t.category),['소모품','배송비','광고비']);
+});
+test('최근 세 달 · 부가세 기간과 기한',()=>{
+  assert.deepEqual(S.lastMonths(NOW),['2026-10','2026-11','2026-12']);
+  assert.deepEqual(S.lastMonths(new Date('2027-01-10T00:00:00Z')),['2026-11','2026-12','2027-01']);
+  assert.equal(S.vatPeriod(NOW).due,'2027-01-25');
+  assert.equal(S.vatPeriod(new Date('2027-01-20T00:00:00Z')).from,'2026-07-01');
+  assert.equal(S.vatPeriod(new Date('2027-02-01T00:00:00Z')).name,'1기');
+});
+test('부가세: 총액 ÷ 11 · 외주 · 포스 뒤 매장 정산만 어림 · 증빙 있는 매입만 · 따로 확인한 수입 세액은 두 번 안 셈',()=>{
+  const imp=e({id:'imp',amount:220000,category:'매입'});
+  const rows=[
+    e({kind:'in',category:'매출',method:'토스이체',amount:330000,tag:'외주 매출'}),
+    e({kind:'in',category:'매출',method:'토스이체',amount:5500,date:'2026-11-20',memo:'매장 카드 매출 정산'}),   // 포스 숫자에 이미 있음
+    e({kind:'in',category:'매출',method:'토스이체',amount:22000,date:'2026-12-01',memo:'매장 간편결제 정산'}),
+    e({kind:'in',category:'매출',method:'카뱅이체',amount:999999,date:'2026-12-01',memo:'토스페이먼츠 정산'}),   // 자사몰 총액에 이미 있음
+    e({amount:110000}), e({amount:11000,evidence:'없음'}), e({amount:22000,category:F.OWNER_MEAL}),
+    e({amount:33000,vatTreatment:'nondeductible'}), imp, e({amount:44000,date:'2026-06-30'}),
+  ];
+  const v=S.vatPreview(book(rows,{gross:{sixshop:{'2026-06':99000,'2026-12':110000},store:{'2026-11':55000}},storePosUntil:'2026-11-26',
+    extraInputVat:{a:{label:'수입 부가세',vat:7000,date:'2026-10-22',entryIds:['imp']}}}),NOW);
+  assert.equal(v.salesVat,10000+5000+2000+30000);
+  assert.equal(v.buyVat,10000+7000);
+  assert.equal(v.due_amount,v.salesVat-v.buyVat);
+  assert.deepEqual(v.sales.filter(x=>x.rough).map(x=>x.gross),[22000]);
+});
+test('화면: 총액 자료가 없으면 부가세를 계산하지 않고, 글자는 이스케이프',()=>{
+  const html=S.view(book([e()]),NOW);
+  assert.match(html,/연결되지 않아/);
+  const x=S.view(book([e()],{gross:{},missing:['<img src=x>']}),NOW);
+  assert.ok(!x.includes('<img')&&x.includes('추정 · 세무 확인 필요')&&x.includes('1/25'));
+});
