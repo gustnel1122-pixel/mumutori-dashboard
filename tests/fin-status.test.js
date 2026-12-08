@@ -113,5 +113,6 @@ test('따로 보는 수입(incomeGroup): 달 · 올해 매출과 남은 돈에�
   assert.deepEqual(marked.vat,plain.vat);
   const html=S.view(book(rows.map(r=>r.id==='grp'?{...r,incomeGroup:'가짜<곳>'}:r),inputs),NOW);
   assert.ok(html.includes('가짜&lt;곳&gt; 수입')&&!html.includes('가짜<곳>'));
-  assert.ok(!S.view(book(rows,inputs),NOW).includes(' 수입</th>'));
+  assert.ok(html.includes('올해 가짜&lt;곳&gt; 수입'));
+  assert.ok(!S.view(book(rows,inputs),NOW).includes('위 누적 매출과 따로'));
 });

@@ -125,7 +125,9 @@
       + table('<th scope="col">매입(빼는 세액) · 어디서 온 숫자</th><th scope="col">세액</th>',
         v.buys.map(x => `<tr><th scope="row">${esc(x.label)}<small>${esc(x.from)}</small></th>${cell(x.vat)}</tr>`).join('')
         + `<tr class="glance-total"><th scope="row">매입세액 합</th>${cell(v.buyVat)}</tr>`, 'fs-vat');
-    const income = table(`<th scope="col">올해 누적 매출</th>${names.map(n => `<th scope="col">${esc(n)} 수입</th>`).join('')}<th scope="col">사업 지출</th><th scope="col">남은 돈</th>`, `<tr>${cell(y.sales)}${names.map(n => cell(y.groups[n] || 0)).join('')}${cell(y.spend)}${cell(y.left, ' fs-strong')}</tr>`, 'fs-year');
+    const income = table(`<th scope="col">올해 누적 매출</th><th scope="col">사업 지출</th><th scope="col">남은 돈</th>`, `<tr>${cell(y.sales)}${cell(y.spend)}${cell(y.left, ' fs-strong')}</tr>`, 'fs-year')
+      // 올해 따로 보는 수입은 옆 칸이 아니라 아래 줄에(폰에서 표가 넘쳐 '남은 돈'이 잘린다).
+      + (names.length ? table('', names.map(n => `<tr><th scope="row">올해 ${esc(n)} 수입<small>위 누적 매출과 따로</small></th>${cell(y.groups[n] || 0)}</tr>`).join(''), 'fs-vat') : '');
     const missing = s.missing.length ? `<div class="fs-missing"><b>아직 빠진 자료 ${s.missing.length}개</b><ul>${s.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
     return `<section class="fin-status-box" aria-label="재무 현황"><h3>재무 현황 <small>${esc(s.asOf)} 장부 기준 · 내 계좌 이동은 뺌</small></h3>${months}`
       + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이고, 매장 현금(포스에 찍은 것 · 안 찍은 것)도 더했어요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사업 지출은 환불 받음을 받은 달에서 뺀 값이고, 지출 위 5개는 빼기 전이에요. 사장님 인출은 지출이 아니에요.${names.length ? ` ${names.map(n => `${esc(n)} 수입`).join(' · ')}은 매출 · 남은 돈에 넣지 않고 따로 보여요(부가세 미리 보기에는 들어 있어요).` : ''}</small>${tops}`
