@@ -44,6 +44,8 @@ export default function overview(ctx){
       // 옛 장부(과거 기록 포함) 숫자는 사장님 할 일이 아니라 참고값이라 접어 둔다(검수 기준 2)
       `<details class="legacy-tasks"><summary>옛 장부 참고 숫자 <small>과거 기록 포함 · 지금 할 일 아님</small></summary><div class="task-list">${tasks.map(([v,a,dept,label,count,unit,tone])=>`<a class="task-link" href="${v}.html?attention=${a}"><span class="task-dept tone-${tone}">${dept}</span><b>${label}</b><strong>${won(count)}<em>${unit}</em></strong><span class="task-arrow">↗</span></a>`).join('')}</div><div class="task-foot">10/03 이전 옛 장부(이 PC 브라우저)에서 센 숫자예요. 실제 미수금 · 미입고 확정 건수는 아닙니다.</div></details></section>`+
       `<section class="panel month-panel"><div class="panelhead"><h2>이번 달</h2>${badge(m?'시연':'공용 장부')}</div><div class="panelbody" id="home-month-body">${monthBody}</div></section></div>`+
+    // 20261208_1629: 남이 '무무토리'를 말한 글(매일 10:20 PC 루틴이 모음). 내용은 home-mentions.js가 로그인 뒤 채운다.
+    `<section class="panel mention-panel" id="home-mentions"><div class="panelhead"><h2>무무토리 언급</h2><small class="task-basis">커뮤니티 · SNS · 매일 10:20</small></div><div class="panelbody" id="home-mentions-body"><p class="mention-status">로그인하면 보여요.</p></div></section>`+
     // 큰 그림 배너 → 한 줄 띠(3초 규칙)
     `<section class="home-strip"><b>작은 기록이 모여, 우리의 다음이 되니까.</b><span>상품부터 정산까지 하나로 이어지는 무무토리 운영실</span>${btn('오늘의 기록 남기기 ↗','quick',{},'hero-cta')}</section>`+
     `<details class="legacy-ledger home-fold"><summary><b>옛 장부 숫자</b><small>10/03 이전 · 이 PC 브라우저 기록 · 공용 장부와 따로 계산</small></summary><div class="metrics home-metrics">${metric('기록된 매출',s.salesGross,'원','부가세 포함 · '+s.salesCount+'건')}${metric('외부 입금',s.inflow,'원','자금 충전·회수 포함 / 매출과 별도')}${metric('외부 출금',s.outflow,'원','매입·비용 등 / 내부 이체 제외')}${metric('함께 관리하는 상품',products.length,'개','운영 중인 상품 · 중단 이력 별도 보관')}</div></details>`+
