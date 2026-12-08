@@ -9,8 +9,8 @@ function setup(windows=[]){const handlers={},shown=[],opened=[];
   firebase:{initializeApp(){},auth(){return auth;},messaging(){return{onBackgroundMessage(){}};}},
   self:{MumutoriNoticeState:{async write(){}},registration:{scope:root,showNotification:async(t,o)=>shown.push({title:t,...o})},addEventListener:(n,f)=>handlers[n]=f,clients:{matchAll:async()=>windows,openWindow:async u=>{opened.push(u);return{};}}}};
  vm.createContext(ctx);vm.runInContext(fs.readFileSync('firebase-messaging-sw.js','utf8'),ctx);
- return{shown,opened,routes:ctx.self.MumutoriRoutes,async tap(data){let p;handlers.push({data:{json:()=>({data})},stopImmediatePropagation(){},waitUntil(x){p=x;}});await p;
-  handlers.notificationclick({notification:{data:shown.at(-1).data,close(){}},stopImmediatePropagation(){},waitUntil(x){p=x;}});await p;}};}
+ return{shown,opened,routes:ctx.self.MumutoriRoutes,async tap(data,change){let p;handlers.push({data:{json:()=>({data})},stopImmediatePropagation(){},waitUntil(x){p=x;}});await p;
+  change?.(shown.at(-1));handlers.notificationclick({notification:{data:shown.at(-1).data,body:shown.at(-1).body,close(){}},stopImmediatePropagation(){},waitUntil(x){p=x;}});await p;}};}
 const wanted=root+'index.html?notice=event_1&push=1#home-mentions';
 test('언급 알림 누름 → 언급 칸',async()=>{const s=setup();await s.tap(server);assert.equal(s.opened[0],wanted);});
 test('다른 운영홈 알림과 묶음 알림은 그대로 알림함',async()=>{
@@ -28,3 +28,6 @@ test('알림함 카드의 보러가기도 언급 칸',()=>{const R=setup().route
  assert.equal(R.safe(info.url),info.url);
  assert.equal(R.destinationInfo({workId:'nav1_home_',eventId:'e'}).kind,'inbox');
  assert.equal(R.safe('/mumutori-dashboard/finance.html#home-mentions'),'/mumutori-dashboard/finance.html');});
+test('갈아끼우기 전에 떠 있던 언급 알림(옛 주소)도 누르면 언급 칸',async()=>{
+ const s=setup();await s.tap(server,shown=>{shown.body=body;shown.data.route='/mumutori-dashboard/index.html?notice=event_1&detail=1#notifications';});
+ assert.equal(s.opened[0],wanted);});

@@ -2,6 +2,11 @@ importScripts('src/notification-routes.js','src/notification-state.js');
 // Imported by sw.js: Firebase Messaging and the PWA share one registration/scope.
 // Always display our data-only push, even when a different PWA screen is open.
 // Firebase otherwise forwards to visible tabs that may not load the messaging SDK.
+// The push carries no workId. A single '커뮤니티 언급' activity (its fixed actor name) goes to the home mentions panel.
+function mentionsRoute(body,intent,id){
+  if(intent==='inbox'||!String(body||'').startsWith('커뮤니티 언급 · '))return '';
+  return self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(id)+'#home-mentions');
+}
 function showAppPush(data){
   // New server payloads distinguish a locationless single item from a batch.
   // Old payloads retain conservative routing and are checked again on click.
@@ -10,8 +15,7 @@ function showAppPush(data){
   const inbox=self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+'#notifications');
   const detail=self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+(validId?'&detail=1':'')+'#notifications');
   const destination=typeof self.MumutoriRoutes.destination==='function'?self.MumutoriRoutes.destination(data):self.MumutoriRoutes.route(data);
-  // The push carries no workId. A single '커뮤니티 언급' activity (its fixed actor name) goes to the home mentions panel.
-  const mentions=intent!=='inbox'&&String(data.body||'').startsWith('커뮤니티 언급 · ')&&self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+'#home-mentions');
+  const mentions=mentionsRoute(data.body,intent,validId?String(data.eventId):'');
   const route=mentions?mentions:intent==='detail'?detail:intent==='inbox'?inbox:intent==='route'?(destination||inbox):(destination||detail);
   return self.registration.showNotification(String(data.title || '무무토리 알림').slice(0,80), {
     body:String(data.body || '').slice(0,180),
@@ -100,7 +104,9 @@ self.addEventListener('notificationclick', event => {
     try{
       const user=await workerUser();
       if(!user||!data.uid||user.uid!==data.uid||firebase.auth().currentUser?.uid!==data.uid)throw Error('account-changed');
-      const targetUrl=new URL(await pushBodyTarget(data,user),self.registration.scope);
+      // Also checked here so a notice shown by the previous worker lands correctly.
+      const shownMentions=mentionsRoute(event.notification.body,data.intent,/^[A-Za-z0-9_-]{1,100}$/.test(String(data.eventId||''))?String(data.eventId):'');
+      const targetUrl=new URL(shownMentions||await pushBodyTarget(data,user),self.registration.scope);
       // The worker writes the receiving user's read state. Prevent the landing
       // page from writing under a different account if a switch races opening.
       if(/^[A-Za-z0-9_-]{1,100}$/.test(String(data.eventId||'')))targetUrl.searchParams.set('push','1');
