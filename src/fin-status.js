@@ -18,7 +18,7 @@
   }
   const isCost = e => e.kind === 'out' && e.category !== F.OWNER_OUT;
 
-  // 결제 취소 · 환불 입금은 받은 달의 지출에서 뺀다(사장님 12/8 '5만원 환불받은거잖아').
+  // 결제 취소 · 환불 입금: 지출에서 빼는 셈은 요약(summarize)에서, 여기서는 부가세 '환불 받음 ÷ 11'에만 쓴다.
   const isRefund = e => e.kind === 'in' && e.category === '환불 받음';
 
   // 따로 보는 수입(이름은 장부에만 둔다): 달 · 올해 매출과 남은 돈에서 빼고 따로 보인다. 부가세 계산은 건드리지 않는다.
@@ -28,10 +28,9 @@
     const s = F.summarize(book, 'month', new Date(month + '-15T03:00:00Z'));
     const costs = liveRows(book).filter(e => isCost(e) && String(e.date).startsWith(month));
     const bare = costs.filter(e => !PROOF.has(e.evidence) && e.evidence !== '간이영수증');
-    const refund = sum(liveRows(book).filter(e => isRefund(e) && String(e.date).startsWith(month))), spend = s.spend - refund;
     const posCash = s.posCash;   // 포스에 찍은 현금(설정 칸) — 부가세는 포스 총액에 이미 들어 있다.
     // 따로 보는 수입 · 포스 현금은 요약(summarize)에서 한 번만 셈한다 — 맨 위 · 홈 · 빠른 기록과 같은 숫자.
-    const { sales, groups, outsideSales } = s;
+    const { sales, groups, outsideSales, spend, refund } = s;   // 지출은 환불 받음을 이미 뺀 값
     return {
       month, sales, groups, posCash, outsideSales, spend, refund, left: sales - s.fee - spend, ownerOut: s.ownerOut,
       top: [...s.byCategory].sort((a, b) => b.amount - a.amount).slice(0, 5),

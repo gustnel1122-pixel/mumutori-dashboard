@@ -19,7 +19,7 @@ function drawSummary() {
   const s = F.summarize(book, period);
   $('#q-sum').innerHTML =
     card('매출', s.sales, (s.salesConnected ? `채널 ${won(s.orders)}건 + 수기 입력` : '채널 매출 연결 전(수기 입력만)') + (s.outsideSales ? ` · 외주 매출 ${won(s.outsideSales)}원 포함` : '') + Object.entries(s.groups).map(([name, v]) => ` · ${name} 수입 ${won(v)}원 따로`).join('')) +
-    card('지출', s.spend, s.byCategory.slice(0, 3).map(r => r.category).join(' · ') || '기록 없음') +
+    card('지출', s.spend, (s.byCategory.slice(0, 3).map(r => r.category).join(' · ') || '기록 없음') + (s.refund ? ` · 환불 받음 ${won(s.refund)}원 뺌` : '')) +
     // 채널 매출 연결 전에는 손익 대신 돈 흐름(매출 없이 지출만 보여 적자로 오해하지 않게 — 검수 9)
     (s.salesConnected
       ? card('남는 돈(추정)', s.net, (s.feeKnown ? '매출 − 수수료 − 지출' : '수수료 정산 전 · 추정') + (s.stockBuy ? ' · 매입 포함' : ''), s.net < 0 ? 'minus' : '')

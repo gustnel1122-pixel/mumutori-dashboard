@@ -159,7 +159,10 @@
     const s = salesIn(book?.sales, period, now);
     const manualSales = rows.filter(e => e.kind === 'in' && e.category === '매출');
     const salesGross = s.gross + sum(manualSales);
-    const spend = sum(outRows);
+    // 결제 취소 · 환불 받은 돈은 받은 기간의 지출에서 뺀다(사장님 12/8 · 12/9) — 맨 위 · 홈 · 빠른 기록 · 재무 현황이 모두 이 값.
+    const isRefund = e => e.kind === 'in' && e.category === '환불 받음';
+    const refund = sum(rows.filter(isRefund));
+    const spend = sum(outRows) - refund;
     const apart = manualSales.map(e => [incomeGroupOf(book?.meta, e), e]).filter(([g]) => g);
     const groups = apart.reduce((acc, [g, e]) => ({ ...acc, [g]: (acc[g] || 0) + (Number(e.amount) || 0) }), {});
     const apartSales = sum(apart.map(([, e]) => e));
@@ -180,17 +183,17 @@
     const walletSales = sum(rows.filter(e => isWallet(e) && e.kind === 'in' && e.category === '매출'));
     const walletOut = sum(rows.filter(e => isWallet(e) && e.kind === 'out' && !NOT_EXPENSE.has(e.category)));
     const ownerOut = sum(outAll.filter(e => e.category === OWNER_OUT));
-    const otherIn = sum(inReal.filter(e => e.category !== '매출'));   // 매출 외 입금(자금 충전 · 환불 · 기타 수입)
+    const otherIn = sum(inReal.filter(e => e.category !== '매출' && !isRefund(e)));   // 매출 외 입금(자금 충전 · 기타 수입) — 환불 받음은 지출에서 이미 뺌
     const outside = sum(manualSales.filter(e => e.tag === '외주 매출' && !incomeGroupOf(book?.meta, e)));
     return {
       period, sales: ownSales, groups, apartSales, posCash, salesFromChannels: s.gross, orders: s.orders, salesConnected: s.connected,
       inflow, cashFlow: inflow - outReal, offset, otherIn, ownerOut, outReal,
       // 쿠팡 정산에 남은 돈(이 기간 월렛 매출 − 월렛 차감 − 통장으로 온 돈). 음수면 차감이 이 기간 기록된 월렛 매출보다 큼(통장으로 안 나간 비용)
-      walletNet: walletSales - walletOut - fromWallet,
+      walletNet: walletSales + sum(rows.filter(e => isWallet(e) && isRefund(e))) - walletOut - fromWallet,
       ownerIn: sum(rows.filter(e => e.kind === 'in' && e.category === OWNER_IN)),
       outsideSales: outside,   // 매출 중 외주 매출(무무토리 상품 손익과 따로 · 세무 확인)
       stockBuy: sum(outRows.filter(e => e.category === '매입')),   // 상품 매입(재고로 남는 돈)
-      spend, fee: s.fee, feeKnown: s.feeKnown,
+      spend, refund, fee: s.fee, feeKnown: s.feeKnown,
       net: ownSales - s.fee - spend,            // 남는 돈(추정): 매출 − 채널 수수료(알려진 만큼) − 지출
       vat, vatSales: Math.round(salesGross / 11), vatDeductible: deductibleVat, vatReview,
       needs: entries.filter(e => checkReasons(e).length).length,

@@ -54,6 +54,7 @@ function drawSummary(needs) {
       + (s.outsideSales ? ` · 외주 매출 ${won(s.outsideSales)}원 포함(상품 매출과 따로 · 세무 확인)` : '')
       + Object.entries(s.groups).map(([name, v]) => ` · ${name} 수입 ${won(v)}원 따로(매출에 안 넣음)`).join('')) +
     metric('이번 달 지출', s.spend, (s.byCategory.slice(0, 3).map(r => r.category).join(' · ') || '기록 없음')
+      + (s.refund ? ` · 환불 받음 ${won(s.refund)}원 뺌` : '')
       + (s.ownerMeal ? ` · 식비(본인) ${won(s.ownerMeal)}원 포함 — 신고 때 세무 확인` : '')) +   // 대표 본인 식사는 경비 인정이 안 될 수 있어 따로 보인다
     moneyCard(s) +
       metric('확인 필요', needs, needs ? '누르면 확인할 기록으로 이동' : '지금 없음', needs ? 'attention' : '', needs ? '#fin-needs' : '');
