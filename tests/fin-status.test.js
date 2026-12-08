@@ -91,3 +91,10 @@ test('포스 밖 현금 줄은 부가세 판매 총액에 넣고, 포스 현금(
   assert.equal(v.salesVat,5000+1000);
   assert.equal(S.yearIncome(b,NOW).sales,133000);
 });
+test('메모에 주문 대금이 없는 계좌 주문은 설정 directSaleIds에 적으면 판매 총액에 넣고, 같은 줄을 두 번 세지 않는다',()=>{
+  const a=e({kind:'in',category:'매출',method:'토스이체',amount:22000,memo:'가족 주문'});
+  const c=e({kind:'in',category:'매출',method:'토스이체',amount:11000,memo:'주문 대금'});
+  const d=e({kind:'in',category:'매출',method:'토스이체',amount:99000,memo:'가족 주문'});
+  const v=S.vatPreview(book([a,c,d],{gross:{store:{'2026-11':55000}},directSaleIds:[a.id,c.id]}),NOW);
+  assert.deepEqual(v.sales.map(x=>x.gross),[55000,33000]);
+});

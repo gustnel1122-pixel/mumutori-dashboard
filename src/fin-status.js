@@ -62,7 +62,8 @@
     const after = input.storeDepositAfter || input.storePosUntil || '';
     const store = after ? rows.filter(e => e.kind === 'in' && e.category === '매출' && e.date > after && STORE_DEPOSIT.test(e.memo || '')) : [];
     if (store.length) sales.push({ label: '매장(포스 읽은 뒤)', gross: sum(store), from: `정산 입금 ${store.length}건 · 수수료 뺀 금액`, rough: true });
-    const direct = rows.filter(e => e.kind === 'in' && e.category === '매출' && DIRECT_SALE.test(e.memo || ''));
+    const directIds = new Set(input.directSaleIds || []);       // 메모에 '주문 대금'이 없는 계좌 주문(장부 줄은 안 고치고 설정에 적음)
+    const direct = rows.filter(e => e.kind === 'in' && e.category === '매출' && (DIRECT_SALE.test(e.memo || '') || directIds.has(e.id)));
     if (direct.length) sales.push({ label: '계좌로 직접 받은 주문', gross: sum(direct), from: `장부 ${direct.length}건`, rough: false });
     const outside = rows.filter(e => e.kind === 'in' && e.category === '매출' && e.tag === '외주 매출');
     if (outside.length) sales.push({ label: '외주(용역)', gross: sum(outside), from: `세금계산서 ${outside.length}건 · 장부 입금액`, rough: false });
