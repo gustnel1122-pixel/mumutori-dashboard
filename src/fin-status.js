@@ -56,8 +56,8 @@
       const amount = sum(Object.entries(months).filter(([m]) => m >= p.from.slice(0, 7) && m <= p.to.slice(0, 7)), x => x[1]);
       sales.push({ label: CHANNEL_NAMES[key], gross: amount, from: input.sources?.[key] || '판매 총액', rough: !!input.rough?.[key] });
     }
-    // 포스를 읽은 날 뒤의 매장 판매는 정산 입금액으로 어림한다.
-    const after = input.storePosUntil || '';
+    // 포스를 읽은 날 뒤의 매장 판매는 정산 입금액으로 어림한다. 카드 정산은 며칠 늦게 들어와서, 이미 읽은 판매의 입금은 storeDepositAfter 까지 건너뛴다.
+    const after = input.storeDepositAfter || input.storePosUntil || '';
     const store = after ? rows.filter(e => e.kind === 'in' && e.category === '매출' && e.date > after && STORE_DEPOSIT.test(e.memo || '')) : [];
     if (store.length) sales.push({ label: '매장(포스 읽은 뒤)', gross: sum(store), from: `정산 입금 ${store.length}건 · 수수료 뺀 금액`, rough: true });
     const direct = rows.filter(e => e.kind === 'in' && e.category === '매출' && DIRECT_SALE.test(e.memo || ''));

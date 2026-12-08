@@ -70,3 +70,10 @@ test('환불 받음은 받은 달 사업 지출 · 남은 돈 · 매입세액에
   assert.deepEqual([S.yearIncome(b,NOW).spend,S.yearIncome(b,NOW).left],[33000,67000]);
   assert.match(S.view(b,NOW),/환불 받음/);
 });
+test('포스로 읽은 날 뒤 늦게 들어온 정산(이미 판 것)은 다시 안 셈 — storeDepositAfter 뒤 입금만',()=>{
+  const row=(date,amount)=>e({kind:'in',category:'매출',method:'토스이체',amount,date,memo:'매장 카드 매출 정산'});
+  const b=book([row('2026-12-09',11000),row('2026-12-11',22000),row('2026-12-14',33000)],
+    {gross:{store:{'2026-12':55000}},storePosUntil:'2026-12-08',storeDepositAfter:'2026-12-11'});
+  const v=S.vatPreview(b,new Date('2026-12-20T00:00:00Z'));
+  assert.deepEqual(v.sales.map(x=>x.gross),[55000,33000]);
+});
