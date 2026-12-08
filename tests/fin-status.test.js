@@ -77,3 +77,17 @@ test('포스로 읽은 날 뒤 늦게 들어온 정산(이미 판 것)은 다시
   const v=S.vatPreview(b,new Date('2026-12-20T00:00:00Z'));
   assert.deepEqual(v.sales.map(x=>x.gross),[55000,33000]);
 });
+test('포스 밖 현금 줄은 부가세 판매 총액에 넣고, 포스 현금(설정 posCash)은 달 매출에만 더한다 — 두 번 안 셈',()=>{
+  const b=book([
+    e({kind:'in',category:'매출',method:'현금',amount:11000,tag:'포스 밖'}),
+    e({kind:'in',category:'매출',method:'현금',amount:99000,tag:'포스 밖',status:'void'}),
+    e({kind:'in',category:'매출',method:'토스이체',amount:100000}),
+  ],{gross:{store:{'2026-11':55000}},posCash:{'2026-11':22000,'2026-12':5500}});
+  const m=S.monthRow(b,'2026-11');
+  assert.deepEqual([m.sales,m.posCash,m.left],[133000,22000,133000]);
+  assert.deepEqual([S.monthRow(b,'2026-12').sales,S.monthRow(b,'2026-12').left],[5500,5500]);
+  const v=S.vatPreview(b,NOW);
+  assert.deepEqual(v.sales.map(x=>x.gross),[55000,11000]);
+  assert.equal(v.salesVat,5000+1000);
+  assert.equal(S.yearIncome(b,NOW).sales,133000);
+});
