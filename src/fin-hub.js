@@ -118,7 +118,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
     }
     throw Error('다른 기기에서 장부를 수정 중입니다. 다시 확인해 주세요.');
   }
-  const safeAlert=e=>({status:'REVIEW',source:'alert',method:e.method||'',kind:e.kind,amount:e.amount,date:e.date,time:e.time||'',bankSource:e.bankSource||'',alertAt:e.alertAt||null,createdAt:new Date().toISOString()});
+  const safeAlert=e=>({status:'REVIEW',source:'alert',method:e.method||'',kind:e.kind,amount:e.amount,date:e.date,time:e.time||'',bankSource:e.bankSource||'',alertAt:e.alertAt||null,createdAt:new Date().toISOString(),...(e.incomeGroup?{incomeGroup:e.incomeGroup}:{})});
   const alertIdentity=async e=>({method:e.method||'',kind:e.kind,amount:e.amount,date:e.date,time:e.time||'',bankSource:e.bankSource||'',alertAt:Number.isFinite(e.alertAt)?e.alertAt:0,
     cardFingerprint:e.bankSource?'':await safeDigest(JSON.stringify([e.card||'',e.vendor||'']))});
   function candidates(entries,draft){
@@ -405,6 +405,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
     async add(entry) {
       if(!/^[A-Za-z0-9_-]{1,100}$/.test(String(entry?.id||'')))throw Error('거래 번호를 확인해 주세요.');
       window.FinCore.validateEntry(entry);
+      entry=window.FinCore.stampIncomeGroup(entry,book.meta);
       if(entry.source==='import')return changeFinance(data=>{
         data.importReviews=data.importReviews||{};
         if(data.importReviews[entry.id]?.status==='REVIEW'){
@@ -546,7 +547,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
           entryId=selected.id;
         }else{
           if(data.entries[resolvedId])throw Error('같은 번호의 기록이 있어 확인이 필요합니다.');
-          const e=window.FinCore.normEntry({id:resolvedId,kind:review.kind,amount:review.amount,date:review.date,time:review.time,method:review.method,
+          const e=window.FinCore.normEntry({...(review.incomeGroup?{incomeGroup:review.incomeGroup}:{}),id:resolvedId,kind:review.kind,amount:review.amount,date:review.date,time:review.time,method:review.method,
             bankSource:review.bankSource||'',alertAt:review.alertAt||undefined,source:'alert',inboxId:id,vendor:'',memo:'알림 · 직접 확인 (알림 수신 기준)',category:'',evidence:'없음',updatedAt:new Date().toISOString()});
           window.FinCore.validateEntry(e);data.entries[resolvedId]=e;entryId=resolvedId;
         }
@@ -622,7 +623,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
             if(previous){
               // The immutable safe fields reveal some ID collisions; old receipts have no such evidence.
               if(previous.event&&!data.alertReviews?.[id]&&item.review!==true){
-                const repeated=F.draftFromAlert({...item,id},data.meta?.rules);
+                const repeated=F.draftFromAlert({...item,id},data.meta?.rules,undefined,data.meta);
                 const identity=repeated&&await alertIdentity(repeated);
                 if(identity&&Object.keys(identity).some(k=>previous.event[k]!==identity[k])){
                   F.validateEntry(repeated);data.alertReviews=data.alertReviews||{};
@@ -634,14 +635,14 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
             }
             if(data.alertReviews?.[id])return {changed:false,value:'seen'};
             if(item.review===true){
-              const safe=F.bankReview({...item,id});if(!safe)return {changed:false,value:'ignored'};
+              const safe=F.bankReview({...item,id},undefined,data.meta);if(!safe)return {changed:false,value:'ignored'};
               data.bankReviews=data.bankReviews||{};const old=data.bankReviews[id];
               if(old&&(old.src!==safe.src||old.ts!==safe.ts))throw Error('기존 은행 확인 항목이 달라 다시 확인해야 합니다.');
               if(!old)data.bankReviews[id]=safe;
               data.inboxSeen[id]={reviewId:id,skipped:false,at:new Date().toISOString()};
               return {changed:true,value:'review'};
             }
-            const draft=F.draftFromAlert({...item,id},data.meta?.rules);data.entries=data.entries||{};
+            const draft=F.draftFromAlert({...item,id},data.meta?.rules,undefined,data.meta);data.entries=data.entries||{};
             if(!draft){data.inboxSeen[id]={skipped:true,at:new Date().toISOString()};return {changed:true,value:'ignored'};}
             F.validateEntry(draft);
             if(data.entries[draft.id]||candidates(data.entries,draft).length){

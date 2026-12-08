@@ -3,7 +3,7 @@ import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // PC 재무 화면(finance.html) 맨 위 '수기 입력 · 확인 필요' 패널 — 휴대폰 화면(quick.html)과 같은 부품(fin-form) · 같은 공용 장부(hub/financeV1).
 // ERP 화면은 이 PC 저장(localStorage)으로 그려지고 자주 다시 그려지므로, 패널 자리(#fin-hub-panel)가 새로 생길 때마다 다시 붙인다(장부 연결은 하나로 유지).
 import { onAuth, signIn } from './fbauth.js?v=access20261028';
-import { openFinStore } from './fin-hub.js?v=bankpairs20261029';
+import { openFinStore } from './fin-hub.js?v=incomegroup20261209';
 import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=chat20261103';
 
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
@@ -51,7 +51,8 @@ function drawSummary(needs) {
   const el = host.querySelector('.fin-sum');
   const s = window.FinCore.summarize(book, 'month');
   el.innerHTML = metric('이번 달 매출', s.sales, (s.salesConnected ? '채널 매출 + 수기 입력' : '채널 매출 연결 전 · 수기 입력만')
-      + (s.outsideSales ? ` · 외주 매출 ${won(s.outsideSales)}원 포함(상품 매출과 따로 · 세무 확인)` : '')) +
+      + (s.outsideSales ? ` · 외주 매출 ${won(s.outsideSales)}원 포함(상품 매출과 따로 · 세무 확인)` : '')
+      + Object.entries(s.groups).map(([name, v]) => ` · ${name} 수입 ${won(v)}원 따로(매출에 안 넣음)`).join('')) +
     metric('이번 달 지출', s.spend, (s.byCategory.slice(0, 3).map(r => r.category).join(' · ') || '기록 없음')
       + (s.ownerMeal ? ` · 식비(본인) ${won(s.ownerMeal)}원 포함 — 신고 때 세무 확인` : '')) +   // 대표 본인 식사는 경비 인정이 안 될 수 있어 따로 보인다
     moneyCard(s) +

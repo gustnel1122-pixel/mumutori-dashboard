@@ -135,6 +135,22 @@
   const sum = (rows, f = e => e.amount) => rows.reduce((a, e) => a + (Number(f(e)) || 0), 0);
   // 이동 줄이 이 계좌에서 나간 것인지(from) 들어온 것인지(to). 둘 다 아니면 나간 것으로 본다.
   const moveIn = e => e.kind === 'move' && !!e.to && e.to === accountOf(e) && e.from !== accountOf(e);
+  // 따로 보는 수입: 이름 규칙은 장부 설정 meta/statusInputs/incomeGroups [{match, group}] 에만 둔다(공개 코드에 이름 없음).
+  // 매출 합계 · 남는 돈에서 빼고 따로 보인다. 부가세 · 돈 흐름(실제 들어온 돈)은 건드리지 않는다.
+  function matchIncomeGroup(meta, text) {
+    const t = String(text || '');
+    for (const r of Object.values(meta?.statusInputs?.incomeGroups || {})) if (r && r.match && r.group && t.includes(r.match)) return String(r.group);
+    return '';
+  }
+  const incomeText = e => [e.vendor, e.memo, e.ai?.note].filter(Boolean).join(' ');
+  // 들어오는 새 줄에 표시 칸을 붙인다(수기 입력 · 알림). text = 줄에는 남기지 않는 알림 원문(보낸 쪽 이름).
+  function stampIncomeGroup(e, meta, text) {
+    if (!e || e.kind !== 'in' || e.incomeGroup || (e.category && e.category !== '매출')) return e;
+    const group = matchIncomeGroup(meta, text ?? incomeText(e));
+    return group ? { ...e, incomeGroup: group } : e;
+  }
+  // 셀 때: 표시가 없는 줄(AI 분류 · 가져오기 · PC 기록)도 같은 규칙으로 알아본다.
+  const incomeGroupOf = (meta, e) => e.kind === 'in' && e.category === '매출' ? e.incomeGroup || matchIncomeGroup(meta, incomeText(e)) : '';
   function summarize(book, period = 'month', now = new Date()) {
     const held=pendingTransferIds(book),entries = live(Object.values(book?.entries || {}).filter(e=>!held.has(e?.id)));
     const rows = entries.filter(e => inPeriod(e.date, period, now));
@@ -144,6 +160,12 @@
     const manualSales = rows.filter(e => e.kind === 'in' && e.category === '매출');
     const salesGross = s.gross + sum(manualSales);
     const spend = sum(outRows);
+    const apart = manualSales.map(e => [incomeGroupOf(book?.meta, e), e]).filter(([g]) => g);
+    const groups = apart.reduce((acc, [g, e]) => ({ ...acc, [g]: (acc[g] || 0) + (Number(e.amount) || 0) }), {});
+    const apartSales = sum(apart.map(([, e]) => e));
+    // 포스에 찍은 현금은 장부에 줄이 없어 설정 칸(달마다)을 달 매출에 더한다(재무 현황과 같음). 부가세 · 돈 흐름에는 안 넣는다.
+    const posCash = period === 'month' ? Number(book?.meta?.statusInputs?.posCash?.[kstDate(now).slice(0, 7)]) || 0 : 0;
+    const ownSales = salesGross - apartSales + posCash;
     // Only verified tax amounts count. Card notifications alone do not establish VAT deductibility.
     const deductibleVat = sum(outRows.filter(e => e.vatTreatment === 'deductible' && e.receiptVerified === true && DEDUCTIBLE.has(e.evidence) && ![OWNER_MEAL, OWNER_OUT, '접대(업무추진비)'].includes(e.category) && Number.isFinite(e.vatAmount) && e.vatAmount > 0 && e.vatAmount <= e.amount / 10), e => e.vatAmount);
     const vatReview = outRows.filter(e => !e.vatTreatment || e.vatTreatment === 'review').length;
@@ -159,9 +181,9 @@
     const walletOut = sum(rows.filter(e => isWallet(e) && e.kind === 'out' && !NOT_EXPENSE.has(e.category)));
     const ownerOut = sum(outAll.filter(e => e.category === OWNER_OUT));
     const otherIn = sum(inReal.filter(e => e.category !== '매출'));   // 매출 외 입금(자금 충전 · 환불 · 기타 수입)
-    const outside = sum(manualSales.filter(e => e.tag === '외주 매출'));
+    const outside = sum(manualSales.filter(e => e.tag === '외주 매출' && !incomeGroupOf(book?.meta, e)));
     return {
-      period, sales: salesGross, salesFromChannels: s.gross, orders: s.orders, salesConnected: s.connected,
+      period, sales: ownSales, groups, apartSales, posCash, salesFromChannels: s.gross, orders: s.orders, salesConnected: s.connected,
       inflow, cashFlow: inflow - outReal, offset, otherIn, ownerOut, outReal,
       // 쿠팡 정산에 남은 돈(이 기간 월렛 매출 − 월렛 차감 − 통장으로 온 돈). 음수면 차감이 이 기간 기록된 월렛 매출보다 큼(통장으로 안 나간 비용)
       walletNet: walletSales - walletOut - fromWallet,
@@ -169,7 +191,7 @@
       outsideSales: outside,   // 매출 중 외주 매출(무무토리 상품 손익과 따로 · 세무 확인)
       stockBuy: sum(outRows.filter(e => e.category === '매입')),   // 상품 매입(재고로 남는 돈)
       spend, fee: s.fee, feeKnown: s.feeKnown,
-      net: salesGross - s.fee - spend,            // 남는 돈(추정): 매출 − 채널 수수료(알려진 만큼) − 지출
+      net: ownSales - s.fee - spend,            // 남는 돈(추정): 매출 − 채널 수수료(알려진 만큼) − 지출
       vat, vatSales: Math.round(salesGross / 11), vatDeductible: deductibleVat, vatReview,
       needs: entries.filter(e => checkReasons(e).length).length,
       byCategory: OUT_CATEGORIES.filter(c => !NOT_EXPENSE.has(c)).map(c => ({ category: c, amount: sum(outRows.filter(e => e.category === c)) })).filter(r => r.amount),
@@ -181,6 +203,8 @@
   function flowNote(s) {
     const won = n => Number(n || 0).toLocaleString('ko-KR');
     const parts = [
+      s.apartSales ? ` + 따로 보는 수입 ${won(s.apartSales)}원` : '',
+      s.posCash ? ` − 포스에 찍은 현금 ${won(s.posCash)}원(통장 밖)` : '',
       s.otherIn ? ` + 매출 외 입금 ${won(s.otherIn)}원` : '',
       s.walletNet < 0 ? ` + 쿠팡 정산 차감 ${won(-s.walletNet)}원(통장으로 안 나감)` : s.walletNet > 0 ? ` − 쿠팡 정산에 남은 돈 ${won(s.walletNet)}원(아직 통장으로 안 옴)` : '',
       s.ownerOut ? ` − 사장님 인출 ${won(s.ownerOut)}원(지출 아님)` : ''
@@ -320,13 +344,14 @@
     return { ts, date: kstDate(d), time: `${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())}` };
   }
   // REVIEW rows carry no counterparty, account fragment, balance or raw text.
-  function bankReview(item, now = new Date()) {
+  function bankReview(item, now = new Date(), meta) {
     const src=String(item?.src||'').toLowerCase(),raw=String(item?.big||item?.text||'');
     if(!['kakaobank','tossbank'].includes(src)||!raw.includes('개인사업자')||item?.review!==true)return null;
     const safe=raw.split(/\r?\n/).map(line=>line.split(/잔액|누적/)[0]).join('\n');
     const amounts=[...safe.matchAll(/(?:^|[^\d,.])((?:\d{1,3}(?:,\d{3})+|\d+))\s*(만)?\s*원/g)].map(m=>Number(m[1].replace(/,/g,''))*(m[2]?10000:1));
     const unique=[...new Set(amounts)],hasIn=/(입금|받았|들어왔)/.test(safe),hasOut=/(출금|보냈|나갔)/.test(safe),got=receivedParts(item,now);
-    return {status:'REVIEW',src,ts:got.ts,amount:unique.length===1&&Number.isSafeInteger(unique[0])&&unique[0]>0&&unique[0]<=100000000?unique[0]:null,direction:hasIn!==hasOut?(hasIn?'in':'out'):null};
+    const group=hasIn&&!hasOut?matchIncomeGroup(meta,safe):'';
+    return {...(group?{incomeGroup:group}:{}),status:'REVIEW',src,ts:got.ts,amount:unique.length===1&&Number.isSafeInteger(unique[0])&&unique[0]>0&&unique[0]<=100000000?unique[0]:null,direction:hasIn!==hasOut?(hasIn?'in':'out'):null};
   }
   // Only an explicit human choice may create a financial row from an uncertain alert.
   function confirmedBankReview(id, review, input, now = new Date()) {
@@ -338,6 +363,7 @@
     const got=receivedParts(review,now),method=review.src==='kakaobank'?'카뱅이체':'토스이체';
     return normEntry({id:'al_'+id,kind:input.direction,amount:input.amount,date:got.date,time:got.time,method,
       bankSource:review.src,bankDirection:input.direction==='in'?'입금':'출금',alertAt:got.ts,source:'alert',inboxId:id,
+      ...(input.direction==='in'&&review.incomeGroup?{incomeGroup:review.incomeGroup}:{}),
       vendor:'',memo:'개인사업자 통장 알림 · 직접 확인 (알림 수신 시각)',category:'',evidence:'없음',updatedAt:now.toISOString()},now);
   }
   function bankReviewCandidates(entries, draft) {
@@ -425,7 +451,11 @@
     }
     return pairs;
   }
-  function draftFromAlert(item, rules, now = new Date()) {
+  function draftFromAlert(item, rules, now = new Date(), meta) {
+    const draft = alertDraft(item, rules, now);
+    return draft && stampIncomeGroup(draft, meta, String(item?.big || item?.text || '').split(/잔액|누적/)[0]);
+  }
+  function alertDraft(item, rules, now) {
     if (['kakaobank', 'tossbank'].includes(String(item?.src || '').toLowerCase())) return kbCardDraft(item, rules, now) || bankDraft(item, now);
     const auto = autopayDraft(item, rules, now); if (auto) return auto;
     // 펼친 글(big)에 금액이 있으면 그걸 읽는다(접힌 글엔 가맹점이 없을 수 있음). 이름('홍길동 님,' · '김*수님')은 지운다.
@@ -479,7 +509,7 @@
     return !!a.time && !!b.time && a.time === b.time;
   }
 
-  const api = { VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
+  const api = { matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
     ACCOUNTS, METHOD_ACCOUNT, accountOf, accountType, accountTotals, accountCheck, moneyGlance, ownerMoney, kstDate, uid, toWon, maskCard, validDate, normEntry, validateEntry, summarize, flowNote, checkReasons, defaultEvidence, classify, parseCSV, fromLedgerCSV, inPeriod, draftFromAlert, sameMoment, bankOriginal, bankTransferPairs, bankReview, confirmedBankReview, bankReviewCandidates, transferRowStamp, pendingTransferIds, PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FinCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

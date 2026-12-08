@@ -3,7 +3,7 @@ import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // 재무 빠른 장부(quick.html) — 휴대폰 화면. 위: 오늘 · 이번 달 요약, 가운데: 수기 입력(공용 부품 fin-form), 아래: 확인 필요 · 최근 기록.
 // 장부는 Firebase hub/financeV1(사장님 로그인 전용). PC 재무 화면(fin-panel.js)과 같은 부품 · 같은 줄 모양을 쓴다.
 import { onAuth, signIn } from './fbauth.js?v=access20261028';
-import { openFinStore } from './fin-hub.js?v=bankpairs20261029';
+import { openFinStore } from './fin-hub.js?v=incomegroup20261209';
 import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, accountsView, esc, won } from './fin-form.js?v=bankpairs20261029';
 
 const F = window.FinCore;
@@ -18,7 +18,7 @@ function card(label, value, note, cls = '') {
 function drawSummary() {
   const s = F.summarize(book, period);
   $('#q-sum').innerHTML =
-    card('매출', s.sales, (s.salesConnected ? `채널 ${won(s.orders)}건 + 수기 입력` : '채널 매출 연결 전(수기 입력만)') + (s.outsideSales ? ` · 외주 매출 ${won(s.outsideSales)}원 포함` : '')) +
+    card('매출', s.sales, (s.salesConnected ? `채널 ${won(s.orders)}건 + 수기 입력` : '채널 매출 연결 전(수기 입력만)') + (s.outsideSales ? ` · 외주 매출 ${won(s.outsideSales)}원 포함` : '') + Object.entries(s.groups).map(([name, v]) => ` · ${name} 수입 ${won(v)}원 따로`).join('')) +
     card('지출', s.spend, s.byCategory.slice(0, 3).map(r => r.category).join(' · ') || '기록 없음') +
     // 채널 매출 연결 전에는 손익 대신 돈 흐름(매출 없이 지출만 보여 적자로 오해하지 않게 — 검수 9)
     (s.salesConnected
