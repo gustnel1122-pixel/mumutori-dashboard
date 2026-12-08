@@ -98,3 +98,20 @@ test('메모에 주문 대금이 없는 계좌 주문은 설정 directSaleIds에
   const v=S.vatPreview(book([a,c,d],{gross:{store:{'2026-11':55000}},directSaleIds:[a.id,c.id]}),NOW);
   assert.deepEqual(v.sales.map(x=>x.gross),[55000,33000]);
 });
+test('따로 보는 수입(incomeGroup): 달 · 올해 매출과 남은 돈에서 빼고 따로 · 부가세는 그대로',()=>{
+  const rows=[
+    e({kind:'in',category:'매출',method:'토스이체',amount:100000}),
+    e({id:'grp',kind:'in',category:'매출',method:'토스이체',amount:330000,tag:'외주 매출',evidence:'세금계산서'}),
+    e({amount:11000}),
+  ];
+  const inputs={gross:{sixshop:{'2026-11':110000}}};
+  const plain=S.build(book(rows,inputs),NOW);
+  const marked=S.build(book(rows.map(r=>r.id==='grp'?{...r,incomeGroup:'가짜<곳>'}:r),inputs),NOW);
+  const m=marked.months.find(x=>x.month==='2026-11');
+  assert.deepEqual([m.sales,m.outsideSales,m.left,m.groups],[100000,0,89000,{'가짜<곳>':330000}]);
+  assert.deepEqual([marked.year.sales,marked.year.left,marked.year.groups],[100000,89000,{'가짜<곳>':330000}]);
+  assert.deepEqual(marked.vat,plain.vat);
+  const html=S.view(book(rows.map(r=>r.id==='grp'?{...r,incomeGroup:'가짜<곳>'}:r),inputs),NOW);
+  assert.ok(html.includes('가짜&lt;곳&gt; 수입')&&!html.includes('가짜<곳>'));
+  assert.ok(!S.view(book(rows,inputs),NOW).includes(' 수입</th>'));
+});

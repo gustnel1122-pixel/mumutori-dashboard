@@ -21,15 +21,21 @@
   // 결제 취소 · 환불 입금은 받은 달의 지출에서 뺀다(사장님 12/8 '5만원 환불받은거잖아').
   const isRefund = e => e.kind === 'in' && e.category === '환불 받음';
 
+  // 따로 보는 수입: 장부 줄의 incomeGroup 칸(이름은 장부에만 둔다). 달 · 올해 매출과 남은 돈에서 빼고 따로 보인다. 부가세 계산은 건드리지 않는다.
+  const groupsOf = list => list.reduce((acc, [name, amount]) => ({ ...acc, [name]: (acc[name] || 0) + amount }), {});
+
   function monthRow(book, month) {
     const s = F.summarize(book, 'month', new Date(month + '-15T03:00:00Z'));
     const costs = liveRows(book).filter(e => isCost(e) && String(e.date).startsWith(month));
     const bare = costs.filter(e => !PROOF.has(e.evidence) && e.evidence !== '간이영수증');
     const refund = sum(liveRows(book).filter(e => isRefund(e) && String(e.date).startsWith(month))), spend = s.spend - refund;
     // 포스에 찍은 현금은 통장에 안 들어와 장부에 줄이 없다 → 설정 칸 posCash(달마다)를 달 매출에 더한다. 부가세는 포스 총액에 이미 들어 있다.
-    const posCash = Number(book?.meta?.statusInputs?.posCash?.[month]) || 0, sales = s.sales + posCash;
+    const posCash = Number(book?.meta?.statusInputs?.posCash?.[month]) || 0;
+    const apart = liveRows(book).filter(e => e.kind === 'in' && e.category === '매출' && e.incomeGroup && String(e.date).startsWith(month));
+    const sales = s.sales - sum(apart) + posCash, groups = groupsOf(apart.map(e => [e.incomeGroup, Number(e.amount) || 0]));
+    const outsideSales = s.outsideSales - sum(apart.filter(e => e.tag === '외주 매출'));
     return {
-      month, sales, posCash, outsideSales: s.outsideSales, spend, refund, left: sales - s.fee - spend, ownerOut: s.ownerOut,
+      month, sales, groups, posCash, outsideSales, spend, refund, left: sales - s.fee - spend, ownerOut: s.ownerOut,
       top: [...s.byCategory].sort((a, b) => b.amount - a.amount).slice(0, 5),
       noProof: bare.filter(e => e.method !== F.OFFSET_METHOD).length,
       noProofOffset: bare.filter(e => e.method === F.OFFSET_METHOD).length,   // 쿠팡 정산에서 먼저 빠진 비용(계산서는 따로 발급)
@@ -87,7 +93,7 @@
     const year = F.kstDate(now).slice(0, 4);
     const months = [...new Set(liveRows(book).map(e => String(e.date).slice(0, 7)).filter(m => m.startsWith(year)))].sort();
     const rows = months.map(m => monthRow(book, m));
-    return { year, first: months[0] || '', sales: sum(rows, r => r.sales), outsideSales: sum(rows, r => r.outsideSales), spend: sum(rows, r => r.spend), left: sum(rows, r => r.left) };
+    return { year, first: months[0] || '', sales: sum(rows, r => r.sales), groups: groupsOf(rows.flatMap(r => Object.entries(r.groups))), outsideSales: sum(rows, r => r.outsideSales), spend: sum(rows, r => r.spend), left: sum(rows, r => r.left) };
   }
   function build(book, now = new Date()) {
     return {
@@ -105,8 +111,9 @@
     const s = build(book, now), v = s.vat, mm = m => `${Number(m.slice(5))}월`;
     const thisMonth = s.asOf.slice(0, 7);
     const line = (label, f) => `<tr><th scope="row">${label}</th>${s.months.map(f).join('')}</tr>`;
+    const y = s.year, names = [...new Set([...Object.keys(y.groups), ...s.months.flatMap(m => Object.keys(m.groups))])];
     const months = table(`<th scope="col">구분</th>${s.months.map(m => `<th scope="col">${mm(m.month)}${m.month === thisMonth ? ` <small>~${Number(s.asOf.slice(8))}일</small>` : ''}</th>`).join('')}`,
-      line('매출', m => cell(m.sales)) + line('사업 지출', m => cell(m.spend)) + line('남은 돈', m => cell(m.left, ' fs-strong'))
+      line('매출', m => cell(m.sales)) + names.map(n => line(`${esc(n)} 수입`, m => cell(m.groups[n] || 0))).join('') + line('사업 지출', m => cell(m.spend)) + line('남은 돈', m => cell(m.left, ' fs-strong'))
       + line('사장님 인출', m => cell(m.ownerOut)) + line('증빙 없는 지출', m => `<td class="num">${m.noProof}건${m.noProofOffset ? `<small> + 쿠팡 차감 ${m.noProofOffset}</small>` : ''}</td>`), 'fs-months');
     const tops = `<div class="fs-tops">${s.months.map(m => `<div><b>${mm(m.month)} 지출 위 5개</b><ol>${m.top.map(t => `<li><span>${esc(t.category)}</span><span>${won(t.amount)}</span></li>`).join('') || '<li><span>기록 없음</span></li>'}</ol></div>`).join('')}</div>`;
     const dueDay = `${Number(v.due.slice(5, 7))}/${Number(v.due.slice(8))}`;
@@ -118,11 +125,10 @@
       + table('<th scope="col">매입(빼는 세액) · 어디서 온 숫자</th><th scope="col">세액</th>',
         v.buys.map(x => `<tr><th scope="row">${esc(x.label)}<small>${esc(x.from)}</small></th>${cell(x.vat)}</tr>`).join('')
         + `<tr class="glance-total"><th scope="row">매입세액 합</th>${cell(v.buyVat)}</tr>`, 'fs-vat');
-    const y = s.year;
-    const income = table('<th scope="col">올해 누적 매출</th><th scope="col">사업 지출</th><th scope="col">남은 돈</th>', `<tr>${cell(y.sales)}${cell(y.spend)}${cell(y.left, ' fs-strong')}</tr>`, 'fs-year');
+    const income = table(`<th scope="col">올해 누적 매출</th>${names.map(n => `<th scope="col">${esc(n)} 수입</th>`).join('')}<th scope="col">사업 지출</th><th scope="col">남은 돈</th>`, `<tr>${cell(y.sales)}${names.map(n => cell(y.groups[n] || 0)).join('')}${cell(y.spend)}${cell(y.left, ' fs-strong')}</tr>`, 'fs-year');
     const missing = s.missing.length ? `<div class="fs-missing"><b>아직 빠진 자료 ${s.missing.length}개</b><ul>${s.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
     return `<section class="fin-status-box" aria-label="재무 현황"><h3>재무 현황 <small>${esc(s.asOf)} 장부 기준 · 내 계좌 이동은 뺌</small></h3>${months}`
-      + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이고, 매장 현금(포스에 찍은 것 · 안 찍은 것)도 더했어요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사업 지출은 환불 받음을 받은 달에서 뺀 값이고, 지출 위 5개는 빼기 전이에요. 사장님 인출은 지출이 아니에요.</small>${tops}`
+      + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이고, 매장 현금(포스에 찍은 것 · 안 찍은 것)도 더했어요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사업 지출은 환불 받음을 받은 달에서 뺀 값이고, 지출 위 5개는 빼기 전이에요. 사장님 인출은 지출이 아니에요.${names.length ? ` ${names.map(n => `${esc(n)} 수입`).join(' · ')}은 매출 · 남은 돈에 넣지 않고 따로 보여요(부가세 미리 보기에는 들어 있어요).` : ''}</small>${tops}`
       + `<h4>부가세 미리 보기 <small>일반과세자 ${v.name}(${Number(v.from.slice(5, 7))}~${Number(v.to.slice(5, 7))}월)${s.inputsAsOf ? ` · 판매 총액 ${esc(s.inputsAsOf)} 기준` : ''}</small></h4>${vat}`
       + `<h4>소득 현황 <small>${y.year}년 · 종합소득 참고용${y.first ? ` · ${mm(y.first)}부터 장부에 있는 것` : ''}${y.outsideSales ? ` · 외주 ${won(y.outsideSales)} 포함` : ''}</small></h4>${income}${missing}</section>`;
   }
