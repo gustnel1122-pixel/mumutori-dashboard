@@ -18,12 +18,16 @@
   }
   const isCost = e => e.kind === 'out' && e.category !== F.OWNER_OUT;
 
+  // 결제 취소 · 환불 입금은 받은 달의 지출에서 뺀다(사장님 12/8 '5만원 환불받은거잖아').
+  const isRefund = e => e.kind === 'in' && e.category === '환불 받음';
+
   function monthRow(book, month) {
     const s = F.summarize(book, 'month', new Date(month + '-15T03:00:00Z'));
     const costs = liveRows(book).filter(e => isCost(e) && String(e.date).startsWith(month));
     const bare = costs.filter(e => !PROOF.has(e.evidence) && e.evidence !== '간이영수증');
+    const refund = sum(liveRows(book).filter(e => isRefund(e) && String(e.date).startsWith(month))), spend = s.spend - refund;
     return {
-      month, sales: s.sales, outsideSales: s.outsideSales, spend: s.spend, left: s.sales - s.fee - s.spend, ownerOut: s.ownerOut,
+      month, sales: s.sales, outsideSales: s.outsideSales, spend, refund, left: s.sales - s.fee - spend, ownerOut: s.ownerOut,
       top: [...s.byCategory].sort((a, b) => b.amount - a.amount).slice(0, 5),
       noProof: bare.filter(e => e.method !== F.OFFSET_METHOD).length,
       noProofOffset: bare.filter(e => e.method === F.OFFSET_METHOD).length,   // 쿠팡 정산에서 먼저 빠진 비용(계산서는 따로 발급)
@@ -68,6 +72,8 @@
       && e.vatTreatment !== 'nondeductible' && !skip.has(e.id));
     const buys = [{ label: '카드 · 세금계산서 · 현금영수증 지출 ÷ 11', vat: vatOf(sum(proof)), from: `장부 ${proof.length}건` },
       ...extra.map(x => ({ label: x.label, vat: Number(x.vat) || 0, from: '따로 확인한 세액' }))];
+    const refunds = rows.filter(isRefund);
+    if (refunds.length) buys.push({ label: '환불 받음 ÷ 11 (빼기)', vat: -vatOf(sum(refunds)), from: `장부 ${refunds.length}건` });
     const inVat = sum(buys, x => x.vat);
     return { ...p, connected: !!input.gross, sales, salesGross: sum(sales, x => x.gross), salesVat: outSalesVat, buys, buyVat: inVat, due_amount: outSalesVat - inVat };
   }
@@ -110,7 +116,7 @@
     const income = table('<th scope="col">올해 누적 매출</th><th scope="col">사업 지출</th><th scope="col">남은 돈</th>', `<tr>${cell(y.sales)}${cell(y.spend)}${cell(y.left, ' fs-strong')}</tr>`, 'fs-year');
     const missing = s.missing.length ? `<div class="fs-missing"><b>아직 빠진 자료 ${s.missing.length}개</b><ul>${s.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
     return `<section class="fin-status-box" aria-label="재무 현황"><h3>재무 현황 <small>${esc(s.asOf)} 장부 기준 · 내 계좌 이동은 뺌</small></h3>${months}`
-      + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이에요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사장님 인출은 지출이 아니에요.</small>${tops}`
+      + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이에요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사업 지출은 환불 받음을 받은 달에서 뺀 값이고, 지출 위 5개는 빼기 전이에요. 사장님 인출은 지출이 아니에요.</small>${tops}`
       + `<h4>부가세 미리 보기 <small>일반과세자 ${v.name}(${Number(v.from.slice(5, 7))}~${Number(v.to.slice(5, 7))}월)${s.inputsAsOf ? ` · 판매 총액 ${esc(s.inputsAsOf)} 기준` : ''}</small></h4>${vat}`
       + `<h4>소득 현황 <small>${y.year}년 · 종합소득 참고용${y.first ? ` · ${mm(y.first)}부터 장부에 있는 것` : ''}${y.outsideSales ? ` · 외주 ${won(y.outsideSales)} 포함` : ''}</small></h4>${income}${missing}</section>`;
   }

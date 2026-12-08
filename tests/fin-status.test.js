@@ -52,3 +52,21 @@ test('화면: 총액 자료가 없으면 부가세를 계산하지 않고, 글�
   const x=S.view(book([e()],{gross:{},missing:['<img src=x>']}),NOW);
   assert.ok(!x.includes('<img')&&x.includes('추정 · 세무 확인 필요')&&x.includes('1/25'));
 });
+test('환불 받음은 받은 달 사업 지출 · 남은 돈 · 매입세액에서 뺀다 (다른 입금은 안 뺌 · 취소한 줄은 안 셈)',()=>{
+  const b=book([
+    e({kind:'in',category:'매출',method:'토스이체',amount:100000}),
+    e({amount:66000,category:'차량'}),
+    e({kind:'in',category:'환불 받음',method:'카뱅이체',amount:22000}),
+    e({kind:'in',category:'기타 수입',method:'카뱅이체',amount:5000}),
+    e({kind:'in',category:'환불 받음',method:'카뱅이체',amount:999,status:'void'}),
+    e({kind:'in',category:'환불 받음',method:'카뱅이체',amount:11000,date:'2026-12-01'}),
+  ],{gross:{}});
+  const m=S.monthRow(b,'2026-11');
+  assert.deepEqual([m.spend,m.refund,m.left],[44000,22000,56000]);
+  assert.deepEqual([S.monthRow(b,'2026-12').spend,S.monthRow(b,'2026-12').left],[-11000,11000]);
+  const v=S.vatPreview(b,NOW);
+  assert.equal(v.buyVat,6000-3000);
+  assert.equal(v.due_amount,v.salesVat-3000);
+  assert.deepEqual([S.yearIncome(b,NOW).spend,S.yearIncome(b,NOW).left],[33000,67000]);
+  assert.match(S.view(b,NOW),/환불 받음/);
+});
