@@ -10,7 +10,9 @@ function showAppPush(data){
   const inbox=self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+'#notifications');
   const detail=self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+(validId?'&detail=1':'')+'#notifications');
   const destination=typeof self.MumutoriRoutes.destination==='function'?self.MumutoriRoutes.destination(data):self.MumutoriRoutes.route(data);
-  const route=intent==='detail'?detail:intent==='inbox'?inbox:intent==='route'?(destination||inbox):(destination||detail);
+  // The push carries no workId. A single '커뮤니티 언급' activity (its fixed actor name) goes to the home mentions panel.
+  const mentions=intent!=='inbox'&&String(data.body||'').startsWith('커뮤니티 언급 · ')&&self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+'#home-mentions');
+  const route=mentions?mentions:intent==='detail'?detail:intent==='inbox'?inbox:intent==='route'?(destination||inbox):(destination||detail);
   return self.registration.showNotification(String(data.title || '무무토리 알림').slice(0,80), {
     body:String(data.body || '').slice(0,180),
     icon:new URL('assets/icon-192.png',self.registration.scope).href,
@@ -36,6 +38,15 @@ function workerUser(){
 async function boundedAction(promise){
   let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('pending')),8000);})]);}
   finally{clearTimeout(timer);}
+}
+function askToShowMentions(client){
+  return new Promise(resolve=>{
+    try{
+      const channel=new MessageChannel(),done=ok=>{clearTimeout(timer);channel.port1.close();resolve(ok);},timer=setTimeout(()=>done(false),700);
+      channel.port1.onmessage=()=>done(true);
+      client.postMessage({type:'SHOW_MENTIONS'},[channel.port2]);
+    }catch(_){resolve(false);}
+  });
 }
 async function pushBodyTarget(data,user){
   const original=self.MumutoriRoutes.safe(data.route);
@@ -100,6 +111,12 @@ self.addEventListener('notificationclick', event => {
       const navigate=(async()=>{
         const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
         if(firebase.auth().currentUser?.uid!==data.uid)throw Error('account-changed');
+        // An open home page only needs to scroll (nothing is navigated). No answer means an old page.
+        if(targetUrl.hash==='#home-mentions'){
+          for(const client of windows.filter(c=>new URL(c.url).pathname===targetUrl.pathname)){
+            if(await askToShowMentions(client)&&await client.focus())return;
+          }
+        }
         const same=windows.find(client=>client.url===target);
         const opened=await (same ? same.focus() : self.clients.openWindow(target));
         if(!opened)throw Error('window-unavailable');

@@ -67,7 +67,14 @@ function render(){
   body.dataset.v=String(version);
   if(data)draw(body,data);else body.replaceChildren(el('p','mention-status',message));
 }
-function show(next,text){data=next;message=text;version+=1;render();}
+// 언급 알림으로 들어오면(#home-mentions) 칸이 그려진 뒤 거기로 내린다. 위쪽 칸들이 늦게 채워지므로 한 번 더 맞춘다.
+let wanted=false,until=0;
+function jump(){
+  if(!wanted||Date.now()>until)return;
+  document.getElementById('home-mentions')?.scrollIntoView({block:'start'});
+}
+function goToPanel(){wanted=true;until=Date.now()+8000;for(const ms of [0,600,1500,3000])setTimeout(jump,ms);}
+function show(next,text){data=next;message=text;version+=1;render();jump();}
 
 async function load(){
   try{
@@ -81,4 +88,9 @@ if(typeof document!=='undefined'){
   onAuth(user=>{if(user)load();else show(null,'로그인하면 보여요.');});
   new MutationObserver(render).observe(document.getElementById('root'),{childList:true,subtree:true});
   render();
+  // 손님이 직접 움직이면 더는 끌어내리지 않는다
+  for(const type of ['touchstart','wheel','keydown','pointerdown'])addEventListener(type,()=>{wanted=false;},{passive:true});
+  navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type!=='SHOW_MENTIONS')return;event.ports[0]?.postMessage('ok');goToPanel();load();});
+  navigator.serviceWorker?.startMessages?.();
+  if(location.hash==='#home-mentions')goToPanel();
 }

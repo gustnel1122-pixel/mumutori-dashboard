@@ -29,6 +29,7 @@ function showDescription(e,warning=''){
     board:['소싱에 관한 소식이 있어요.','소싱 보드에서 내용을 확인해 주세요.'],
     order:['주문판에 새 소식이 있어요.','주문판에서 내용을 확인해 주세요.'],
     tasks:['확인할 일에 관한 소식이 있어요.','일감에서 내용을 확인해 주세요.'],
+    mentions:['무무토리를 말한 새 글이 있어요.','운영 홈의 언급 칸에서 확인해 주세요.'],
     inbox:['운영에 관한 새 소식이 있어요.','알림함에서 내용을 확인해 주세요.']
   };
   const words=descriptions[info.kind]||descriptions.inbox;
