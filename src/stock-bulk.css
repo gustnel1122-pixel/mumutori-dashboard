@@ -3,3 +3,10 @@
 .bulk-actions { display: flex; gap: .6rem; margin: .7rem 0; }
 .bulk-table tr.bulk-bad td { color: #a3261b; background: #fdeeec; }
 .bulk-table tr.bulk-done td { color: #174d3c; background: #ecf5ed; }
+.bulk-excel { align-items: center; flex-wrap: wrap; }
+.bulk-file { display: inline-flex; align-items: center; }
+.bulk-link { margin-top: 1rem; padding: .8rem; border: 1px solid #dce8df; border-radius: .75rem; background: #fbfdfb; }
+.bulk-link summary { font-weight: 700; cursor: pointer; }
+.bulk-link-fields { display: grid; gap: .6rem; margin: .8rem 0; }
+.bulk-link-fields label { display: grid; gap: .3rem; font-weight: 620; }
+.bulk-link-fields input { padding: .55rem .6rem; border: 1px solid #b7c9bd; border-radius: .5rem; font: inherit; }

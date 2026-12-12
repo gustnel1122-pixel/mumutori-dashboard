@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mumutori-letter-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com wss://*.asia-southeast1.firebasedatabase.app; frame-src 'self' https://mumutori-letter.firebaseapp.com https://accounts.google.com; object-src 'none'; form-action 'none'; base-uri 'self'"><title>상품 관리 v5</title>
   <link rel="stylesheet" href="preview-v5/styles.css?v=896df118be2c">
-<link rel="stylesheet" href="src/stock-count.css?v=896df118be2c"><link rel="stylesheet" href="src/stock-bulk.css?v=bulk20261212"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=896df118be2c"><script src="src/pwa.js?v=896df118be2c" defer></script></head>
+<link rel="stylesheet" href="src/stock-count.css?v=896df118be2c"><link rel="stylesheet" href="src/stock-bulk.css?v=bulk20261212b"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=896df118be2c"><script src="src/pwa.js?v=896df118be2c" defer></script></head>
 <body data-build="896df118be2c">
 <div id="fresh-status" role="status">접근 권한을 확인하고 있어요.</div><div id="fresh-protected" hidden>
   <header class="band"><div class="wrap">
@@ -163,11 +163,26 @@
       <textarea id="bulk-text" rows="8" placeholder="감자 동전지갑 12&#10;무서운 북극곰	7&#10;8800000000000 3"></textarea>
       <div class="bulk-actions"><button type="button" class="count-button count-quiet" id="bulk-preview">미리보기</button>
         <button type="button" class="count-button" id="bulk-apply" disabled>적용</button></div>
-      <p class="count-help">빨간 줄(이름이 안 맞거나 두 상품에 걸리는 줄)은 적용에서 빠져요. 적용하면 상품홈 재고가 센 숫자로 바뀌고 '실사 · 누가 · 언제' 기록이 남아요. 식스샵(상품홈 − 5)과 스마트스토어는 PC 재고 루틴이 상품홈을 읽어 맞춰요.</p>
+      <div class="bulk-actions bulk-excel"><button type="button" class="count-button count-quiet" id="bulk-xlsx-down">엑셀 내려받기</button>
+        <label class="count-button count-quiet bulk-file">엑셀 올리기<input type="file" id="bulk-xlsx-up" accept=".xlsx" hidden></label>
+        <span class="count-help" id="bulk-pair-count"></span></div>
+      <p class="count-help">엑셀에는 식스샵 · 스스와 연결된 상품만 나와요. '실사' 칸에 센 숫자만 적어 올리면 그 줄만 미리보기에 떠요. 이름 · 바코드를 고친 줄은 빨간 줄로 빠져요.</p>      <p class="count-help">빨간 줄(이름이 안 맞거나 두 상품에 걸리는 줄)은 적용에서 빠져요. 적용하면 상품홈 재고가 센 숫자로 바뀌고 '실사 · 누가 · 언제' 기록이 남아요. 식스샵(상품홈 − 5)과 스마트스토어는 PC 재고 루틴이 상품홈을 읽어 맞춰요.</p>
       <div class="count-table-scroll"><table class="count-table bulk-table">
         <thead><tr><th scope="col">줄</th><th scope="col">붙여넣은 글</th><th scope="col">상품홈 상품</th><th scope="col">지금 → 바뀔 값</th><th scope="col">식스샵 목표</th><th scope="col">스스 목표</th><th scope="col">상태</th></tr></thead>
         <tbody id="bulk-rows"></tbody></table></div>
       <p id="bulk-feedback" role="status"></p>
+      <details class="bulk-link" id="bulk-link">
+        <summary>연결 추가 — 상품홈 상품과 식스샵 · 스스 상품 잇기</summary>
+        <div class="bulk-link-fields">
+          <label>상품홈 상품<input id="bulk-link-ph" list="bulk-list-ph" placeholder="이름을 쳐서 고르기" autocomplete="off"></label>
+          <label>식스샵 상품 · 옵션(SKU)<input id="bulk-link-six" list="bulk-list-six" placeholder="없으면 비워 두기" autocomplete="off"></label>
+          <label>스마트스토어 상품<input id="bulk-link-ss" list="bulk-list-ss" placeholder="없으면 비워 두기" autocomplete="off"></label>
+        </div>
+        <datalist id="bulk-list-ph"></datalist><datalist id="bulk-list-six"></datalist><datalist id="bulk-list-ss"></datalist>
+        <button type="button" class="count-button" id="bulk-link-save">연결 저장</button>
+        <p class="count-help">저장하면 다음 엑셀부터 나와요. 실제 짝 표(재고 루틴이 쓰는 표)에는 PC가 5분 안에 옮겨 적어요.</p>
+        <p id="bulk-link-feedback" role="status"></p>
+      </details>
     </section>
   </dialog>  <dialog id="basket-dialog" class="basket-dialog" aria-labelledby="basket-title">
     <div class="basket-heading"><h2 id="basket-title">바구니</h2><button type="button" class="btn" data-basket-action="close">닫기</button></div>
@@ -176,4 +191,4 @@
 </div>
 <script src="assets/vendor/firebase/firebase-app-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-auth-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-database-compat.js?sdk=12.19.0"></script>
 <script type="module" src="preview-v5/fresh-entry.js?v=896df118be2c"></script>
-<script type="module" src="src/stock-count.js?v=896df118be2c"></script><script type="module" src="src/stock-bulk.js?v=bulk20261212"></script></body></html>
+<script type="module" src="src/stock-count.js?v=896df118be2c"></script><script type="module" src="src/stock-bulk.js?v=bulk20261212b"></script></body></html>

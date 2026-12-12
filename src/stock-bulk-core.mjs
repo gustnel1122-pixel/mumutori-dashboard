@@ -98,8 +98,94 @@ export function bulkEntry(item, who, now = new Date(), eventId) {
   return {
     countedAt: now.toISOString(), packingStage: 'shelf-count', shelfCount: item.after, reserved: 0, salesAfter: 0,
     unitsPerSale: 1, available: item.after, target: onlineTarget(item.after, 'minus5'), shortage: 0, onlineCount: null,
-    applyStock: true, at: now.toISOString(), eventId, source: 'bulk-count', reason: '매장 실사',
+    applyStock: true, at: now.toISOString(), eventId, source: 'bulk-count', reason: item.how === '엑셀' ? '매장 실사(엑셀)' : '매장 실사',
     by: who?.email || who?.name || '', byName: who?.name || '',
+  };
+}
+
+// ── 엑셀 내려받기 · 올리기 (2026-12-12 맡김70 · 사장님 11:45 "기존에 하던것만 엑셀로 자동화") ──
+export const sheetHeader = ['상품홈 이름', '바코드', '지금 상품홈 재고', '식스샵 연결', '스스 연결', '실사'];
+
+// 짝 표(PC가 올린 table) + 화면에서 새로 넣은 연결(requests) → 상품홈 id별 {sixshop, smartstore, rule, pending}
+export function mergePairs(store) {
+  const pairs = {};
+  for (const [id, pair] of Object.entries(store?.table ?? {})) {
+    pairs[id] = { sixshop: !!pair.sixshop, smartstore: !!pair.smartstore, rule: pair.rule === 'half' ? 'half' : 'minus5', pending: false };
+  }
+  for (const request of Object.values(store?.requests ?? {})) {
+    if (!request?.phId || request.status === 'rejected') continue;
+    const pair = pairs[request.phId] ??= { sixshop: false, smartstore: false, rule: 'minus5', pending: false };
+    if (request.status !== 'applied') pair.pending = true;
+    if (request.sixshopSku) pair.sixshop = true;
+    if (request.ssOrigin) pair.smartstore = true;
+  }
+  return pairs;
+}
+
+function productsOf(catalog) {
+  return [...(catalog instanceof Map ? catalog.entries() : Object.entries(catalog ?? {}))]
+    .filter(([, row]) => typeof row?.id === 'string' && typeof row?.name === 'string');
+}
+
+// 짝 있는 상품만 한 줄씩(이름 순).
+export function exportRows(catalog, pairs) {
+  const rows = productsOf(catalog)
+    .filter(([, row]) => pairs[row.id]?.sixshop || pairs[row.id]?.smartstore)
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'ko'))
+    .map(([, row]) => [row.name, barcodeOf(row) || '', Number.isSafeInteger(row.stock) ? row.stock : '',
+      pairs[row.id].sixshop ? 'O' : 'X', pairs[row.id].smartstore ? 'O' : 'X', '']);
+  return [sheetHeader, ...rows];
+}
+
+// 올린 엑셀 → 미리보기 표(planBulk와 같은 모양). 실사 칸이 빈 줄은 건너뜀.
+export function planFromSheet(rows, catalog, pairs = {}) {
+  const head = (rows[0] ?? []).map(cell => String(cell ?? '').trim());
+  if (sheetHeader.some((name, index) => head[index] !== name)) {
+    return [{ line: 1, raw: head.join(' | '), label: '', ok: false, reason: '첫 줄 칸 이름이 내려받은 엑셀과 달라요 — 새로 내려받아 써 주세요' }];
+  }
+  const products = productsOf(catalog);
+  const plan = [];
+  rows.slice(1).forEach((cells, index) => {
+    const [name, barcode, , , , count] = cells.map(cell => String(cell ?? '').trim());
+    if (!name && !count) return;
+    if (count === '') return;
+    const item = { line: index + 2, raw: name + (barcode ? ' · ' + barcode : '') + ' → ' + count, label: name };
+    if (!/^\d+$/.test(count) || Number(count) > 100000) { plan.push({ ...item, quantity: null, ok: false, reason: '실사 칸은 0 이상 숫자만 돼요' }); return; }
+    const quantity = Number(count);
+    const hits = products.filter(([, row]) => row.name === name);
+    if (hits.length !== 1) { plan.push({ ...item, quantity, ok: false, reason: hits.length ? '같은 이름 상품이 둘 이상이에요' : '상품홈 이름이 바뀌었거나 없어요' }); return; }
+    const [key, row] = hits[0];
+    if ((barcodeOf(row) || '') !== barcode) { plan.push({ ...item, quantity, ok: false, reason: '바코드가 바뀌었어요(엑셀 ' + (barcode || '빈칸') + ' · 지금 ' + (barcodeOf(row) || '빈칸') + ')' }); return; }
+    const pair = pairs[row.id] ?? null;
+    plan.push({
+      ...item, quantity, ok: true, how: '엑셀', key, id: row.id, name: row.name,
+      before: Number.isSafeInteger(row.stock) ? row.stock : null, after: quantity,
+      sixshop: pair?.sixshop ? onlineTarget(quantity, pair.rule) : null,
+      smartstore: pair?.smartstore ? onlineTarget(quantity, pair.rule) : null,
+      online: !!(pair?.sixshop || pair?.smartstore),
+    });
+  });
+  const seen = new Map();
+  for (const item of plan) {
+    if (!item.ok) continue;
+    if (seen.has(item.key)) {
+      const first = seen.get(item.key);
+      item.ok = false; item.reason = '같은 상품이 ' + first.line + '번째 줄에도 있어요';
+      if (first.ok) { first.ok = false; first.reason = '같은 상품이 ' + item.line + '번째 줄에도 있어요'; }
+    } else seen.set(item.key, item);
+  }
+  return plan;
+}
+
+// 연결 추가 한 줄 — 상품홈 상품 하나 + 식스샵 SKU 하나 또는 스스 상품 하나(둘 다도 됨).
+export function linkRequest({ product, sixshop, smartstore, who, now = new Date() }) {
+  if (!product?.id) throw new Error('상품홈 상품을 골라 주세요');
+  if (!sixshop && !smartstore) throw new Error('식스샵이나 스스 상품을 하나는 골라 주세요');
+  return {
+    phId: product.id, phName: product.name,
+    sixshopSku: sixshop?.sku ?? null, sixshopLabel: sixshop?.label ?? null,
+    ssOrigin: smartstore?.origin ?? null, ssOption: smartstore?.option ?? null, ssLabel: smartstore?.label ?? null,
+    by: who?.email || who?.name || '', at: now.toISOString(), status: 'new',
   };
 }
 
