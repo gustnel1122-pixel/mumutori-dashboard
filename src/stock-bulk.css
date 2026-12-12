@@ -1,0 +1,5 @@
+﻿.bulk-label { display: block; font-weight: 650; margin-bottom: .4rem; }
+#bulk-text { box-sizing: border-box; width: 100%; min-height: 9rem; padding: .6rem; border: 1px solid #b7c9bd; border-radius: .5rem; font: inherit; }
+.bulk-actions { display: flex; gap: .6rem; margin: .7rem 0; }
+.bulk-table tr.bulk-bad td { color: #a3261b; background: #fdeeec; }
+.bulk-table tr.bulk-done td { color: #174d3c; background: #ecf5ed; }

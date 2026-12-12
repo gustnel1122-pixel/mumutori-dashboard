@@ -1,0 +1,185 @@
+﻿{
+    "note":  "상품홈 id → 온라인 짝(식스샵 확실 짝표 2026-12-05 · 스마트스토어 ss_stock_map). 재고 숫자·원가 없음. 바꿀 때 PC 짝표와 같이.",
+    "updated":  "2026-12-12",
+    "unmanaged":  [
+                      "장화 연필꽂이",
+                      "구름 손수건"
+                  ],
+    "pairs":  {
+                  "fresh-M04-5":  {
+                                      "sixshop":  true,
+                                      "smartstore":  false,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M12-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-R05-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-R05-4":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M08-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-R10":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-R11":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-M04-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M12":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-R05-3":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M08-3":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M08-4":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-R21":  {
+                                    "sixshop":  true,
+                                    "smartstore":  false,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-P07":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-P07-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M05-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M04":  {
+                                    "sixshop":  true,
+                                    "smartstore":  false,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-M04-3":  {
+                                      "sixshop":  true,
+                                      "smartstore":  false,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M15":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-M05":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-M14":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-R10-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  false,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-N05":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-M18-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M18":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-P07-3":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-D09-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-D09":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-D09-3":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-M07":  {
+                                    "sixshop":  true,
+                                    "smartstore":  false,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-R18-3":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-R18-2":  {
+                                      "sixshop":  true,
+                                      "smartstore":  true,
+                                      "rule":  "minus5"
+                                  },
+                  "fresh-R18":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-R09":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "minus5"
+                                },
+                  "fresh-R17":  {
+                                    "sixshop":  true,
+                                    "smartstore":  true,
+                                    "rule":  "half"
+                                }
+              }
+}
