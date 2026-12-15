@@ -368,6 +368,14 @@
       "english": "",
       "price": null,
       "sub": ""
+    },
+    {
+      "name": "식빵 동전지갑(네모)",
+      "aliases": [],
+      "kind": "sticker",
+      "english": "Bread Loaf Coin Purse (Square)",
+      "price": 4000,
+      "sub": ""
     }
   ],
   "source": "11/18 + 11/19 + 20261121 v3d, English20 with2215 corrections; 21:09 owner prices"
