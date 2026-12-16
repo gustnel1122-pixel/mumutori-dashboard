@@ -166,10 +166,61 @@ export function mountHomeAdReports(host,{bridge=false}={}){
   let unit='day',selected=ownerReportDates().performance;
   let ownerEpoch=0,ownerAbort=null,ownerRows=[],ownerBrief=null,ownerPhase='auth',ownerDay='',wake=null;
   const owner=el('section','owner-report'), explorer=el('details','har-explorer'), explorerSummary=el('summary','','지난 날짜·주간·월간 / 수치 자세히 보기');
-  const shopHost=el('div','owner-shop-insights');
+  const shopHost=el('div','owner-shop-insights'),monthHost=el('div','ops-month-host'),daily=el('details','owner-daily-fold');
+  const dailySummary=el('summary','','어제 광고·자사몰 숫자와 출처 보기');
+  let monthlyModule,monthEpoch=0,monthAbort=null,monthRequestAt=0,brandMonth=null,monthSnapshot=null,monthChannels=null,productEvidence=null;
+  let monthPhase='auth',monthAdPhase='auth';
+  const monthlyReady=bridge?null:import('./home-brand-monthly.mjs'+query).then(m=>monthlyModule=m).catch(()=>null);
+  function paintMonth(){
+    if(bridge||closed||!monthlyModule)return;
+    monthlyModule.renderBrandMonth({host:monthHost,range:brandMonth??monthlyModule.monthWindow(),
+      phase:monthPhase,adPhase:monthAdPhase,sale:monthSnapshot?.sale,ads:monthChannels,observation:monthSnapshot?.observations,
+      daySources:buildOwnerReport(ownerRows,ownerBrief).sources,product:productEvidence,performance:ownerReportDates().performance,
+      onRefresh:()=>loadBrandMonth(true)});
+  }
+  function discardMonth(){
+    ++monthEpoch;monthAbort?.abort();monthAbort=null;monthRequestAt=0;brandMonth=null;
+    monthSnapshot=null;monthChannels=null;productEvidence=null;monthPhase='auth';monthAdPhase='auth';paintMonth();
+  }
+  async function loadBrandMonth(force=false){
+    if(bridge||closed)return;
+    const monthly=await monthlyReady;if(!monthly||closed||!host.isConnected)return;
+    const range=monthly.monthWindow(),uid=user?.uid;
+    if(!auth||!uid){
+       brandMonth=range;monthSnapshot=null;monthChannels=null;productEvidence=null;monthPhase=auth?'signedout':'auth';paintMonth();return;
+    }
+    if(ownerPhase!=='ready'){
+      ++monthEpoch;monthAbort?.abort();monthAbort=null;monthRequestAt=0;
+      brandMonth=range;monthSnapshot=null;monthChannels=null;monthPhase=ownerPhase==='denied'?'denied':ownerPhase==='error'?'error':'load';
+      paintMonth();return;
+    }
+    if(!force&&brandMonth?.month===range.month&&brandMonth?.today===range.today&&Date.now()-monthRequestAt<45000)return;
+    const v=++monthEpoch;monthAbort?.abort();const controller=new AbortController();monthAbort=controller;
+    const timer=setTimeout(()=>controller.abort(),9000);
+    monthRequestAt=Date.now();brandMonth=range;monthSnapshot=null;monthChannels=null;monthPhase='load';monthAdPhase='load';paintMonth();
+    const current=()=>!closed&&host.isConnected&&ownerPhase==='ready'&&monthEpoch===v&&auth.current()?.uid===uid;
+    try{
+      const [spend,sale]=await Promise.allSettled([
+        range.days.length?readPrivate(PATH,controller.signal,current,range):Promise.resolve({data:null}),
+        readPrivate(monthly.MONTH_PATH+'/'+range.month,controller.signal,current)
+      ]);
+      if(!current())return;
+      if(monthly.monthWindow().today!==range.today){loadBrandMonth(true);return;}
+      const denied=result=>result.status==='fulfilled'&&!!result.value.denied;
+      const ok=result=>result.status==='fulfilled'&&!result.value.denied;
+      const fetched=(result,fn)=>ok(result)?fn(result.value.data):null;
+      monthChannels=fetched(spend,data=>monthly.summarizeMonthAds(readReports(data,range),range));
+      monthSnapshot=fetched(sale,data=>monthly.readMonthSnapshot(data,range));
+      monthAdPhase=ok(spend)?'ready':'error';
+      monthPhase=denied(spend)&&denied(sale)?'denied':ok(spend)&&ok(sale)?'ready':'error';
+      paintMonth();
+    }catch{
+      if(current()){monthPhase='error';monthAdPhase='error';paintMonth();}
+    }finally{clearTimeout(timer);if(monthAbort===controller)monthAbort=null;}
+  }
   let shopLife=0,shopLoading=false,shopControl=null;
   function discardShop(){
-    shopLife++;shopLoading=false;shopControl?.destroy();shopControl=null;shopHost.replaceChildren();
+    shopLife++;shopLoading=false;shopControl?.destroy();shopControl=null;productEvidence=null;shopHost.replaceChildren();
   }
   function showShop(){
     if(bridge||!user?.uid||ownerPhase!=='ready'||!shopHost.isConnected)return;
@@ -180,7 +231,7 @@ export function mountHomeAdReports(host,{bridge=false}={}){
     const allowed=()=>!bridge&&!closed&&shopHost.isConnected&&ownerPhase==='ready'&&seq===shopLife&&auth.current()?.uid===uid;
     import('./home-product-insights.mjs'+query).then(({mountProductInsight})=>{
       if(!allowed())return;
-      shopControl=mountProductInsight({host:shopHost,isCurrent:allowed,getUrl:async path=>{
+      shopControl=mountProductInsight({host:shopHost,isCurrent:allowed,onReport:value=>{if(allowed()){productEvidence=value;paintMonth();}},getUrl:async path=>{
         const url=new URL(await auth.dbUrl(path));
         if(!allowed()||!url.searchParams.get('auth'))throw Error('no authorisation');
         return url.href;
@@ -259,7 +310,8 @@ export function mountHomeAdReports(host,{bridge=false}={}){
     const stateText={auth:'계정을 확인하고 있어요.',signedout:showSignError?'연결이 되지 않았어요. 다시 로그인해 주세요.':'승인된 계정으로 로그인하면 어제 실적이 보여요.',
        denied:'이 계정은 어제 실적을 볼 수 없어요.',error:'어제 실적을 지금 불러오지 못했어요.',load:'어제 실적을 불러오고 있어요.'}[ownerPhase];
     const heading=el('h2','owner-answer',stateText??s.headline);heading.setAttribute('aria-live','polite');
-    hero.append(t,heading,el('p','owner-status-badge','오늘 결정: 광고 다시 켜지 않기'));
+    hero.append(t,heading);
+    if(ownerPhase==='ready')hero.append(el('p','owner-status-badge','현재 광고 중단 유지 · 이 화면에서 광고 설정은 바꾸지 않아요'));
     if(ownerPhase==='ready')hero.append(textRows(el('p','owner-reason'),s.reason));
     if(ownerPhase==='ready'&&Object.values(s.sources).some(earlyReport)){
       const dataAsOf=Object.values(s.sources).map(f=>f.asOf).sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1);
@@ -289,12 +341,16 @@ export function mountHomeAdReports(host,{bridge=false}={}){
       hero.append(jump);
     }
     if(ownerPhase!=='ready')discardShop();
-    owner.replaceChildren(hero);
+    paintMonth();
+    if(ownerPhase==='ready'){
+      dailySummary.textContent=s.performance+' 어제 실적 · 광고와 자사몰 숫자 보기';
+      daily.replaceChildren(dailySummary,hero);owner.replaceChildren(monthHost,daily);
+    }else{daily.open=false;owner.replaceChildren(monthHost,hero);}
     if(ownerPhase==='ready'){
       const pair=el('div','owner-cards');
       pair.append(ownerChannel('인스타','meta',['meta'],s),ownerChannel('네이버','naver',['naver_powerlink','naver_shopping'],s));
       const guide=el('div','owner-guide');
-      mountAdGuide(guide,{compact:true});owner.append(pair,shopHost,guide);showShop();
+      mountAdGuide(guide,{compact:true});daily.append(pair,shopHost,guide);showShop();
     }
   }
   function scheduleWake(){
@@ -318,6 +374,7 @@ export function mountHomeAdReports(host,{bridge=false}={}){
   }
   async function loadOwner(){
     const version=++ownerEpoch;ownerAbort?.abort();ownerAbort=null;
+    loadBrandMonth();
     const day=ownerReportDates().performance,lastDay=ownerDay;ownerDay=day;
     if(!auth||!user?.uid){ownerRows=[];ownerBrief=null;ownerPhase=auth?'signedout':'auth';showOwner();scheduleWake();return;}
     if(day!==lastDay||ownerPhase!=='ready'){ownerRows=[];ownerBrief=null;ownerPhase='load';showOwner();}
@@ -336,9 +393,9 @@ export function mountHomeAdReports(host,{bridge=false}={}){
         ownerBrief=brief.status==='fulfilled'&&!brief.value.denied?readOwnerBrief(brief.value.data,day):null;
         ownerPhase='ready';
       }
-      showOwner();
+      showOwner();loadBrandMonth();
     }catch{
-      if(alive()){ownerRows=[];ownerBrief=null;ownerPhase='error';showOwner();}
+      if(alive()){ownerRows=[];ownerBrief=null;ownerPhase='error';showOwner();loadBrandMonth();}
     }finally{clearTimeout(timer);if(ownerAbort===controller)ownerAbort=null;scheduleWake();}
   }
   async function load(){
@@ -365,12 +422,12 @@ export function mountHomeAdReports(host,{bridge=false}={}){
   document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',onPageShow);
   import('./fbauth.js?v=access20261028').then(a=>{
     if(closed||!host.isConnected)return;auth=a;off=a.onAuth(u=>{
-      discardShop();
+      discardShop();discardMonth();ownerPhase='auth';
       if(user?.uid!==u?.uid){ownerRows=[];ownerBrief=null;ownerPhase='auth';rows=[];phase='auth';}
       user=u;showSignError=false;loadOwner();if(explorer.open)load();
     });
   }).catch(()=>{if(!closed){ownerPhase='error';phase='error';showOwner();show();}});
-  showOwner();show();
-  function dispose(){closed=true;discardShop();++epoch;++ownerEpoch;abort?.abort();ownerAbort?.abort();off();clearTimeout(wake);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',onPageShow);host.replaceChildren();}
+  showOwner();show();loadBrandMonth();
+  function dispose(){closed=true;discardShop();discardMonth();++epoch;++ownerEpoch;abort?.abort();ownerAbort?.abort();off();clearTimeout(wake);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',onPageShow);host.replaceChildren();}
   return dispose;
 }

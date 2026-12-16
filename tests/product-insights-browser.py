@@ -63,6 +63,7 @@ def check_home(b,w):
  cx,q,log,err,bad=page(b,w,'owner')
  q.goto(BASE+'/index.html',wait_until='domcontentloaded')
  own=q.locator('#home-ad-reports')
+ own.locator('.owner-daily-fold > summary').click()
  card=own.locator('.product-insights')
  expect(own.get_by_role('heading',name='자사몰 실제 구매와 상품 개선')).to_be_visible()
  expect(card.get_by_role('heading',name='가상 달 엽서 먼저 보기')).to_be_visible()
@@ -80,6 +81,9 @@ def check_home(b,w):
  if w<500:
   q.clock.set_system_time(datetime(2025,5,22,2,2,tzinfo=timezone.utc))
   q.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  expect(card.get_by_text('최근 확인 · 05/20',exact=True)).to_be_attached()
+  fold=own.locator('.owner-daily-fold')
+  if fold.get_attribute('open') is None:fold.locator('summary').first.click()
   expect(card.get_by_text('최근 확인 · 05/20',exact=True)).to_be_visible()
   seen=ensure(log);assert any(x.endswith('2025-05-21.json') for x in seen)
  account_reads=len(ensure(log))

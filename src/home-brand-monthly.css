@@ -1,0 +1,61 @@
+/* Main only: a sales ledger, then an action list. Other reporting pages retain their styles. */
+.ops-month-host{min-width:0}
+.ops-month{--ink:#15342f;--quiet:#425d55;--line:#b8c9be;--paper:#f8fcf8;--lead:#dcefe2;color:var(--ink);font-family:inherit;min-width:0;line-height:1.48;margin:0 0 1.25rem}
+.ops-month *{box-sizing:border-box;min-width:0}
+.ops-month-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:1.2rem 0 .72rem;border-bottom:3px solid #193e34}
+.ops-month-head h1{font-size:clamp(1.7rem,3.6vw,2.7rem);font-weight:850;letter-spacing:-.06em;line-height:1.16;margin:0}
+.ops-month-datestamp{font-size:.88rem;font-weight:750;margin:0 0 .32rem}
+.ops-month-date,.ops-month-note,.ops-month-foot{font-size:.82rem !important;color:var(--quiet);line-height:1.44}
+.ops-month-date{text-align:right;margin:0;max-width:12rem;display:grid;justify-items:end;white-space:nowrap;gap:.13rem}
+.ops-month-kpis{display:grid;grid-template-columns:1.15fr 1fr 1.08fr;border:1px solid var(--line);border-top:0;background:var(--paper)}
+.ops-month-kpi{padding:1.05rem;overflow-wrap:anywhere}
+.ops-month-kpi+section{border-left:1px solid var(--line)}
+.ops-month-revenue{background:var(--lead)}
+.ops-month-kpi h3,.ops-month-task h3{font-size:1.06rem;line-height:1.25;font-weight:820;margin:0 0 .53rem}
+.ops-month-value{display:block;color:var(--ink);font-size:clamp(1.68rem,3.6vw,2.64rem);letter-spacing:-.045em;line-height:1.16;font-variant-numeric:tabular-nums}
+.ops-month-definition{color:var(--ink);font-size:.88rem;font-weight:700;margin:.32rem 0 .4rem}
+.ops-month-note{margin:.35rem 0 0;overflow-wrap:anywhere}
+.ops-month-row{display:flex;justify-content:space-between;gap:9px;font-size:.94rem;padding:.2rem 0}
+.ops-month-row strong{font-variant-numeric:tabular-nums;text-align:right}
+.ops-month-source{display:inline-flex;align-items:center;min-height:36px;font-weight:720;font-size:.82rem;color:#174c3e;text-decoration:underline}
+.ops-month-state{margin:.4rem 0;color:var(--quiet);font-size:.9rem}
+.ops-month-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;margin:.3rem 0 .75rem}
+.ops-month-foot button{min-height:40px;border:1px solid #7a9c89;border-radius:5px;background:var(--paper);font:inherit;color:var(--ink);padding:.26rem .55rem;font-weight:650;cursor:pointer}
+.ops-month-steps h2{font-size:1.34rem;line-height:1.25;font-weight:850;letter-spacing:-.03em;margin:.1rem 0}
+.ops-month-task-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:.65rem}
+.ops-month-task{background:#fff;border-top:3px solid #477b61;padding:.67rem .2rem .45rem}
+.ops-month-actions-list{margin:0;display:grid;gap:.62rem}
+.ops-month-actions-list dt{font-size:.76rem;font-weight:830;margin:0 0 .10rem;color:#285b47}
+.ops-month-actions-list dd{font-size:.9rem;color:var(--ink);margin:0;line-height:1.50;word-break:keep-all;overflow-wrap:anywhere}
+.ops-month-actions-list>div:last-child dd{font-weight:780}
+.ops-month a:focus-visible,.ops-month button:focus-visible,.owner-daily-fold>summary:focus-visible{outline:3px solid #1b634b;outline-offset:3px}
+.owner-daily-fold{border:1px solid #b8c9be;background:#fffdfa;border-radius:8px;min-width:0;margin-bottom:12px}
+.owner-daily-fold>summary{cursor:pointer;font-weight:800;color:#203e33;padding:.72rem .85rem;min-height:44px;list-style-position:inside}
+.owner-daily-fold[open]>summary{border-bottom:1px solid #c9d9d0}
+.owner-daily-fold[open]>.owner-hero,.owner-daily-fold[open]>.owner-cards,.owner-daily-fold[open]>.owner-guide,.owner-daily-fold[open]>.owner-shop-insights{margin:.65rem}
+@media(max-width:680px){
+ .ops-month-head{padding-top:.82rem}
+ .ops-month-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ops-month-revenue{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:.25rem}
+ .ops-month-revenue .ops-month-value{grid-column:1/-1}
+ .ops-month-revenue .ops-month-definition,.ops-month-revenue .ops-month-note{grid-column:1/-1}
+ .ops-month-revenue .ops-month-source{min-height:32px}
+ .ops-month-kpi:nth-child(n+2){border-top:1px solid var(--line)}
+ .ops-month-kpi:nth-child(2){border-left:none}
+ .ops-month-kpi{padding:.66rem}
+ .ops-month-kpi h3{font-size:.91rem}
+ .ops-month-task-grid{grid-template-columns:1fr;gap:.6rem}
+ .ops-month-task{border-top:1px solid var(--line);display:grid;grid-template-columns:5rem minmax(0,1fr);column-gap:.52rem;padding-left:.15rem}
+ .ops-month-task .ops-month-note{grid-column:2}
+ .ops-month-task h3{margin:.05rem 0;font-size:1rem}
+ .ops-month-steps h2{font-size:1.17rem}
+ .ops-month-actions-list{gap:.46rem}
+ .ops-month-date{max-width:6rem}
+}
+@media(max-width:370px){.ops-month-kpi{padding:.57rem}.ops-month-row{font-size:.86rem}.ops-month-value{font-size:1.59rem}}
+
+.ops-month-coverage{margin-top:.25rem;font-size:.82rem;color:#285b47} .ops-month-coverage summary{min-height:35px;display:list-item;cursor:pointer;font-weight:720;align-content:center} .ops-month-coverage summary:focus-visible{outline:3px solid #1b634b;outline-offset:2px}
+
+.ops-month-menu{display:inline-flex;align-items:center;color:#174c3e;min-height:28px;font-weight:800;text-decoration:underline}
+
+.ops-month-scope{display:inline-block;font-size:.76rem;font-weight:820;color:#194a36;background:#e1f0e8;padding:.10rem .34rem;border-radius:3px;margin:0 0 .28rem} .ops-month-actions-list>div:nth-child(2) dt{display:table;background:#fbefcb;color:#4d3d14;padding:.04rem .27rem;border-radius:3px}

@@ -96,7 +96,7 @@ with sync_playwright() as pw:
  expect(p.locator('.har-meta')).not_to_contain_text('US$813')
  expect(p.locator('.har-meta')).to_contain_text('중간 집계 2일')
  expect(p.locator('.har-meta')).to_contain_text('오늘 01/04은 아직 마감일 계산에서 제외')
- p.get_by_role('button',name='월간').click()
+ p.get_by_role('button',name='월간',exact=True).click()
  expect(p.locator('.har-period')).to_contain_text('2025-01')
  expect(p.locator('.har-meta')).to_contain_text('US$13')
  p.get_by_role('button',name='오늘 실적(잠정)',exact=True).click()
@@ -108,6 +108,7 @@ with sync_playwright() as pw:
  expect(p.locator('#home-ad-reports')).to_contain_text('접근 권한이 없어요')
  mode['value']='ok'
  phone=page(390,844,True)
+ phone.locator('.owner-daily-fold > summary').click()
  expect(phone.locator('.owner-meta')).to_contain_text('US$2')
  expect(phone.get_by_role('button',name='네이버에서 할 일 ↓')).to_be_visible()
  phone.get_by_role('button',name='네이버에서 할 일 ↓').click()

@@ -8,6 +8,5 @@ export default function overview(){
     const host=document.getElementById('home-ad-reports');
     if(host?.dataset.generation===generation)cleanup=mountHomeAdReports(host);
   });
-  return `<div class="home-heading owner-page-head"><div><h1>오늘 광고 보고</h1></div><a class="inline-link home-ad-link" href="ads.html">광고 메뉴 ↗</a></div>
-  <section id="home-ad-reports" aria-label="운영 홈 광고 보고서" data-generation="${generation}"><p class="note" role="status">보고서를 불러오는 중이에요.</p></section>`;
+  return `<section id="home-ad-reports" aria-label="운영 홈 광고 보고서" data-generation="${generation}"><p class="note" role="status">보고서를 불러오는 중이에요.</p></section>`;
 }
