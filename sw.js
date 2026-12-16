@@ -13,7 +13,7 @@ function pageVersionFor(client) {
     if (url.origin === base.origin) {
       if (url.pathname === base.pathname || url.pathname === base.pathname+'index.html' || url.pathname === base.pathname+'ads.html') return VERSION;
       // The independent product home already has its own published build tag.
-      if (url.pathname === base.pathname+'products.html') return '896df118be2c';
+      if (url.pathname === base.pathname+'products.html') return '0998c1d8fe42';
     }
   } catch (_) {}
   return LEGACY_PAGE_VERSION;

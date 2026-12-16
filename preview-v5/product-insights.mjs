@@ -1,0 +1,131 @@
+// Read-only analytics snapshot. No order rows or local storage; RTDB rules grant access.
+const ROOT='hub/productAnalyticsBriefV1';
+const DAYS=7;
+const DATE=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
+const CHECKED=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+const KRW=new Intl.NumberFormat('ko-KR');
+const dateKey=d=>{const x=Object.fromEntries(DATE.formatToParts(d).map(p=>[p.type,p.value]));return x.year+'-'+x.month+'-'+x.day;};
+const validDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().startsWith(s+'T');
+const offset=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+export function previousInsightDay(now=new Date()){return offset(dateKey(now),-1);}
+const unsigned=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+const sumNames=['viewItemUsers','addToCartUsers','beginCheckoutUsers','purchaseUsers'];
+const rowScope='ga4_item_quantities';
+const ordered=(data,end)=>data&&validDay(data.start)&&data.end===end&&data.start===offset(end,-6);
+const orderTotals=x=>x&&typeof x==='object'?{count:unsigned(x.count),revenueKrw:unsigned(x.revenueKrw)}:null;
+const goodText=name=>typeof name==='string'&&name.trim().length>0&&name.trim().length<=90&&!/[\x00-\x1f\x7f]/.test(name);
+const printableDay=d=>d.slice(5).replace('-','/');
+export function normalizeInsight(row, day){
+ if(!validDay(day)||!row||row.version!==1||row.status!=='verified'||row.dayKey!==day||typeof row.checkedAt!=='string'||!/T\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(row.checkedAt)||!Number.isFinite(Date.parse(row.checkedAt))||dateKey(new Date(row.checkedAt))<day)return null;
+ const ga=Object.fromEntries(sumNames.map(k=>[k,unsigned(row.ga?.[k])]));
+ const dayOrders=orderTotals(row.orders?.day);
+ const seven=ordered(row.orders?.recent7,day)?{...orderTotals(row.orders.recent7),start:row.orders.recent7.start,end:day}:null;
+ if(!Object.values(ga).some(v=>v!==null)&&(!dayOrders||Object.values(dayOrders).every(v=>v===null))&&(!seven||(seven.count===null&&seven.revenueKrw===null)))return null;
+ const period=ordered(row.itemsPeriod,day)?{start:row.itemsPeriod.start,end:day}:null;
+ const seen=new Set();
+ const items=period&&Array.isArray(row.items)?row.items.slice(0,24).flatMap(it=>{
+    if(it?.scope!==rowScope||!goodText(it.name)||unsigned(it.views)===null||seen.has(it.name.trim()))return [];
+    const name=it.name.trim();seen.add(name);
+    return [{name,views:it.views,adds:unsigned(it.adds),purchases:unsigned(it.purchases)}];
+ }).sort((a,b)=>b.views-a.views||a.name.localeCompare(b.name,'ko')):[];
+ return {dayKey:day,checkedAt:row.checkedAt,ga,dayOrders,seven,items,period};
+}
+export function nextInspection(report){
+ const eligible=report?.items?.filter(x=>x.views>=15&&x.adds===0)?.[0];
+ if(eligible) return {name:eligible.name,text:'폰에서 첫 사진에 실제 크기가 보이는지, 옵션·가격·배송 안내를 읽고 담기 버튼을 찾을 수 있는지 먼저 보세요.',hits:eligible.views,adds:eligible.adds};
+ return {name:null,text:'자사몰에서 많이 본 상품부터 첫 사진·크기·배송 정보를 휴대폰으로 점검해 보세요.'};
+}
+export async function readProductInsight({now=new Date(),getUrl,fetchImpl=fetch,valid=()=>true,signal}){
+ const base=previousInsightDay(now);
+ for(let n=0;n<DAYS;n++){
+  const day=offset(base,-n);
+  const url=await getUrl(ROOT+'/'+day);
+  if(!valid()||signal?.aborted)return {status:'cancelled'};
+  const r=await fetchImpl(url,{method:'GET',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal});
+  if(!valid()||signal?.aborted)return {status:'cancelled'};
+  if(r.status===401||r.status===403)return {status:'denied'};
+  if(!r.ok)return {status:'error'};
+  const raw=await r.json();
+  if(!valid()||signal?.aborted)return {status:'cancelled'};
+  const report=normalizeInsight(raw,day);
+  if(report)return {status:'ready',report,latest:base,stale:day!==base};
+ }
+ return {status:'missing',latest:base};
+}
+const node=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(css)n.className=css;return n;};
+const amount=(n,unit)=>n===null||n===undefined?'미확인':KRW.format(n)+unit;
+function formatOrders(row){return row?amount(row.count,'건')+' · '+amount(row.revenueKrw,'원'):'미확인';}
+function stat(dt,dd){const n=node('div');n.append(node('dt',dt),node('dd',dd));return n;}
+export function mountProductInsight({after,isCurrent,getUrl,fetchImpl=fetch,getNow=()=>new Date()}={}){
+ if(!after||!after.isConnected||!isCurrent())return null;
+ const section=node('section',undefined,'product-insights');section.setAttribute('aria-labelledby','product-insights-title');
+ after.after(section);
+ let request,seq=0,lastAttempt=null,live=true;
+ const allowed=()=>live&&section.isConnected&&isCurrent();
+ function render(state){
+  const h=node('h2','상품 살펴보기');h.id='product-insights-title';
+  const head=node('div',undefined,'product-insights-head');head.append(h);
+  if(state.status==='ready'){
+    const {report,stale}=state,next=nextInspection(report);
+    const stamp=node('p',(stale?'최근 확인 · ':'실적 기준 · ')+printableDay(report.dayKey),'product-insights-stamp');
+    head.append(stamp);section.replaceChildren(head);
+    const summary=node('div',undefined,'product-insights-action');
+    summary.append(node('span','먼저 할 일','product-insights-action-label'));
+    if(next.name)summary.append(node('h3',next.name+' 먼저 보기'));
+    summary.append(node('p',next.text));
+    if(next.name)summary.append(node('p','최근 7일 조회된 상품 '+amount(next.hits,'개')+' · 담긴 상품 '+amount(next.adds,'개'),'product-insights-reason'));
+    section.append(summary);
+    const details=node('details');details.append(node('summary','숫자와 출처 보기'));
+    details.append(node('p',report.dayKey+' 실적 · '+CHECKED.format(new Date(report.checkedAt))+' 확인 (한국 시간)','product-insights-fresh'));
+    if(stale)details.append(node('p','더 최근에 확인된 자료가 없어 마지막 확인분을 표시해요. 자동 집계가 아니에요.','product-insights-note'));
+    details.append(node('h3','GA4 · 자사몰에서 한 행동'));
+    const funnel=node('dl',undefined,'product-insights-funnel');
+    for(const [k,label] of [['viewItemUsers','상품 본 사람'],['addToCartUsers','담은 사람'],['beginCheckoutUsers','결제 시작'],['purchaseUsers','구매한 사람']])funnel.append(stat(label,amount(report.ga[k],'명')));
+    details.append(funnel,node('p','단계별로 집계한 사람 수예요. 같은 사람이 순서대로 이동했다는 뜻은 아니에요.','product-insights-note'));
+    details.append(node('h3','식스샵 · 실제 결제'));
+    const orders=node('dl',undefined,'product-insights-orders');
+    orders.append(stat(printableDay(report.dayKey)+' 하루',formatOrders(report.dayOrders)));
+    if(report.seven)orders.append(stat(printableDay(report.seven.start)+'~'+printableDay(report.seven.end)+' · 7일',formatOrders(report.seven)));
+    details.append(orders);
+    if(report.items.length){
+      details.append(node('h3','GA4 · 많이 본 상품'));
+      const list=node('ul',undefined,'product-insights-items');
+      report.items.slice(0,3).forEach(it=>{list.append(node('li',it.name+' · 조회 '+amount(it.views,'개')+' · 담김 '+amount(it.adds,'개')+' · 구매 '+amount(it.purchases,'개')));});
+      details.append(node('p',printableDay(report.period.start)+'~'+printableDay(report.period.end)+' · 상품 수량 기준이며 사람 수나 전환율이 아니에요.','product-insights-note'),list);
+    }
+    details.append(node('p','표본이 작아 이 숫자만으로 원인이나 광고 성과는 판단하지 않아요.','product-insights-note'));
+    section.append(details);
+    return;
+  }
+  const p=node('p',({
+    loading:'최근 확인한 자료를 불러오고 있어요.',
+    denied:'이 계정은 상품 인사이트에 접근할 수 없어요.',
+    missing:'최근 7일에 확인된 자료가 없어요. 판매가 없었다는 뜻은 아니에요.',
+    error:'자료에 연결하지 못했어요. 숫자를 표시하지 않아요.',
+  })[state.status]||'확인된 자료가 없어요.','product-insights-state');p.setAttribute('role','status');
+  section.replaceChildren(head,p);
+  if(state.status==='error'){
+    const button=node('button','다시 확인','btn');button.type='button';button.addEventListener('click',refresh);section.append(button);
+  }
+ }
+ async function refresh(){
+    if(!allowed())return;
+    const key=++seq;request?.abort();request=new AbortController();const signal=request.signal;
+    const now=getNow();lastAttempt=previousInsightDay(now);
+    const valid=()=>allowed()&&key===seq;
+    render({status:'loading'});
+    try{
+      const response=await readProductInsight({now,getUrl,fetchImpl,valid,signal});
+      if(valid()&&response.status!=='cancelled')render(response);
+    }catch{
+      if(valid()&&!signal.aborted)render({status:'error'});
+    }
+ }
+ const awake=()=>{if(!document.hidden&&lastAttempt!==previousInsightDay(getNow()))refresh();};
+ document.addEventListener('visibilitychange',awake);
+ window.addEventListener('pageshow',awake);
+ // Minute-resolution rollover while the product home remains on-screen.
+ const timer=setInterval(awake,45000);
+ refresh();
+ return {refresh,destroy(){live=false;seq++;request?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',awake);window.removeEventListener('pageshow',awake);section.remove();}};
+}

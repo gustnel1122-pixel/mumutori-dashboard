@@ -9,6 +9,14 @@ const {freshSchema} = await import('./fresh-schema.js' + buildQuery);
 const root = document.getElementById('fresh-protected');
 const status = document.getElementById('fresh-status');
 let generation = 0, activeUid = '', store = null, started = false, refreshSequence = 0, refreshController = null;
+let insights = null;
+async function attachInsights(uid,mine){
+  try {
+    const {mountProductInsight}=await import('./product-insights.mjs'+buildQuery);
+    if(mine!==generation||current()?.uid!==uid||!started)return;
+    insights=mountProductInsight({after:root.querySelector('#daily-checklist'),isCurrent:()=>started&&mine===generation&&current()?.uid===uid,getUrl:dbUrl});
+  } catch (_) { /* An unavailable insights module must not affect product editing. */ }
+}
 function message(text, login = false, retry = false) {
   status.replaceChildren();
   const p = document.createElement('p'); p.textContent = text; status.append(p);
@@ -27,6 +35,7 @@ function message(text, login = false, retry = false) {
 function wipe(text, login = false) {
   ++generation; ++refreshSequence; refreshController?.abort(); refreshController = null;
   activeUid = ''; store?.stop(); store = null;
+  insights?.destroy(); insights=null;
   delete window.__MMT_V5_FRESH_STORE__;
   root.hidden = true; root.replaceChildren();
   message(text, login, !login);
@@ -49,6 +58,7 @@ async function revalidate() {
     await response.body?.cancel();
     if(!valid())return;
     status.hidden=true;root.hidden=false;
+    insights?.refresh();
   } catch (_) {
     if(valid())message('접근 권한을 확인하지 못했어요. 다시 확인해 주세요.',false,true);
   }
@@ -79,6 +89,7 @@ onAuth(async user => {
     await import('./app.js' + buildQuery);
     if (mine !== generation || current()?.uid !== uid) return;
     started = true; status.hidden = true; root.hidden = false;
+    void attachInsights(uid,mine);
   } catch (_) {
     if (mine === generation) wipe('상품 자료를 불러오지 못했어요. 연결과 권한을 확인해 주세요.');
   }
