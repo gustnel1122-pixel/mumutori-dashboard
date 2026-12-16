@@ -36,7 +36,7 @@ test('targeted home PWA version updates stale home without perpetual other-page 
  const {readFile}=await import('node:fs/promises');
  const {runInNewContext}=await import('node:vm');
  const worker=await readFile(new URL('../sw.js',import.meta.url),'utf8'),html=await readFile(new URL('../index.html',import.meta.url),'utf8');
- const ads=await readFile(new URL('../ads.html',import.meta.url),'utf8');
+ const documents=JSON.parse(worker.match(/const DOCUMENTS = (\[[^\n]+\]);/)[1]);
  const scope='https://example.test/mumutori-dashboard/', handlers={};
  runInNewContext(worker,{URL,importScripts(){},self:{registration:{scope},addEventListener:(kind,fn)=>{handlers[kind]=fn;}}});
  function get(path){
@@ -46,6 +46,10 @@ test('targeted home PWA version updates stale home without perpetual other-page 
  }
  assert.equal(get(''),html.match(/data-build="([^"]+)"/)[1]);
  assert.equal(get('index.html?preview=stale'),get(''));
- assert.equal(get('ads.html'),ads.match(/data-build="([^"]+)"/)[1]);
+ for(const name of documents){
+  const body=await readFile(new URL('../'+name,import.meta.url),'utf8');
+  const tag=body.match(/data-build="([^"]+)"/);
+  if(tag)assert.equal(get(name),tag[1],name);
+ }
  assert.notEqual(get('ads.html'),get('index.html'));
 });

@@ -10,7 +10,11 @@ const LEGACY_PAGE_VERSION = 'a60d4481107a';
 function pageVersionFor(client) {
   try {
     const base = new URL(ROOT), url = new URL(client.url);
-    if (url.origin === base.origin && (url.pathname === base.pathname || url.pathname === base.pathname+'index.html')) return VERSION;
+    if (url.origin === base.origin) {
+      if (url.pathname === base.pathname || url.pathname === base.pathname+'index.html') return VERSION;
+      // The independent product home already has its own published build tag.
+      if (url.pathname === base.pathname+'products.html') return '896df118be2c';
+    }
   } catch (_) {}
   return LEGACY_PAGE_VERSION;
 }
