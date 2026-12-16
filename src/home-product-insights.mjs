@@ -56,19 +56,20 @@ const node=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefi
 const amount=(n,unit)=>n===null||n===undefined?'미확인':KRW.format(n)+unit;
 function formatOrders(row){return row?amount(row.count,'건')+' · '+amount(row.revenueKrw,'원'):'미확인';}
 function stat(dt,dd){const n=node('div');n.append(node('dt',dt),node('dd',dd));return n;}
-export function mountProductInsight({after,isCurrent,getUrl,fetchImpl=fetch,getNow=()=>new Date()}={}){
- if(!after||!after.isConnected||!isCurrent())return null;
+export function mountProductInsight({host,isCurrent,getUrl,fetchImpl=fetch,getNow=()=>new Date()}={}){
+ if(!host||!host.isConnected||!isCurrent())return null;
  const section=node('section',undefined,'product-insights');section.setAttribute('aria-labelledby','product-insights-title');
- after.after(section);
+ host.replaceChildren(section);
  let request,seq=0,lastAttempt=null,live=true;
  const allowed=()=>live&&section.isConnected&&isCurrent();
  function render(state){
-  const h=node('h2','상품 살펴보기');h.id='product-insights-title';
+  const h=node('h2','자사몰 실제 구매와 상품 개선');h.id='product-insights-title';
   const head=node('div',undefined,'product-insights-head');head.append(h);
   if(state.status==='ready'){
     const {report,stale}=state,next=nextInspection(report);
     const stamp=node('p',(stale?'최근 확인 · ':'실적 기준 · ')+printableDay(report.dayKey),'product-insights-stamp');
     head.append(stamp);section.replaceChildren(head);
+    section.append(node('p','자사몰 행동과 실제 결제예요. 위 광고 보고의 구매와는 별개예요.','product-insights-state'));
     const summary=node('div',undefined,'product-insights-action');
     summary.append(node('span','먼저 할 일','product-insights-action-label'));
     if(next.name)summary.append(node('h3',next.name+' 먼저 보기'));

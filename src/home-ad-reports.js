@@ -166,6 +166,27 @@ export function mountHomeAdReports(host,{bridge=false}={}){
   let unit='day',selected=ownerReportDates().performance;
   let ownerEpoch=0,ownerAbort=null,ownerRows=[],ownerBrief=null,ownerPhase='auth',ownerDay='',wake=null;
   const owner=el('section','owner-report'), explorer=el('details','har-explorer'), explorerSummary=el('summary','','지난 날짜·주간·월간 / 수치 자세히 보기');
+  const shopHost=el('div','owner-shop-insights');
+  let shopLife=0,shopLoading=false,shopControl=null;
+  function discardShop(){
+    shopLife++;shopLoading=false;shopControl?.destroy();shopControl=null;shopHost.replaceChildren();
+  }
+  function showShop(){
+    if(bridge||!user?.uid||ownerPhase!=='ready'||!shopHost.isConnected)return;
+    if(shopControl){shopControl.refresh();return;}
+    if(shopLoading)return;
+    shopLoading=true;
+    const seq=++shopLife,uid=user.uid;
+    const allowed=()=>!bridge&&!closed&&shopHost.isConnected&&ownerPhase==='ready'&&seq===shopLife&&auth.current()?.uid===uid;
+    import('./home-product-insights.mjs'+query).then(({mountProductInsight})=>{
+      if(!allowed())return;
+      shopControl=mountProductInsight({host:shopHost,isCurrent:allowed,getUrl:async path=>{
+        const url=new URL(await auth.dbUrl(path));
+        if(!allowed()||!url.searchParams.get('auth'))throw Error('no authorisation');
+        return url.href;
+      }});
+    }).catch(()=>{}).finally(()=>{if(seq===shopLife)shopLoading=false;});
+  }
   owner.setAttribute('aria-label','오늘 광고 보고');
   const bar=el('div','har-bar'),tabs=el('div','har-tabs'),dates=el('div','har-date-controls'),period=el('span','har-period');
   tabs.setAttribute('role','group');tabs.setAttribute('aria-label','집계 단위');period.setAttribute('aria-live','polite');
@@ -267,12 +288,13 @@ export function mountHomeAdReports(host,{bridge=false}={}){
       }
       hero.append(jump);
     }
+    if(ownerPhase!=='ready')discardShop();
     owner.replaceChildren(hero);
     if(ownerPhase==='ready'){
       const pair=el('div','owner-cards');
       pair.append(ownerChannel('인스타','meta',['meta'],s),ownerChannel('네이버','naver',['naver_powerlink','naver_shopping'],s));
       const guide=el('div','owner-guide');
-      mountAdGuide(guide,{compact:true});owner.append(pair,guide);
+      mountAdGuide(guide,{compact:true});owner.append(pair,shopHost,guide);showShop();
     }
   }
   function scheduleWake(){
@@ -343,11 +365,12 @@ export function mountHomeAdReports(host,{bridge=false}={}){
   document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',onPageShow);
   import('./fbauth.js?v=access20261028').then(a=>{
     if(closed||!host.isConnected)return;auth=a;off=a.onAuth(u=>{
+      discardShop();
       if(user?.uid!==u?.uid){ownerRows=[];ownerBrief=null;ownerPhase='auth';rows=[];phase='auth';}
       user=u;showSignError=false;loadOwner();if(explorer.open)load();
     });
   }).catch(()=>{if(!closed){ownerPhase='error';phase='error';showOwner();show();}});
   showOwner();show();
-  function dispose(){closed=true;++epoch;++ownerEpoch;abort?.abort();ownerAbort?.abort();off();clearTimeout(wake);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',onPageShow);host.replaceChildren();}
+  function dispose(){closed=true;discardShop();++epoch;++ownerEpoch;abort?.abort();ownerAbort?.abort();off();clearTimeout(wake);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',onPageShow);host.replaceChildren();}
   return dispose;
 }

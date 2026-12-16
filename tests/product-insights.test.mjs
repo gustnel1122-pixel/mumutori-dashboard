@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {normalizeInsight, readProductInsight, previousInsightDay, nextInspection} from '../preview-v5/product-insights.mjs';
+import {normalizeInsight, readProductInsight, previousInsightDay, nextInspection} from '../src/home-product-insights.mjs';
 const DAY='2025-05-20';
 function row(day=DAY) {return {
  version:1,status:'verified',dayKey:day,checkedAt:day+'T23:58:10+09:00',

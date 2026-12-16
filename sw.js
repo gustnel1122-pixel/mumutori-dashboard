@@ -2,7 +2,7 @@
 'use strict';
 // Share this PWA registration: never install a second worker at the same scope.
 importScripts('firebase-messaging-sw.js');
-const VERSION = '5702cf82cfd0';
+const VERSION = '5c3125249036';
 const ROOT = self.registration.scope;
 // This release rebuilds only the home document. Don't tell unchanged pages
 // that their older, still-current HTML is stale after every reload.
@@ -11,9 +11,10 @@ function pageVersionFor(client) {
   try {
     const base = new URL(ROOT), url = new URL(client.url);
     if (url.origin === base.origin) {
-      if (url.pathname === base.pathname || url.pathname === base.pathname+'index.html' || url.pathname === base.pathname+'ads.html') return VERSION;
+      if (url.pathname === base.pathname || url.pathname === base.pathname+'index.html') return VERSION;
+      if (url.pathname === base.pathname+'ads.html') return '5702cf82cfd0';
       // The independent product home already has its own published build tag.
-      if (url.pathname === base.pathname+'products.html') return '0998c1d8fe42';
+      if (url.pathname === base.pathname+'products.html') return '896df118be2c';
     }
   } catch (_) {}
   return LEGACY_PAGE_VERSION;
