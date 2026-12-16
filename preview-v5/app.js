@@ -6,7 +6,7 @@ const {normalizeSale, saleStatus, saleMargin} = await import('./sale-model.js' +
 const {stockHistory} = await import('./stock-history.mjs' + buildQuery);
 
 const {basketNumber, basketOptions, normalizeBaskets, assignedBaskets, productBaskets} = await import('./baskets.mjs' + buildQuery);
-const {checklistRows, mountChecklist} = await import('./daily-checklist.mjs' + buildQuery);
+const {previousStoreSales, mountChecklist} = await import('./daily-checklist.mjs' + buildQuery);
 
 // This isolated preview deliberately contains fictional examples only.
 // It never fetches or writes an operations ledger.
@@ -340,9 +340,9 @@ const dailyChecklist = mountChecklist({
     productSearch.dispatchEvent(new Event('input'));
     productSearch.focus();
   },
-  view(snapshot) {
+  view(snapshot,day,report) {
     const data=normalizeBaskets(snapshot.basketData);
-    return {rows:checklistRows(snapshot.products,data,{isSelling:p=>matchesSaleFilter(p,'판매 중'),basketOptions,assignedBaskets}),numbers:data.baskets.map(b=>b.number)};
+    return {...previousStoreSales(snapshot.products,data,day,report,{basketOptions,assignedBaskets}),numbers:data.baskets.map(b=>b.number)};
   },
   readLatest:()=>typeof store.readDailyChecklist==='function'?store.readDailyChecklist():store.load()
 });
