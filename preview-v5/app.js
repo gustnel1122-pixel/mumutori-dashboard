@@ -6,6 +6,7 @@ const {normalizeSale, saleStatus, saleMargin} = await import('./sale-model.js' +
 const {stockHistory} = await import('./stock-history.mjs' + buildQuery);
 
 const {basketNumber, basketOptions, normalizeBaskets, assignedBaskets, productBaskets} = await import('./baskets.mjs' + buildQuery);
+const {checklistRows, mountChecklist} = await import('./daily-checklist.mjs' + buildQuery);
 
 // This isolated preview deliberately contains fictional examples only.
 // It never fetches or writes an operations ledger.
@@ -98,6 +99,7 @@ function renderFilters(){
 const searchText = value => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
 function matching(p){
   const query=searchText(state.productQuery);
+  if(query==='위치미정')return matchesSaleFilter(p,'판매 중')&&basketOptions(p).some(o=>!assignedBaskets(basketData,p.id,o.key).length);
   const number = queryBasketNumber();
   if(number !== null) return productBaskets(basketData,p).includes(number);
   if(query && ![p.name,p.sale?.barcode,p.barcode,p.goods?.barcode,...basketOptions(p).map(option=>option.barcode)].some(value=>searchText(value).includes(query)))return false;
@@ -330,7 +332,22 @@ function card(p){
     ${salePanel(p)}<div class="mats">${attached.length?attached.map(x=>`<span class="mtag">${esc(x)}</span>`).join(''):'<span class="example-note">연결된 부자재 없음</span>'}</div>
     <div class="acts">${showCost?`<button type="button" class="btn" data-action="details" aria-expanded="${state.openDetails.has(p.id)}">자세히 (입고 기록)</button>`:''}<button type="button" class="btn" data-action="links" aria-expanded="${state.openLinks.has(p.id)}">부자재 연결</button><label class="btn file-control">누끼 사진 선택<input type="file" data-photo-product="${esc(p.id)}" accept="image/png,image/jpeg,image/webp" aria-label="${esc(p.name)} 누끼 사진 선택"></label>${tagRequestBlock(p,sale)}</div>${showCost?receiptPanel(p):''}${linksPanel(p)}</div></article>`;
 }
+const dailyChecklist = mountChecklist({
+  root:document.getElementById('daily-checklist'),
+  locate(value) {
+    if (!productSearch) return;
+    productSearch.value=value;
+    productSearch.dispatchEvent(new Event('input'));
+    productSearch.focus();
+  },
+  view(snapshot) {
+    const data=normalizeBaskets(snapshot.basketData);
+    return {rows:checklistRows(snapshot.products,data,{isSelling:p=>matchesSaleFilter(p,'판매 중'),basketOptions,assignedBaskets}),numbers:data.baskets.map(b=>b.number)};
+  },
+  readLatest:()=>typeof store.readDailyChecklist==='function'?store.readDailyChecklist():store.load()
+});
 function renderProducts(){
+  dailyChecklist?.update({products,basketData});
   const number = queryBasketNumber();
   $('view-p').toggleAttribute('data-basket-search',number !== null);
   const shown=ordered(products.filter(matching));
@@ -361,7 +378,7 @@ function queryBasketNumber() {
 
 function basketLabels(product) {
   const numbers = productBaskets(basketData,product);
-  if (!numbers.length) return '';
+  if (!numbers.length) return dailyChecklist ? '<span class="product-basket-labels"><strong>위치 미정</strong></span>' : '';
   return '<span class="product-basket-labels">'+numbers.map(number=>`<strong>바구니 ${number}번</strong>`).join('')+'</span>';
 }
 

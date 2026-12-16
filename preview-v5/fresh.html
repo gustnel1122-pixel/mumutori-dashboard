@@ -20,6 +20,13 @@
   </div></header>
   <main class="main"><div class="wrap layout"><div class="preview-content">
     <section id="view-p" role="tabpanel" aria-labelledby="tab-p" aria-description="접힌 상품 줄에서 판매가와 현 재고를 확인할 수 있어요.">
+      <section id="daily-checklist" class="daily-checklist" aria-label="오늘 채울 체크리스트">
+        <div class="daily-checklist-head"><p class="daily-checklist-date" data-checklist-date></p><a class="btn" data-checklist-download hidden>이미지 저장</a></div>
+        <div class="daily-checklist-scroll" tabindex="0" aria-label="오늘 체크리스트 이미지 스크롤"><img class="daily-checklist-picture" data-checklist-picture hidden alt=""></div>
+        <p class="daily-checklist-status" data-checklist-status role="status"></p>
+        <details><summary>텍스트 목록으로 보기</summary><div data-checklist-readable></div></details>
+        <div class="daily-checklist-tools"><strong>바구니로 찾기</strong><div role="group" aria-label="바구니로 찾기" data-checklist-locate></div></div>
+      </section>
       <label class="product-search"><span>상품 검색</span><input id="product-search" type="search" placeholder="상품명 · 바코드 · 바구니 번호" autocomplete="off" aria-controls="grid-p"></label>
       <div id="sale-filters" class="sale-filters"></div><div id="settings-panel"></div><div class="filters" id="filters"></div>
       <div class="product-list-toolbar">

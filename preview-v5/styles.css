@@ -320,3 +320,23 @@ button,input,select{min-height:36px}
   #view-p[data-basket-search] .product-row-name{font-size:16px;white-space:normal}
   #view-p[data-basket-search] .product-basket-labels strong{font-size:14px}
 }
+
+/* Daily shelf card: a dated paper strip, kept inside the authenticated product tab. */
+.daily-checklist{border:1px solid #e6cc95;background:#fffaf0;border-radius:13px;padding:10px;display:grid;gap:8px;margin:0 0 13px;min-width:0;color:#382316}
+.daily-checklist-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.daily-checklist-date{margin:0;color:#65462d;font-size:12px;font-weight:700}
+.daily-checklist-scroll{max-height:285px;overflow:auto;border-radius:8px;background:#f8edd4;scrollbar-width:thin}
+.daily-checklist-scroll:focus-visible,.daily-location-btn:focus-visible{outline:2px solid #a05d2c;outline-offset:2px}
+.daily-checklist-picture{display:block;width:100%;height:auto;max-width:720px;margin:auto}
+.daily-checklist [hidden]{display:none!important}
+.daily-checklist details{font-size:13px}
+.daily-checklist details summary{min-height:28px;display:list-item;width:fit-content;font-weight:700;cursor:pointer}
+.daily-checklist details ul{margin:4px 0 0;padding:0 0 0 1.2rem;max-height:230px;overflow:auto}
+.daily-checklist details li{line-height:1.55}
+.daily-checklist-status:empty{display:none}
+.daily-checklist-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:1px}
+.daily-checklist-tools strong{font-size:13px}
+.daily-checklist-tools [role=group]{display:flex;gap:5px;flex-wrap:wrap}
+.daily-location-btn{border:1px solid #b88645;border-radius:999px;min-width:38px;min-height:38px;padding:0 10px;background:#fff7de;color:#382316;font:inherit;font-weight:700;cursor:pointer}
+.daily-location-btn:hover{background:#f4db9c}
+@media(max-width:600px){.daily-checklist-scroll{max-height:234px}.daily-location-btn{min-height:42px}}

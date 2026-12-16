@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mumutori-letter-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com wss://*.asia-southeast1.firebasedatabase.app; frame-src 'self' https://mumutori-letter.firebaseapp.com https://accounts.google.com; object-src 'none'; form-action 'none'; base-uri 'self'"><title>상품 관리 v5</title>
-  <link rel="stylesheet" href="preview-v5/styles.css?v=896df118be2c">
+  <link rel="stylesheet" href="preview-v5/styles.css?v=checklist20261216">
 <link rel="stylesheet" href="src/stock-count.css?v=896df118be2c"><link rel="stylesheet" href="src/stock-bulk.css?v=bulk20261212b"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=896df118be2c"><script src="src/pwa.js?v=896df118be2c" defer></script></head>
 <body data-build="896df118be2c">
 <div id="fresh-status" role="status">접근 권한을 확인하고 있어요.</div><div id="fresh-protected" hidden>
@@ -20,6 +20,13 @@
   </div></header>
   <main class="main"><div class="wrap layout"><div class="preview-content">
     <section id="view-p" role="tabpanel" aria-labelledby="tab-p" aria-description="접힌 상품 줄에서 판매가와 현 재고를 확인할 수 있어요.">
+      <section id="daily-checklist" class="daily-checklist" aria-label="오늘 채울 체크리스트">
+        <div class="daily-checklist-head"><p class="daily-checklist-date" data-checklist-date></p><a class="btn" data-checklist-download hidden>이미지 저장</a></div>
+        <div class="daily-checklist-scroll" tabindex="0" aria-label="오늘 체크리스트 이미지 스크롤"><img class="daily-checklist-picture" data-checklist-picture hidden alt=""></div>
+        <p class="daily-checklist-status" data-checklist-status role="status"></p>
+        <details><summary>텍스트 목록으로 보기</summary><div data-checklist-readable></div></details>
+        <div class="daily-checklist-tools"><strong>바구니로 찾기</strong><div role="group" aria-label="바구니로 찾기" data-checklist-locate></div></div>
+      </section>
       <label class="product-search"><span>상품 검색</span><input id="product-search" type="search" placeholder="상품명 · 바코드 · 바구니 번호" autocomplete="off" aria-controls="grid-p"></label>
       <div id="sale-filters" class="sale-filters"></div><div id="settings-panel"></div><div class="filters" id="filters"></div>
       <div class="product-list-toolbar">
@@ -190,5 +197,5 @@
   </dialog>
 </div>
 <script src="assets/vendor/firebase/firebase-app-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-auth-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-database-compat.js?sdk=12.19.0"></script>
-<script type="module" src="preview-v5/fresh-entry.js?v=896df118be2c"></script>
+<script type="module" src="preview-v5/fresh-entry.js?v=checklist20261216"></script>
 <script type="module" src="src/stock-count.js?v=896df118be2c"></script><script type="module" src="src/stock-bulk.js?v=bulk20261212b"></script></body></html>

@@ -147,6 +147,13 @@ export function createAuthenticatedStore({auth, fetchImpl, schema = null, onChan
         throw error;
       } finally { pending.delete(request.controller); }
     },
+    async readDailyChecklist() {
+      const request = begin();
+      try {
+        const {snapshot} = await read(request); check(request);
+        return {products:snapshot.products,basketData:snapshot.basketData};
+      } finally { pending.delete(request.controller); }
+    },
     async readProductStock(id) {
       const request = begin();
       try {
