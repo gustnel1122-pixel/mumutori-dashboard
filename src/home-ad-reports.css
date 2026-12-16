@@ -1,0 +1,33 @@
+#home-ad-reports{--har-edge:#e6e1d8;--har-ink:#645e53;--har-green:#174d3c;display:grid;gap:15px;margin:0 0 22px}
+.har-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;padding:14px;background:#fffdf9;border:1px solid var(--har-edge);border-radius:18px}
+.har-tabs{display:flex;align-items:center;gap:3px;border-radius:13px;background:#f0eee7;padding:4px}
+.har-bar button,.har-status button{font:inherit;font-weight:700;background:#fff;border:1px solid var(--har-edge);border-radius:10px;color:var(--har-green);line-height:1.25;min-height:40px;padding:7px 11px;cursor:pointer}
+.har-tabs button{border-color:transparent;background:transparent;color:#514f42;min-width:54px}
+.har-tabs button[aria-pressed=true]{background:var(--har-green);color:#fff}
+.har-date-controls{display:flex;align-items:center;gap:4px}
+.har-date-controls button[disabled]{opacity:.45;cursor:default}
+.har-date-controls button[aria-label]{font-size:20px;min-width:34px;padding:2px 9px}
+.har-date{font:inherit;min-width:0;height:40px;border:1px solid var(--har-edge);border-radius:10px;padding:3px 6px;background:white;color:#29251e}
+.har-period{font-size:.88rem;color:var(--har-ink);font-weight:650}
+.har-status{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;background:#fcf6e8;color:#4f3d26;border:1px solid #eadebf;border-radius:15px}
+.har-status[hidden]{display:none}
+.har-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
+.har-card{background:#fffdf9;border:1px solid var(--har-edge);border-radius:20px;padding:17px;min-width:0}
+.har-card-head{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start}
+.har-icon{display:grid;place-items:center;width:36px;height:36px;font-weight:800;color:#694222;background:#fff0df;border-radius:10px}
+.har-naver .har-icon{color:#174d3c;background:#e6f4e9}
+.har-card h2{margin:0;color:#302b24;font-size:1.22rem}
+.har-card p{margin:6px 0 0;color:var(--har-ink);font-size:.9rem;overflow-wrap:anywhere}
+.har-source{border-top:1px solid var(--har-edge);margin-top:14px;padding-top:14px}
+.har-source-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0 0 6px}
+.har-source h3{font-size:1rem;margin:0}
+.har-badge{color:#174d3c;background:#edf4e9;padding:4px 8px;border-radius:20px;font-size:.77rem;white-space:nowrap}
+.har-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0 0}
+.har-metric{display:grid;gap:4px;background:#f5f2eb;border-radius:10px;padding:9px 10px;min-width:0}
+.har-metric b{font-size:1.03rem;line-height:1.2;overflow-wrap:anywhere}
+.har-metric span,.har-metric small,.har-clock{color:var(--har-ink);font-size:.76rem}
+.har-clock{display:block;margin-top:7px}
+.har-card p.har-rates{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:.8rem;font-weight:650}
+.har-bar button:focus-visible,.har-date:focus-visible,.har-status button:focus-visible{outline:2px solid #22614b;outline-offset:2px}
+@media(max-width:840px){.har-cards{grid-template-columns:1fr}.har-bar{padding:10px}.har-card{padding:14px}}
+@media(max-width:375px){.har-date-controls{max-width:100%;flex-wrap:wrap}.har-bar button{padding-left:8px;padding-right:8px}.har-tabs button{min-width:48px}}
