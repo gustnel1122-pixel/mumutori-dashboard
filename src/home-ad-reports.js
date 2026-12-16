@@ -36,7 +36,7 @@ function sourceCard(parent,source,rows,r){
     if(s.blocks.length>1)a.append(el('small','har-clock','범위 '+(i+1)+' · '+(p.scope||'미확인')+' · '+(p.currency||'통화 미확인')+' · '+p.dates+'일'));
     const grid=el('dl','har-metrics');
     for(const name of ['spend','impressions','clicks','conversions','purchaseRevenue']){
-      const m=p.metrics[name],tile=el('div','har-metric'),label=source==='meta'&&name==='clicks'?'링크 클릭':METRICS[name];
+      const m=p.metrics[name],tile=el('div','har-metric'),label=source==='meta'&&name==='clicks'?'링크 클릭':name==='conversions'?'광고 보고의 구매':name==='purchaseRevenue'?'광고 보고의 구매매출':METRICS[name];
       const v=m?(['spend','purchaseRevenue'].includes(name)?amount(m.sum,p.currency):count(m.sum)):'미확인';
       tile.append(el('dt','',label),el('dd','',v));
       if(r.kind!=='day')tile.append(el('dd','har-coverage',m?m.count+'/'+expected+'일 포함':'비교 자료 없음'));
@@ -44,14 +44,15 @@ function sourceCard(parent,source,rows,r){
     }
     a.append(grid);
     const rs=el('ul','har-rates');
-    for(const [key,label,pct] of [['ctr','클릭률',true],['cpc','클릭당 비용',false],['cpa','구매당 비용',false],['roas','구매 ROAS',true]]){
+    for(const [key,label,pct] of [['ctr','본 뒤 누른 비율',true],['cpc','한 번 누를 때 쓴 돈',false],['cpa','구매 한 건당 쓴 돈',false],['roas','광고비 대비 구매매출',true]]){
       const metric=p[key];
       if(metric)rs.append(el('li','',label+' '+(pct?count(metric.value)+'%':amount(metric.value,p.currency))+(r.kind==='day'?'':' · '+metric.count+'일 공통')));
     }
     if(rs.childNodes.length)a.append(rs);
     if(p.conversionScope)a.append(el('small','har-clock',purchaseProof[p.conversionScope]));
   });
-  note(a,'전체·대체 전환 또는 실제 주문·취소 후 순매출: 별도 원본 미확인. 위 매체 숫자와 섞지 않아요.');
+  if(source==='meta')note(a,'링크 클릭은 버튼을 누른 횟수예요. 자사몰 방문·구매 횟수가 아니에요.');
+  note(a,EXPLAIN.paid+' 장바구니 등 구매 아닌 행동도 별도예요.');
   const memo=s.rows.findLast(x=>x.note);
   if(memo)note(a,(r.kind==='day'?'':short(memo.day)+' · ')+memo.note);
   const dated=[...s.rows].sort((x,y)=>x.day.localeCompare(y.day)),last=dated.map(x=>x.asOf).sort((x,y)=>Date.parse(x)-Date.parse(y)).at(-1);
@@ -64,16 +65,19 @@ function sourceCard(parent,source,rows,r){
   }
 }
 const {BRIEF_PATH,ownerReportDates,ownerReportWake,readOwnerBrief,buildOwnerReport} = await import('./home-ad-owner-report.mjs'+query);
+const {mountAdGuide,REEL_CANDIDATE,EXPLAIN} = await import('./ad-board-guide.mjs'+query);
 function ownerSpend(row){
   const v=row?.metrics.spend;
   return typeof v==='number'?amount(v,row.currency):'확인 전';
 }
 function ownerPurchase(row,source){
-  if(!row)return '집계 대기';
-  if(source==='naver_powerlink')return '구매 추적 미검수';
+  if(!row)return {text:'집계 대기',state:'waiting',hint:'아직 이 채널의 마감 자료가 없어요.'};
+  if(source==='naver_powerlink')return {text:'구매 추적 확인 전',state:'unknown',hint:'구매 기록이 이 광고 보고에 들어오는지 아직 확인하지 않았어요. 구매 0건이라는 뜻이 아니에요.'};
   const n=row.metrics.conversions, revenue=row.metrics.purchaseRevenue;
-  if(typeof n!=='number'&&typeof revenue!=='number')return '구매 집계가 안 됨';
-  return (typeof n==='number'?count(n)+'건':'건수 미확인')+' · '+(typeof revenue==='number'?amount(revenue,row.currency):'매출 미확인');
+  if(typeof n!=='number'&&typeof revenue!=='number')return {text:'구매 집계가 안 됨',state:'unknown',hint:'광고 보고에 구매 숫자가 없어요. 구매 0건이라는 뜻이 아니에요.'};
+  const metric=(typeof n==='number'?count(n)+'건':'건수 미확인')+' · '+(typeof revenue==='number'?amount(revenue,row.currency):'매출 미확인');
+  return {text:metric,state:typeof n!=='number'||typeof revenue!=='number'?'unknown':'observed',
+    hint:n===0?'광고 보고에 잡힌 구매 0건이에요. 쇼핑몰 전체 주문이 0건이라는 뜻은 아니에요.':'광고 보고의 구매·매출이에요. 쇼핑몰 전체 주문과는 달라요.'};
 }
 function ownerChannel(name,theme,ids,report){
  const article=el('article','owner-card owner-'+theme), head=el('h2','',name), lines=el('div','owner-figures');
@@ -82,19 +86,26 @@ function ownerChannel(name,theme,ids,report){
    const row=report.sources[id], s=el('section','owner-source');
    if(theme==='naver')s.append(el('h3','',id==='naver_powerlink'?'파워링크':'쇼핑검색'));
    const defs=el('dl');
-   for(const [label,value] of [['쓴 돈',ownerSpend(row)],['광고로 잡힌 구매 · 매출',ownerPurchase(row,id)]]){
-      const x=el('div');x.append(el('dt','',label),el('dd','',value));defs.append(x);
+   const converted=ownerPurchase(row,id);
+   for(const [label,value,state] of [['쓴 돈',ownerSpend(row),row&&typeof row.metrics.spend==='number'?'observed':'waiting'],['광고 보고의 구매 · 매출',converted.text,converted.state]]){
+      const x=el('div'),d=el('dd','',value);d.dataset.adStatus=state;x.append(el('dt','',label),d);defs.append(x);
    }
-   s.append(defs);lines.append(s);
+   s.append(defs,el('p','owner-metric-help',converted.hint));lines.append(s);
  }
  const task=report.tasks[theme];
- const why=el('p','owner-why');why.append(el('b','','왜?'),document.createTextNode(' '+task.why));
- const follow=el('section','owner-next');follow.dataset.ownerAction=theme;follow.tabIndex=-1;follow.append(el('p','owner-next-label','다음에 할 일'),el('h3','',task.action));
+ const follow=el('section','owner-next');follow.dataset.ownerAction=theme;follow.tabIndex=-1;
+ follow.append(el('p','owner-next-label','다음에 확인할 것'),el('h3','',task.action));
+ const why=el('p','owner-why');why.append(el('b','','왜 보나요?'),document.createTextNode(' '+task.why));follow.append(why);
  const d=el('dl','owner-next-details');
- for(const [k,v] of [['누가',task.owner],['어디서',task.where],['끝 기준',task.done]]){
+ for(const [k,v] of [['어디서',task.where],['담당',task.owner],['완료 기준',task.done]]){
   const item=el('div');item.append(el('dt','',k),el('dd','',v));d.append(item);
  }
- follow.append(d);article.append(why,follow);return article;
+ follow.append(d);
+ if(theme==='meta'&&report.authored&&task.where.includes(REEL_CANDIDATE.title)){
+   const link=el('a','owner-post-link','군호구마 릴스 원본 보기 ↗');link.href=REEL_CANDIDATE.url;
+   link.target='_blank';link.rel='noreferrer noopener';follow.append(link);
+ }
+ article.append(follow);return article;
 }
 export function mountHomeAdReports(host){
   let closed=false, epoch=0, abort, auth, user, off=()=>{},rows=[],phase='auth',showSignError=false;
@@ -197,7 +208,8 @@ export function mountHomeAdReports(host){
     if(ownerPhase==='ready'){
       const pair=el('div','owner-cards');
       pair.append(ownerChannel('인스타','meta',['meta'],s),ownerChannel('네이버','naver',['naver_powerlink','naver_shopping'],s));
-      owner.append(pair);
+      const guide=el('div','owner-guide');
+      mountAdGuide(guide,{compact:true});owner.append(pair,guide);
     }
   }
   function scheduleWake(){

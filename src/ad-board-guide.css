@@ -1,0 +1,38 @@
+/* Scoped guidance for the advertising board and summary. State always has a text label. */
+.ad-guide{--guide-ink:#2e241b;--guide-body:#4f4133;--guide-link:#254e40;--guide-panel:#fff8e9;--guide-tile:#fffdf7;
+ color:var(--guide-ink);background:var(--guide-panel);border:1px solid #dcbd88;border-radius:15px;padding:16px 18px;margin:0 0 14px;min-width:0}
+.ad-guide--compact{margin:0;padding:12px 14px;background:#fffaf1}
+.ad-guide .ad-guide-title{margin:0;color:var(--guide-ink);font-size:clamp(1.1rem,2vw,1.35rem);letter-spacing:-.035em;line-height:1.3}
+.ad-guide .ad-guide-lead{font-size:.93rem;font-weight:700;line-height:1.46;color:var(--guide-ink);margin:6px 0 12px}
+.ad-guide-terms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.ad-guide--compact .ad-guide-terms{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ad-guide-term{min-width:0;padding:9px 10px 10px;border:1px solid #e5d8bf;background:var(--guide-tile);border-radius:8px}
+.ad-guide-term dt{color:var(--guide-ink);font-weight:780;font-size:.89rem}
+.ad-guide-term dd{color:var(--guide-body);font-size:.86rem;line-height:1.48;margin:4px 0 0;overflow-wrap:anywhere;word-break:keep-all}
+.ad-guide-more{margin:10px 0 0;font-size:.87rem;color:var(--guide-body)}
+.ad-guide-more summary{font-weight:720;color:var(--guide-ink);cursor:pointer;padding:5px 0;min-height:32px}
+.ad-guide-more p,.ad-guide-foot p{color:var(--guide-body);font-size:.86rem;margin:5px 0;line-height:1.46}
+.ad-guide-foot{border-top:1px solid #d8c6a6;margin-top:9px;padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap}
+.ad-guide-link,.owner-post-link{display:inline-flex;align-items:center;color:#254e40;font-weight:750;text-underline-offset:3px;min-height:44px;font-size:.87rem}
+.ad-guide-link:focus-visible,.ad-guide-more>summary:focus-visible,.owner-post-link:focus-visible{outline:3px solid #7a4e29;outline-offset:2px}
+.ads-board-data .metrics{margin-top:9px;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+.ads-board-data .metric{padding:11px 12px;border:1px solid #ded6c8;background:#fffdf7;color:#2e241b}
+.ads-board-data .metric small,.ads-board-data .metric footer{color:#4f4133;font-size:.83rem}
+.ads-board-data .metric strong{color:#2e241b;margin:5px 0;font-size:1.08rem;overflow-wrap:anywhere}
+.ads-board-data .metric.is-muted{background:#f3efe7}
+.ads-board-data .sub-tab{min-height:44px;color:#395044}
+.ads-board-data .sub-tab.active{color:#fff;background:#254e40}
+.ads-board-data .ad-board-state{border:1px solid #d3c4aa;border-radius:8px;background:#fff8e9;color:#4f4133;padding:9px 10px;font-weight:700;line-height:1.45}
+.ads-board-data .ad-board-empty{color:#4f4133;background:#fffaf0;border:1px solid #d9cbb3;margin:7px 0;padding:10px 12px;line-height:1.5;font-size:.88rem}
+.ads-board-data .ad-board-empty+button{min-height:44px}
+.ads-board-data table th,.ads-board-data table td{color:#373128}
+@media(max-width:690px){.ad-guide{padding:12px}.ad-guide-terms,.ad-guide--compact .ad-guide-terms{grid-template-columns:1fr;gap:5px}.ad-guide .ad-guide-lead{margin-bottom:7px}.ad-guide-term{padding:7px 9px}.ad-guide-foot .ad-guide-link{width:fit-content}}
+.trend-root .muted,.trend-root .trend-none,.trend-root .trend-table td:before,.trend-root .trend-rank{color:#4f4133}
+.trend-root .badge{color:#2e241b}
+
+.ad-guide-link--primary{padding:0 9px;background:#e8f1e7;border:1px solid #bacdb5;border-radius:7px;margin:0 0 8px;color:#254e40}
+
+/* The global mobile navigation hides global sub-tabs; these are local report filters. */
+.ads-board-data .ads-period-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.ads-board-data .ads-period-tabs .sub-tab{flex:1 1 70px;max-width:140px;white-space:normal}
+.content[data-department=ads] .pagehead p{color:#4f4133}

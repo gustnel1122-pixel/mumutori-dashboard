@@ -103,3 +103,21 @@
  .owner-reason{font-size:.87rem}
  .owner-page-head{margin-bottom:7px}
 }
+
+/* Numbers, interpretation, and the next check look and read differently. */
+.owner-source dt{font-size:.83rem;color:#4f4133;font-weight:700}
+.owner-source dd{color:#2e241b}
+.owner-source dd[data-ad-status=unknown],.owner-source dd[data-ad-status=waiting]{color:#55360a;background:#f8e9c5;border-radius:5px;display:inline-block;padding:1px 5px}
+.owner-metric-help{font-size:.84rem;color:#4f4133;line-height:1.45;margin:5px 0 0;overflow-wrap:anywhere;word-break:keep-all}
+.owner-next{margin-top:10px;padding:10px;background:#fff9e8;border:1px solid #deca9c;border-left:4px solid #866033;border-radius:8px}
+.owner-naver .owner-next{background:#f6f7e9;border-color:#becba7;border-left-color:#4b6744}
+.owner-next-label{font-size:.83rem;color:#593918}
+.owner-why{border-top:1px solid #dfd2b5;padding-top:6px;color:#473b2f;font-size:.89rem;margin:8px 0}
+.owner-why b{color:#51361f}
+.owner-next-details>div{grid-template-columns:4.2em minmax(0,1fr)}
+.owner-next-details dt{font-size:.83rem;color:#4f4133}
+.owner-next-details dd{font-size:.86rem;color:#3c3026}
+.owner-next a.owner-post-link{margin:5px 0 -3px}
+.har-note,.har-source-proof,.har-clock,.har-coverage,.har-metric dt,.har-status span{color:#4f4133}
+
+.owner-hero .owner-reason,.owner-hero .owner-foot small{color:#4e391f}

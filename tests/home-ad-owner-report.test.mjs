@@ -51,5 +51,6 @@ test('targeted home PWA version updates stale home without perpetual other-page 
   const tag=body.match(/data-build="([^"]+)"/);
   if(tag)assert.equal(get(name),tag[1],name);
  }
- assert.notEqual(get('ads.html'),get('index.html'));
+ assert.equal(get('ads.html'),get('index.html'));
+ assert.notEqual(get('sales.html'),get('index.html'));
 });

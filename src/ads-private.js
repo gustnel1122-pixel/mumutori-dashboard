@@ -2,10 +2,14 @@
 // 날짜 하나 안에 채널별(coupang·naver·meta·kakao·google) 칸이 있고, 각 칸이 어제·7일·30일 합계를 미리 계산해 담고 있다고 가정한다(여기서는 날짜 범위를 다시 더하지 않는다).
 // 광고비·매출 같은 원 단위 숫자는 로그인 전에는 아예 요청하지 않는다. 쓰기는 이 화면이 하지 않는다(읽기만).
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
-const won=v=>v==null?'—':Number(v).toLocaleString('ko-KR')+'원';
-const pct=v=>v==null?'—':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1})+'%';
-const count=v=>v==null?'—':Number(v).toLocaleString('ko-KR');
-const dateTime=v=>v?new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+export const observed=v=>v!==null&&v!==undefined&&((typeof v==='number')||(typeof v==='string'&&v.trim()!==''))&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+const shortNumber=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:2});
+const formatMoney=(v,c)=>v===null?'미확인':c==='USD'?'US$'+shortNumber(v):c==='KRW'?shortNumber(v)+'원':shortNumber(v)+' (통화 미확인)';
+const won=v=>formatMoney(observed(v),'KRW');
+const pct=v=>observed(v)===null?'미확인':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1})+'%';
+const count=v=>observed(v)===null?'미확인':Number(v).toLocaleString('ko-KR');
+const storedList=v=>Array.isArray(v)?v.filter(Boolean):v&&typeof v==='object'?Object.values(v).filter(Boolean):[];
+const dateTime=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 // Date.getTime() is always UTC-absolute regardless of the OS's own timezone; shifting it by a
 // fixed +9h and reading it back with UTC getters gives KST wall-clock date correctly on every
 // machine — mixing in getTimezoneOffset() double-counts the shift when the OS is already KST
@@ -47,7 +51,7 @@ function productsTable(rows){
 }
 function keywordTable(rows){
   const wrap=el('div','tablewrap'),table=el('table','table'),thead=el('thead'),trh=el('tr');
-  for(const h of ['채널','키워드','노출','클릭','주문','광고비','수익률'])trh.append(el('th','',h));
+  for(const h of ['채널','키워드','노출','클릭','주문','광고비','광고비 대비 매출'])trh.append(el('th','',h));
   thead.append(trh);table.append(thead);
   const tbody=el('tbody');
   for(const r of rows){
@@ -61,16 +65,15 @@ function keywordTable(rows){
 function renderCard(host,data,keywords){
   host.replaceChildren();
   let period='d7';
-  const breakeven=CHANNELS.map(([id])=>data[id]?.breakeven).find(v=>v!=null)??null;
   const updatedAt=CHANNELS.map(([id])=>data[id]?.updatedAt).filter(Boolean).sort().at(-1);
   const blocked=CHANNELS.some(([id])=>data[id]?.status==='blocked');
   const blockedReason=CHANNELS.map(([id])=>data[id]?.status==='blocked'?data[id].blockedReason:null).find(Boolean);
 
-  const status=el('div','note '+(blocked?'amber':''));
-  status.textContent=(blocked?'⚠ 오늘 점검 막힘: '+(blockedReason||'확인 필요'):'정상')+' · '+dateTime(updatedAt)+' 확인';
+  const status=el('div','ad-board-state');
+  status.textContent=(blocked?'일부 자료 확인 필요: '+(blockedReason||'원본에 아직 확인되지 않았어요.'):'저장된 참고 자료')+(updatedAt?' · 마지막 확인 '+dateTime(updatedAt)+' (한국시간)':' · 확인 시각 미확인');
   host.append(status);
 
-  const tabs=el('div','sub-tabs');
+  const tabs=el('div','ads-period-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','채널별 조회 기간');
   const periodBtns=PERIODS.map(([key,label])=>{
     const b=el('button','sub-tab'+(key===period?' active':''),label);b.type='button';b.onclick=()=>{period=key;draw();};return b;
   });
@@ -80,60 +83,52 @@ function renderCard(host,data,keywords){
   const body=el('div');
   host.append(body);
 
-  function totalsFor(key){
-    let spend=0,revenue=0,any=false;
-    for(const [id] of CHANNELS){const p=data[id]?.[key];if(p){any=true;spend+=Number(p.spend)||0;revenue+=Number(p.revenue)||0;}}
-    return any?{spend,revenue,roas:spend>0?(revenue/spend*100):null}:null;
-  }
   function draw(){
     body.replaceChildren();
-    periodBtns.forEach((b,i)=>b.classList.toggle('active',PERIODS[i][0]===period));
-    const totals=totalsFor(period);
-    const metrics=el('div','metrics');
-    metrics.append(
-      metric('광고비 합계',totals?won(totals.spend):'—',PERIODS.find(p=>p[0]===period)[1]+' · 전체 채널'),
-      metric('광고 매출 합계',totals?won(totals.revenue):'—','전환 매출 기준'),
-      metric('수익률',totals?pct(totals.roas):'—','손익분기 '+(breakeven!=null?pct(breakeven):'—'))
-    );
-    body.append(metrics);
-
-    body.append(el('h3','','채널'));
+    periodBtns.forEach((b,i)=>{const active=PERIODS[i][0]===period;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
+    const periodName=PERIODS.find(p=>p[0]===period)[1];
+    body.append(el('p','ad-board-empty',periodName+' 기준 · 원본에 있는 수치만 보여요. 채널마다 통화나 구매를 세는 기준이 달라 전체 비용·매출을 합치지 않아요.'));
     const cards=el('div','metrics');
     for(const [id,label] of CHANNELS){
-      const ch=data[id];
-      if(!ch){const d=el('div','metric is-muted');d.append(el('small','',label),el('strong','','아직 연결 전'));cards.append(d);continue;}
-      const p=ch[period];
-      const d=el('div','metric');d.append(el('small','',label),el('strong','',p?pct(p.roas):'—'),el('footer','',ch.campaigns?.some(c=>c.on)?'캠페인 켜짐':'전부 꺼짐'));
-      cards.append(d);
+      const ch=data[id],p=ch?.[period];
+      if(!p){const d=metric(label,'자료 없음','이 기간의 보고가 없어요. 쓴 돈이나 구매가 0이라는 뜻은 아니에요.');d.classList.add('is-muted');cards.append(d);continue;}
+      const c=p.currency??ch.currency;
+      const spend=observed(p.spend),revenue=observed(p.revenue),roas=observed(p.roas);
+      const checks=storedList(ch.campaigns).filter(row=>typeof row?.on==='boolean');
+      const state=checks.some(row=>row.on)?'기록에 켜진 캠페인 있음':checks.length?'기록에선 꺼짐':'켜짐·꺼짐 미확인';
+      const d=metric(label,formatMoney(spend,c),'쓴 돈 · '+state);
+      const detail=el('footer','ad-legacy-ref','광고 보고에 잡힌 매출(참고): '+formatMoney(revenue,c));
+      if(roas!==null)detail.append(el('span','',' · 광고비 대비 매출 '+pct(roas)));
+      d.append(detail);cards.append(d);
     }
     body.append(cards);
 
-    const allCampaigns=CHANNELS.flatMap(([id,label])=>(data[id]?.campaigns||[]).map(c=>({...c,channelLabel:label})));
+    const allCampaigns=CHANNELS.flatMap(([id,label])=>storedList(data[id]?.campaigns).map(c=>({...c,channelLabel:label})));
     if(allCampaigns.length){
       body.append(el('h3','','캠페인'));
       const wrap=el('div','tablewrap'),table=el('table','table'),thead=el('thead'),trh=el('tr');
-      for(const h of ['채널','이름','상태','일예산','목표 수익률','진단'])trh.append(el('th','',h));
+      for(const h of ['채널','이름','상태','일예산','목표 광고비 대비 매출','진단'])trh.append(el('th','',h));
       thead.append(trh);table.append(thead);
       const tbody=el('tbody');
       for(const c of allCampaigns){
         const tr=el('tr');
-        tr.append(el('td','',c.channelLabel),el('td','',c.name||''),el('td','',c.on?'켜짐':'꺼짐'),el('td','',won(c.dailyBudget)),el('td','',pct(c.targetRoas)),el('td','',c.diagnosis||''));
+        tr.append(el('td','',c.channelLabel),el('td','',c.name||''),el('td','',typeof c.on!=='boolean'?'기록 없음':c.on?'기록상 켜짐':'기록상 꺼짐'),el('td','',won(c.dailyBudget)),el('td','',pct(c.targetRoas)),el('td','',c.diagnosis||''));
         tbody.append(tr);
       }
       table.append(tbody);wrap.append(table);body.append(wrap);
     }
 
-    const inflowRows=CHANNELS.flatMap(([id])=>data[id]?.topInflowRoutes30d||[]);
+    const inflowRows=CHANNELS.flatMap(([id])=>storedList(data[id]?.topInflowRoutes30d));
     if(inflowRows.length){body.append(el('h3','','유입 경로(30일)'));body.append(inflowTable('경로',inflowRows));}
 
-    const productRows=CHANNELS.flatMap(([id])=>data[id]?.topProducts30d||[]);
+    const productRows=CHANNELS.flatMap(([id])=>storedList(data[id]?.topProducts30d));
     if(productRows.length){body.append(el('h3','','상품별 유입(30일)'));body.append(productsTable(productRows));}
 
     if(keywords?.length){body.append(el('h3','','키워드 통합'));body.append(keywordTable(keywords));}
 
     const decisions=CHANNELS.map(([id,label])=>data[id]?.decisions?[label,data[id].decisions]:null).filter(Boolean);
     if(decisions.length){
-      body.append(el('h3','','사장님이 정할 것'));
+      body.append(el('h3','','이 기록에 남은 확인 메모'));
       for(const [label,text] of decisions){const p=el('p','note');p.textContent=label+' — '+text;body.append(p);}
     }
   }
@@ -145,13 +140,13 @@ export function mountAdsHub(host){
   const active=v=>!closed&&host.isConnected&&epoch===v;
   function message(text,retry,label){
     host.replaceChildren();
-    const p=el('p','note',text);p.setAttribute('role','status');host.append(p);
+    const p=el('p','ad-board-empty',text);p.setAttribute('role','status');host.append(p);
     if(retry){const b=el('button','',label||'다시 불러오기');b.type='button';b.onclick=retry;host.append(b);}
   }
   async function begin(auth,user){
     const version=++epoch;abort?.abort();abort=null;
     if(!user?.uid){
-      message('로그인하면 보여요.',()=>{try{Promise.resolve(auth.signIn()).catch(()=>message('로그인 연결을 확인해 주세요.',()=>begin(auth,auth.current())));}catch(_){message('로그인 연결을 확인해 주세요.',()=>begin(auth,auth.current()));}},'로그인');
+      message('승인된 계정으로 로그인하면 채널별 비공개 숫자를 볼 수 있어요.',()=>{try{Promise.resolve(auth.signIn()).catch(()=>message('로그인 연결을 확인해 주세요.',()=>begin(auth,auth.current())));}catch(_){message('로그인 연결을 확인해 주세요.',()=>begin(auth,auth.current()));}},'로그인');
       return;
     }
     // 시험용 가짜 자료(QA 전용 · 화면 모양만 · 실제 자료 안 건드림): ?testads=1 일 때만, 로그인은 그대로 해야 보인다.
@@ -168,7 +163,7 @@ export function mountAdsHub(host){
       if(!response.ok)throw Error('load');
       const raw=await response.json();
       if(!active(version)||auth.current()?.uid!==user.uid)return;
-      if(raw==null){message('아직 오늘 점검 자료가 없어요.');return;}
+      if(raw==null){message('이 보드의 오늘 참고 자료는 아직 없어요. 구매 0건이나 광고 중단을 뜻하지 않아요. 위 ‘오늘 광고 보고와 할 일 보기’에서 어제 실적을 확인할 수 있어요.');return;}
       // 키워드 통합(hub/adsKeywords/<주>)은 아직 비어 있을 수 있음 — 없으면 조용히 생략(화면은 그대로 뜸).
       let keywords=null;
       try{
