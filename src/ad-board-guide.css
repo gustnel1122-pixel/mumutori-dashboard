@@ -36,3 +36,20 @@
 .ads-board-data .ads-period-tabs{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
 .ads-board-data .ads-period-tabs .sub-tab{flex:1 1 70px;max-width:140px;white-space:normal}
 .content[data-department=ads] .pagehead p{color:#4f4133}
+
+/* Dated reading of the first-party daily feed, separate from legacy reference. */
+.ad-dated-feed{margin:0 0 12px;border:1px solid #d6c096;border-radius:13px;padding:12px;background:#fff8e9;color:#2e241b;min-width:0}
+.ad-dated-header,.ad-dated-controls{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.ad-dated-header h2{font-size:1.15rem;margin:0;letter-spacing:-.025em}
+.ad-dated-header .owner-performance{background:#503420;color:#fdf7e5;padding:3px 7px;border-radius:4px;font-size:.84rem;font-weight:750}
+.ad-dated-note{font-size:.86rem;color:#4f4133;margin:7px 0;line-height:1.46;word-break:keep-all}
+.ad-dated-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}
+.ad-dated-source{border:1px solid #e5d8bf;background:#fffdf7;padding:8px;border-radius:8px;min-width:0}
+.ad-dated-source h3{font-size:.89rem;margin:0 0 4px}
+.ad-dated-source dl{display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr);gap:6px;margin:0}
+.ad-dated-source dt,.ad-dated-source p{font-size:.8rem;color:#4f4133}
+.ad-dated-source dd{margin:0;font-weight:750;font-size:.9rem;overflow-wrap:anywhere;color:#2e241b}
+.ad-dated-source dd[data-ad-status=unknown],.ad-dated-source dd[data-ad-status=waiting]{color:#55360a}
+.ad-dated-source p{margin:5px 0 0;line-height:1.42}
+.ad-dated-controls button{font-size:.84rem;min-height:44px;color:#254e40;border-color:#bacdb5}
+@media(max-width:720px){.ad-dated-grid{grid-template-columns:1fr}}

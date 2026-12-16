@@ -17,7 +17,7 @@ brief={"version":1,"date":"2026-01-04","asOf":"2026-01-05T11:20:00+09:00",
  "channels":{k:{"why":"클릭과 주문은 다른 수치예요.","action":f"{k=='meta' and '릴스 저장·공유' or '쇼핑검색 구매완료'}를 확인해요.",
  "owner":"예시 담당","where":('군호구마 강탈사건 → 인사이트' if k=='meta' else '운영 메뉴 → 조회'),"done":"비교하고 한 줄 기록."} for k in ('meta','naver')}}
 metrics={k:{'scope':k,'status':'partial','period':'closed','asOf':brief['asOf'],'currency':('USD' if k=='meta' else 'KRW'),
- 'spend':(2 if k=='meta' else 500),'impressions':71,'clicks':9} for k in ('meta','naver_powerlink','naver_shopping')}
+ 'spend':(2 if k=='meta' else 500),'impressions':71,'clicks':9,'note':'전일 1차 조회. 단지 검증용 예시예요.'} for k in ('meta','naver_powerlink','naver_shopping')}
 metrics['naver_shopping'].update(conversions=0,purchaseRevenue=0,conversionScope='naver_purchase_complete')
 legacy={'coupang':{'updatedAt':brief['asOf'],'yesterday':{'spend':850,'revenue':0,'roas':0},'d7':{'spend':8000,'revenue':12000,'roas':150}},
     'meta':{'updatedAt':brief['asOf'],'yesterday':{'spend':0,'currency':'USD'},'d7':{'spend':3,'currency':'USD'},'campaigns':[]},
@@ -45,6 +45,7 @@ with sync_playwright() as pw:
   h=page.locator('#home-ad-reports' if label=='home' else '.content')
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),label
   if label=='home':
+   expect(page.locator('.owner-early-report')).to_contain_text('최종 정산이 아니며')
    expect(page.locator('.owner-meta')).to_contain_text('구매 0건이라는 뜻이 아니에요.')
    expect(page.locator('.owner-naver')).to_contain_text('0건 · 0원')
    expect(page.locator('.owner-naver')).to_contain_text('구매 추적 확인 전')
@@ -57,6 +58,14 @@ with sync_playwright() as pw:
   else:
    expect(page.get_by_role('link',name='오늘 광고 보고와 할 일 보기 →')).to_have_attribute('href','index.html')
    expect(page.locator('.ad-guide')).to_contain_text('페이지가 열린 횟수도 구매도 아니에요.')
+   summary=page.locator('.ad-dated-feed')
+   expect(summary).to_contain_text('2026-01-04 실적 (어제)')
+   expect(summary).to_contain_text('US$2')
+   expect(summary).to_contain_text('0건 · 0원')
+   expect(summary).to_contain_text('전일 1차 조회')
+   expect(summary).to_contain_text('최종 정산이 아니에요')
+   expect(summary).not_to_contain_text('8,000')
+   assert summary.bounding_box()['y'] < page.locator('.ads-board-data').bounding_box()['y']
    expect(page.locator('.ads-root')).to_contain_text('전체 비용·매출을 합치지 않아요.')
    expect(page.locator('.ads-root')).to_contain_text('US$3')
    expect(page.locator('.ads-root')).not_to_contain_text('8,003')
@@ -64,7 +73,7 @@ with sync_playwright() as pw:
    page.get_by_role('button',name='어제',exact=True).click()
    expect(page.get_by_role('button',name='어제',exact=True)).to_have_attribute('aria-pressed','true')
    expect(page.locator('.ads-root')).to_contain_text('US$0')
-   targets=['.ad-guide-title','.ad-guide-lead','.ad-guide-term dt','.ad-guide-term dd','.ad-guide-link','.ad-board-state','.ads-root .metric small','.ads-root .metric strong','.ads-root .metric footer']
+   targets=['.ad-guide-title','.ad-guide-lead','.ad-guide-term dt','.ad-guide-term dd','.ad-guide-link','.ad-board-state','.ad-dated-note','.ad-dated-source dd','.ads-root .metric small','.ads-root .metric strong','.ads-root .metric footer']
   ratios={q:page.evaluate(r"""(selector)=>{
  const el=document.querySelector(selector);
  if(!el)throw Error('missing '+selector);
