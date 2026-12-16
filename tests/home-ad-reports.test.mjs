@@ -39,7 +39,7 @@ test('Rollups add comparable whole-day metrics with honest denominator',()=>{
     '2025-01-02':{meta:r({impressions:900,clicks:42,status:'partial',asOf:'2025-01-02T17:00:00+09:00'})}
   },w),s=summaries(rows,'meta',w);
   assert.equal(s.closedDays,2);assert.equal(s.intradayDays,1);
-  assert.equal(s.missingDays.length,2);assert.equal(s.blocks.length,1);
+  assert.equal(s.missingDays.length,1);assert.ok(!s.missingDays.includes(a));assert.equal(s.blocks.length,1);
   assert.deepEqual(s.blocks[0].metrics.spend,{sum:7,count:2});
   assert.equal(s.blocks[0].ctr.value,15);
 });
@@ -53,8 +53,38 @@ test('Separate currencies and scopes, never combine Naver subtypes',()=>{
 });
 test('ROAS and CTR only over jointly observed denominators',()=>{
   const w=windowFor(a,'week',a), rows=readReports({
-    '2024-12-30':{meta:r({conversionScope:'p',conversions:1,purchaseRevenue:10})},
-    '2024-12-31':{meta:r({conversionScope:'p',spend:8,impressions:0,clicks:null})},
+    '2024-12-30':{meta:r({conversionScope:'meta_omni_purchase',conversions:1,purchaseRevenue:10})},
+    '2024-12-31':{meta:r({conversionScope:'meta_omni_purchase',spend:8,impressions:0,clicks:null})},
   },w);
   const p=summaries(rows,'meta',w).blocks[0];assert.deepEqual(p.roas,{value:250,count:1});assert.equal(p.ctr.count,1);
+});
+
+test('same channel spend stays together when purchase coverage differs and foreign conversions are not purchases',()=>{
+  const w=windowFor(a,'month',a);
+  assert.deepEqual(w.closedEligible,['2025-01-01','2025-01-02']);
+  const rows=readReports({
+    '2025-01-01':{meta:r({conversions:1,purchaseRevenue:8,conversionScope:'meta_omni_purchase'}),naver_powerlink:r({currency:'KRW',conversions:9,purchaseRevenue:12,conversionScope:'naver_purchase_complete'})},
+    '2025-01-02':{meta:r({impressions:500,clicks:7,spend:2,conversions:9,conversionScope:'all_conversions'})},
+    [a]:{meta:r({asOf:a+'T18:00:00+09:00',status:'partial',spend:99})}
+  },w);
+  const m=summaries(rows,'meta',w);
+  assert.equal(m.blocks.length,1);
+  assert.deepEqual(m.blocks[0].metrics.spend,{sum:6,count:2});
+  assert.deepEqual(m.blocks[0].metrics.conversions,{sum:1,count:1});
+  assert.deepEqual(m.blocks[0].cpc,{value:0.6,count:2});
+  assert.deepEqual(m.blocks[0].roas,{value:200,count:1});
+  assert.equal(m.intradayDays,1);assert.deepEqual(m.missingDays,[]);
+  const power=summaries(rows,'naver_powerlink',w);
+  assert.equal(power.blocks[0].metrics.conversions,undefined);
+  assert.equal(power.blocks[0].roas,null);
+});
+test('copyable report includes observed figures and provenance, leaves interpretation and alternative conversions blank',async()=>{
+ const {makeReportDraft}=await import('../src/home-ad-report-template.mjs');
+ const d=windowFor(a,'day',a);
+ const rows=readReports({[a]:{meta:r({clicks:0,spend:0})}},d);
+ const t=makeReportDraft(d,rows);
+ assert.match(t,/기간\(KST\): 2025-01-03/);assert.match(t,/광고비 US\$0/);
+ assert.match(t,/요약.*미작성/);assert.match(t,/인스타 자연 릴스/);
+ assert.match(t,/전체\/대체 전환: 미확인/);assert.match(t,/파워링크/);assert.match(t,/쇼핑검색/);
+ assert.match(t,/재가동 금지/);assert.doesNotMatch(makeReportDraft(d),/US\$0/);
 });

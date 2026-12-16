@@ -1,12 +1,12 @@
 // Calendar and report arithmetic only; deliberately no default numbers or external writes.
 export const PATH = 'hub/adsHomeDailyV1';
 export const SOURCES = Object.freeze({
-  meta: {label:'Meta 광고', card:'instagram'},
-  naver_powerlink: {label:'파워링크', card:'naver'},
-  naver_shopping: {label:'쇼핑검색', card:'naver'},
+  meta: {label:'유료 · Meta 광고', card:'instagram',currency:'USD',purchase:'meta_omni_purchase',proof:'Meta 광고 인사이트 · 계정 전체(다른 게재 위치 포함 가능)'},
+  naver_powerlink: {label:'파워링크 · 자사몰', card:'naver',currency:'KRW',purchase:null,proof:'네이버 검색광고 통계 · 파워링크 별도 · 자사몰 구매 추적 미검수'},
+  naver_shopping: {label:'쇼핑검색 · 스마트스토어', card:'naver',currency:'KRW',purchase:'naver_purchase_complete',proof:'네이버 검색광고 통계 · 쇼핑검색 별도'},
 });
 export const STATUS = {complete:'마감 확인',partial:'일부 확인',blocked:'확인 실패'};
-export const METRICS = {impressions:'노출',clicks:'클릭',spend:'광고비',conversions:'구매 전환',purchaseRevenue:'구매 매출'};
+export const METRICS = {impressions:'노출',clicks:'클릭',spend:'광고비',conversions:'매체 귀속 구매',purchaseRevenue:'구매 매출'};
 const DAY=86400000;
 export function parseDay(v){
   if(typeof v!=='string'||!/^20\d\d-\d\d-\d\d$/.test(v))return NaN;
@@ -29,7 +29,9 @@ export function windowFor(anchor,kind,today=kstDay()){
   }
   const count=Math.round((b-a)/DAY)+1;
   const days=Array.from({length:count},(_,i)=>dayString(a+i*DAY));
-  return {anchor:dayString(n),start:days[0],end:days.at(-1),kind,days:days.filter(x=>x<=today),previous:dayString(a-DAY),next:b<now?dayString(b+DAY):null};
+  return {anchor:dayString(n),start:days[0],end:days.at(-1),kind,days:days.filter(x=>x<=today),
+    closedEligible:days.filter(x=>x<today),today:days.includes(today)?today:null,
+    previous:dayString(a-DAY),next:b<now?dayString(b+DAY):null};
 }
 const own=(o,k)=>Object.hasOwn(o,k);
 const plain=o=>o&&typeof o==='object'&&!Array.isArray(o);
@@ -45,7 +47,7 @@ export function normalizeReport(day,source,r){
   const closed=status==='complete'&&asOfDay>day || status==='partial'&&r.period==='closed'&&asOfDay>day;
   const result={day,source,status:status==='complete'&&!closed?'partial':status,asOf,scope,period:closed?'closed':'intraday',note:clean(r.note,420),metrics:{}};
   result.currency=r.currency==='KRW'||r.currency==='USD'?r.currency:null;
-  result.conversionScope=code(r.conversionScope);
+  result.conversionScope=SOURCES[source].purchase&&code(r.conversionScope)===SOURCES[source].purchase?SOURCES[source].purchase:null;
   if(!scope||status==='blocked')return result;
   for(const k of Object.keys(METRICS)){
     if((k==='conversions'||k==='purchaseRevenue')&&!result.conversionScope)continue;
@@ -74,19 +76,26 @@ export function summaries(rows,source,range){
   const included=range.kind==='day'?valid:valid.filter(x=>x.period==='closed');
   const buckets=new Map();
   for(const row of included){
-    const key=JSON.stringify([row.scope,row.currency,row.conversionScope]);
+    const key=JSON.stringify([row.scope,row.currency]);
     let p=buckets.get(key);
-    if(!p){p={scope:row.scope,currency:row.currency,conversionScope:row.conversionScope,metrics:{},dates:0,ctrRows:[],roasRows:[]};buckets.set(key,p);}
-    p.dates++;
+    if(!p){p={scope:row.scope,currency:row.currency,conversionScope:row.conversionScope,metrics:{},dates:0,ctrRows:[],roasRows:[],cpcRows:[],cpaRows:[]};buckets.set(key,p);}
+    p.dates++;if(row.conversionScope)p.conversionScope=row.conversionScope;
     for(const [name,value] of Object.entries(row.metrics)){const m=p.metrics[name]??={sum:0,count:0};m.sum+=value;m.count++;}
     const m=row.metrics;
     if(typeof m.clicks==='number'&&typeof m.impressions==='number')p.ctrRows.push([m.clicks,m.impressions]);
     if(typeof m.spend==='number'&&typeof m.purchaseRevenue==='number')p.roasRows.push([m.purchaseRevenue,m.spend]);
+    if(typeof m.spend==='number'&&typeof m.clicks==='number')p.cpcRows.push([m.spend,m.clicks]);
+    if(typeof m.spend==='number'&&typeof m.conversions==='number')p.cpaRows.push([m.spend,m.conversions]);
   }
-  const ratio=arr=>{
+  const ratio=(arr,mul=1)=>{
     let a=0,b=0;for(const [x,y] of arr){a+=x;b+=y;}
-    return b>0?{value:a/b*100,count:arr.length}:null;
+    return b>0?{value:a/b*mul,count:arr.length}:null;
   };
-  const blocks=[...buckets.values()].map(p=>({...p,ctr:ratio(p.ctrRows),roas:ratio(p.roasRows)}));
-  return {rows:selected,blocks,closedDays:valid.filter(x=>x.period==='closed').length,intradayDays:valid.filter(x=>x.period!=='closed').length,missingDays:range.days.filter(d=>!selected.some(x=>x.day===d)),blockedDays:selected.filter(x=>x.status==='blocked').length};
+  const blocks=[...buckets.values()].map(p=>({...p,ctr:ratio(p.ctrRows,100),roas:ratio(p.roasRows,100),cpc:ratio(p.cpcRows),cpa:ratio(p.cpaRows)}));
+  return {rows:selected,blocks,closedDays:valid.filter(x=>x.period==='closed').length,
+    partialClosedDays:valid.filter(x=>x.period==='closed'&&x.status==='partial').length,
+    intradayDays:valid.filter(x=>x.period!=='closed').length,
+    missingDays:(range.kind==='day'?range.days:range.closedEligible).filter(d=>!selected.some(x=>x.day===d)),
+    emptyDays:selected.filter(x=>x.status!=='blocked'&&!Object.keys(x.metrics).length).map(x=>x.day),
+    blockedDays:selected.filter(x=>x.status==='blocked').length};
 }

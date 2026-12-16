@@ -24,10 +24,32 @@
 .har-badge{color:#174d3c;background:#edf4e9;padding:4px 8px;border-radius:20px;font-size:.77rem;white-space:nowrap}
 .har-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0 0}
 .har-metric{display:grid;gap:4px;background:#f5f2eb;border-radius:10px;padding:9px 10px;min-width:0}
-.har-metric b{font-size:1.03rem;line-height:1.2;overflow-wrap:anywhere}
-.har-metric span,.har-metric small,.har-clock{color:var(--har-ink);font-size:.76rem}
+.har-metric dd{margin:0;font-size:1.03rem;line-height:1.2;overflow-wrap:anywhere}
+.har-metric dt,.har-metric .har-coverage,.har-clock{color:var(--har-ink);font-size:.76rem}
 .har-clock{display:block;margin-top:7px}
-.har-card p.har-rates{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:.8rem;font-weight:650}
+.har-rates{display:flex;flex-wrap:wrap;gap:5px 12px;margin:8px 0 0;padding:0;list-style:none;font-size:.8rem;font-weight:650}
 .har-bar button:focus-visible,.har-date:focus-visible,.har-status button:focus-visible{outline:2px solid #22614b;outline-offset:2px}
 @media(max-width:840px){.har-cards{grid-template-columns:1fr}.har-bar{padding:10px}.har-card{padding:14px}}
-@media(max-width:375px){.har-date-controls{max-width:100%;flex-wrap:wrap}.har-bar button{padding-left:8px;padding-right:8px}.har-tabs button{min-width:48px}}
+@media(max-width:515px){.har-date-controls{max-width:100%;flex-wrap:wrap}.har-bar button{padding-left:8px;padding-right:8px}.har-tabs button{min-width:48px}}
+
+.har-template{min-width:0;border:1px solid var(--har-edge);border-radius:16px;background:#fffdf9;padding:11px 16px;color:var(--har-green)}
+.har-template[hidden],.har-draft[hidden]{display:none}
+.har-template summary,.har-evidence summary{cursor:pointer;font-weight:700;width:fit-content;max-width:100%;padding:4px 0}
+.har-template-body{padding:3px 0 2px}
+.har-policy{margin:4px 0 10px;color:#593a20;font-size:.85rem;font-weight:650}
+.har-template-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 12px}
+.har-template-list>div{padding:8px 10px;background:#f5f2eb;border-radius:9px;min-width:0}
+.har-template-list dt{font-size:.89rem;font-weight:700}
+.har-template-list dd{font-size:.81rem;margin:4px 0 0;color:var(--har-ink);overflow-wrap:anywhere}
+.har-copy{min-height:42px;border:1px solid #c5d8cc;border-radius:10px;padding:7px 13px;background:#edf5ed;color:var(--har-green);font:inherit;font-weight:650;cursor:pointer}
+.har-copy-status{font-size:.83rem;margin:4px 0 0;color:var(--har-ink)}
+.har-draft{display:block;width:100%;max-width:100%;margin-top:8px;font:inherit;resize:vertical;white-space:pre;box-sizing:border-box;padding:8px;border:1px solid var(--har-edge);border-radius:7px;color:#302b24;background:#fff}
+.har-attention{display:inline-block;color:#644b24!important;background:#f7eeda}
+.har-source .har-source-proof{font-size:.79rem}
+.har-evidence{margin-top:8px;font-size:.8rem;color:var(--har-ink)}
+.har-evidence ul{padding-left:1.2em;margin:4px 0}
+.har-evidence li{overflow-wrap:anywhere}
+.har-copy:focus-visible,.har-template summary:focus-visible,.har-evidence summary:focus-visible,.har-draft:focus-visible{outline:2px solid #22614b;outline-offset:2px}
+@media(max-width:515px){.har-template{padding:9px 11px}.har-template-list{grid-template-columns:1fr}}
+
+.har-copy-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
