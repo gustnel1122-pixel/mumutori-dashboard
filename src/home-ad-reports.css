@@ -53,3 +53,53 @@
 @media(max-width:515px){.har-template{padding:9px 11px}.har-template-list{grid-template-columns:1fr}}
 
 .har-copy-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+
+.owner-page-head{margin:0 0 10px;align-items:center}
+.owner-page-head h1{font-size:clamp(1.16rem,2.5vw,1.48rem);letter-spacing:-.045em;margin:0;color:#402b1b}
+.owner-report{--owner-ink:#3a271a;--owner-warm:#ffedbd;--owner-edge:#e1c99a;display:grid;gap:12px;color:var(--owner-ink);min-width:0}
+.owner-hero{padding:18px 20px 15px;border:1px solid var(--owner-edge);border-radius:16px;background:var(--owner-warm);min-width:0}
+.owner-dates{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin:0 0 9px;font-size:.84rem}
+.owner-published{font-weight:780}
+.owner-performance{display:inline-block;color:#fdf7e5;background:#503420;padding:3px 8px;border-radius:5px;font-weight:720}
+.owner-answer{margin:0;color:#382414;font-size:clamp(1.37rem,3vw,2.1rem);line-height:1.23;letter-spacing:-.052em;overflow-wrap:anywhere;word-break:keep-all}
+.owner-status-badge{display:inline-block;padding:2px 7px;border:1px solid #9d773c;border-radius:5px;margin:8px 0 0;font-size:.78rem;font-weight:750;color:#533817;background:#fff5d8}
+.owner-reason{max-width:70ch;margin:8px 0 0;font-size:.93rem;line-height:1.53;overflow-wrap:anywhere;word-break:keep-all}
+.owner-foot,.owner-jump{display:flex;gap:5px 11px;flex-wrap:wrap;align-items:center;margin:7px 0 0;font-size:.81rem}
+.owner-foot small{color:#604726}
+.owner-foot a{color:#52381c;font-weight:700;text-underline-offset:2px}
+.owner-foot button,.owner-jump button{font:inherit;font-weight:700;color:#432b19;border:1px solid #ba9b63;background:#fffaea;border-radius:7px;padding:4px 8px;cursor:pointer;min-height:36px}
+.owner-jump button{min-height:42px;padding:5px 12px}
+.owner-foot button:focus-visible,.owner-jump button:focus-visible,.owner-next:focus-visible,.har-explorer>summary:focus-visible{outline:3px solid #6d471f;outline-offset:3px}
+.owner-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.owner-card{border:1px solid var(--owner-edge);border-radius:14px;padding:14px;background:#fffaf1;min-width:0}
+.owner-card.owner-naver{background:#f5f6e8;border-color:#cdd7b5}
+.owner-card h2{font-size:1.17rem;letter-spacing:-.04em;margin:0 0 7px}
+.owner-card .owner-source h3{font-size:.87rem;margin:0 0 4px;color:#4b5a35}
+.owner-figures{display:grid;gap:8px;min-width:0}
+.owner-source{padding:7px 8px;background:#f3e7d3;border-radius:7px;min-width:0}
+.owner-naver .owner-source{background:#e6eddc}
+.owner-source dl{display:grid;grid-template-columns:minmax(65px,.65fr) minmax(0,1.35fr);gap:7px;margin:0}
+.owner-source dl>div{min-width:0}
+.owner-source dt,.owner-next-details dt{font-size:.76rem;color:#58452e;line-height:1.25}
+.owner-source dd{font-weight:760;letter-spacing:-.03em;line-height:1.3;font-size:.96rem;margin:2px 0 0;overflow-wrap:anywhere}
+.owner-why{margin:8px 0;font-size:.86rem;line-height:1.43;overflow-wrap:anywhere;word-break:keep-all}
+.owner-why b{color:#794718}
+.owner-next{margin:0;border-top:1px dashed #b99f73;padding:9px 2px 0;overflow-wrap:anywhere;word-break:keep-all}
+.owner-next-label{font-size:.8rem;color:#75471b;font-weight:780;margin:0 0 3px}
+.owner-next h3{font-size:1.07rem;line-height:1.38;margin:0 0 6px;letter-spacing:-.025em}
+.owner-next-details{display:grid;gap:5px;margin:0}
+.owner-next-details>div{display:grid;grid-template-columns:43px minmax(0,1fr);gap:5px;align-items:baseline}
+.owner-next-details dt{font-weight:720}
+.owner-next-details dd{margin:0;font-size:.83rem;line-height:1.36}
+.har-explorer{border:1px solid var(--har-edge);border-radius:14px;padding:10px 13px;background:#fffdf9;min-width:0}
+.har-explorer>summary{font-size:.92rem;font-weight:730;cursor:pointer;color:#474133;padding:5px 0}
+.har-explorer[open]>summary{margin-bottom:9px}
+.har-explorer .har-status,.har-explorer .har-cards,.har-explorer .har-template{margin:9px 0 0}
+@media(max-width:720px){
+ .owner-cards{grid-template-columns:1fr}
+ .owner-hero{padding:12px 13px 11px}
+ .owner-card{padding:11px 12px}
+ .owner-dates{margin-bottom:6px}
+ .owner-reason{font-size:.87rem}
+ .owner-page-head{margin-bottom:7px}
+}
