@@ -4,7 +4,7 @@ const now=Date.parse('2026-12-16T19:22:00+09:00'),day='2026-12-15';
 const fixture=(opts={})=>[
  '# '+(opts.day??day)+' 상품별 판매',
  '- 확인 상태 — '+(opts.state??'마감 확정'),
- '- 마감 시각 — 2026-12-15T21:30:00+09:00',
+ '- 마감 시각 — '+(opts.close??'2026-12-16T00:00:00+09:00'),
  '- 상품 판매 '+(opts.total??2)+'개',
  '- 일별 취소 '+(opts.cancel??1)+'건',
  opts.net===false?'':'- POS 수량 기준 — 취소 제외 실판매',
@@ -24,6 +24,7 @@ test('POS report must be closed, right date and balanced net-sales; only confirm
  const s=readPosClose(fixture(),day,now);
  assert.equal(s.closed,true);assert.deepEqual(s.rows.map(r=>r.name),['가상 밤','미매칭 실판매']);
  assert.throws(()=>readPosClose(fixture({state:'당일 중간자료'}),day,now),/마감 확정/);
+ assert.throws(()=>readPosClose(fixture({close:'2026-12-15T23:59:59+09:00'}),day,now),/마감 확정/);
  assert.throws(()=>readPosClose(fixture({day:'2026-12-14'}),day,now),/전날/);
  assert.throws(()=>readPosClose(fixture({net:false}),day,now),/취소/);
  assert.throws(()=>readPosClose(fixture({total:0}),day,now),/합계/);
@@ -49,4 +50,21 @@ test('no stock/sale-status filter, excludes online and returns for actual D-1, p
  assert.deepEqual(full.rows,[{name:'가상 밤',basket:'2번'},{name:'미매칭 실판매',basket:'미정'},{name:'현장 <수기>',basket:'미정'}]);
  assert.match(checklistSvg(day,full.rows),/&lt;수기&gt;/);
  assert.doesNotMatch(checklistSvg(day,full.rows),/바코드|008|2026-12-16|안 팔린 품목/);
+});
+
+test('automated private close must be exact KST D-1 and explicit complete/zero',async()=>{
+ const {readPublishedPosClose,POS_CLOSE_PATH}=await import('../preview-v5/daily-checklist.mjs');
+ assert.equal(POS_CLOSE_PATH,'hub/productStoreCloseV1');
+ const positive={version:1,date:day,source:'toss_pos_yeonnam_closed',closed:true,
+   closedAt:'2026-12-16T00:00:00+09:00',rowCount:1,totalQuantity:3,rows:[{name:'가상 컵',quantity:3,barcode:'001'}]};
+ assert.deepEqual(readPublishedPosClose(positive,day,now).rows,positive.rows);
+ const {rows,...empty}=positive;
+ assert.deepEqual(readPublishedPosClose({...empty,rowCount:0,totalQuantity:0},day,now).rows,[]);
+ for(const v of [null,{...positive,date:'2026-12-14'},{...positive,source:'online'},{...positive,closed:false},
+   {...positive,closedAt:'2026-12-15T23:50:00+09:00'},{...positive,totalQuantity:4},{...empty,rowCount:0},
+   empty,{...positive,rows:[{name:'가상 컵',quantity:3,customer:'synthetic'}]},
+   {...positive,rows:[{name:'가상 컵',quantity:3,barcode:123}]}]){
+   assert.equal(readPublishedPosClose(v,day,now),null);
+ }
+ assert.equal(readPublishedPosClose(positive,day,Date.parse('2026-12-15T23:59:59+09:00')),null);
 });

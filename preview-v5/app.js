@@ -344,7 +344,8 @@ const dailyChecklist = mountChecklist({
     const data=normalizeBaskets(snapshot.basketData);
     return {...previousStoreSales(snapshot.products,data,day,report,{basketOptions,assignedBaskets}),numbers:data.baskets.map(b=>b.number)};
   },
-  readLatest:()=>typeof store.readDailyChecklist==='function'?store.readDailyChecklist():store.load()
+  readLatest:()=>typeof store.readDailyChecklist==='function'?store.readDailyChecklist():store.load(),
+  readPublished:isLive&&typeof store.readPublishedPosClose==='function'?day=>store.readPublishedPosClose(day):null
 });
 function renderProducts(){
   dailyChecklist?.update({products,basketData});

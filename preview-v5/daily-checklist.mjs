@@ -27,10 +27,10 @@ export function readPosClose(source,day,now=Date.now()){
   if(typeof source!=='string'||source.length>300000)throw Error('POS 마감 파일이 너무 크거나 형식이 맞지 않아요.');
   const raw=source.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
   const main=raw.split(/^## 판매 시각별 수량[ \t]*$/m)[0];
-  if(!main.startsWith('# '+day+' 상품별 판매'))throw Error('전날('+day+') 매장 상품별 판매 파일을 골라 주세요.');
+  if(main.split('\n',1)[0].trim()!=='# '+day+' 상품별 판매')throw Error('전날('+day+') 매장 상품별 판매 파일을 골라 주세요.');
   const at=main.match(/^- 마감 시각 — (.+)$/m)?.[1]?.trim(), windowStart=Date.parse(day+'T00:00:00+09:00');
   const date=Date.parse(at);
-  if(!/^- 확인 상태 — 마감 확정[ \t]*$/m.test(main)||!dayFor(at)||date<=windowStart||date>=windowStart+172800000||date>now){
+  if(!/^- 확인 상태 — 마감 확정[ \t]*$/m.test(main)||!dayFor(at)||date!==windowStart+86400000||date>now){
     throw Error('중간 자료는 제외해요. 마감 확정된 POS 파일이 필요해요.');
   }
   const total=/^- 상품 판매 (\d+)개?[ \t]*$/m.exec(main),
@@ -50,6 +50,33 @@ export function readPosClose(source,day,now=Date.now()){
   }
   if(rows.reduce((n,r)=>n+r.quantity,0)!==Number(total[1])||(!rows.length&&!wasZero)||
     (Number(cancels[1])!==0&&!explicitNet))throw Error('POS 상품별 합계 또는 취소 내역이 달라요.');
+  return {day,closed:true,rows};
+}
+export const POS_CLOSE_PATH='hub/productStoreCloseV1';
+const posKeys=Object.freeze(['version','date','source','closed','closedAt','rowCount','totalQuantity','rows']);
+const isRecord=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const int=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+export function readPublishedPosClose(value,day,now=Date.now()){
+  if(!isRecord(value)||Object.keys(value).some(k=>!posKeys.includes(k))||
+     value.version!==1||value.date!==day||value.source!=='toss_pos_yeonnam_closed'||value.closed!==true||
+     !int(value.rowCount,500)||!int(value.totalQuantity,1000000)||
+     !/^20\d{2}-\d{2}-\d{2}T00:00:00\+09:00$/.test(value.closedAt??''))return null;
+  const from=Date.parse(day+'T00:00:00+09:00'), until=Date.parse(value.closedAt);
+  if(!Number.isFinite(from)||krDate(from)!==day||until!==from+86400000||until>now)return null;
+  const incoming=value.rows===undefined&&value.rowCount===0?[]:value.rows;
+  if(!Array.isArray(incoming)||incoming.length!==value.rowCount)return null;
+  const rows=[], keys=new Set();
+  for(const row of incoming){
+    if(!isRecord(row)||Object.keys(row).some(k=>!['name','quantity','barcode'].includes(k))||
+       !text(row.name)||row.name.length>150||/[\x00-\x1f\x7f]/.test(row.name)||
+       !units(row.quantity)||row.quantity>1000000||
+       (row.barcode!==undefined&&(typeof row.barcode!=='string'||!/^\d{1,32}$/.test(row.barcode))))return null;
+    const barcode=row.barcode??'', key=JSON.stringify([text(row.name).toLowerCase(),barcode]);
+    if(keys.has(key))return null;
+    keys.add(key);
+    rows.push({name:text(row.name),barcode,quantity:row.quantity});
+  }
+  if(rows.reduce((n,r)=>n+r.quantity,0)!==value.totalQuantity)return null;
   return {day,closed:true,rows};
 }
 export function previousStoreSales(products,basketData,day,report,{basketOptions,assignedBaskets}){
@@ -150,7 +177,7 @@ export function checklistSvg(date,rows,info=CHECKLIST_SCOPE){
     '<g font-size="30">'+body+'</g></g></svg>';
 }
 
-export function mountChecklist({root,view,locate,readLatest,now=Date.now}) {
+export function mountChecklist({root,view,locate,readLatest,readPublished=null,now=Date.now}) {
   if(!root)return null;
   const doc=root.ownerDocument;
   const photo=root.querySelector('[data-checklist-picture]');
@@ -162,6 +189,11 @@ export function mountChecklist({root,view,locate,readLatest,now=Date.now}) {
   const importFile=root.querySelector('[data-checklist-pos-report]');
   const checked=root.querySelector('[data-checklist-status-copy]');
   let currentDate='',signature='',choices='',timer=null,request=null,failedDay='',report=null,latest=null;
+  let published=null, feedRequest=null, feedState='', attemptedAt=null, feedTimer=null;
+  const refreshMs=5*60*1000;
+  function resetFeed(){
+    clearTimeout(feedTimer);feedTimer=null;feedRequest=null;feedState='';attemptedAt=null;report=null;published=null;
+  }
   function clearImage(){
     photo.hidden=true;photo.removeAttribute('src');photo.alt='';
     download.hidden=true;download.removeAttribute('href');readable.replaceChildren();signature='';
@@ -170,14 +202,20 @@ export function mountChecklist({root,view,locate,readLatest,now=Date.now}) {
     if(!root.isConnected)return;
     const sourceDay=priorDay(day);
     if(report?.day!==sourceDay)report=null;
-    const output=view(snapshot,sourceDay,report);
+    if(published?.day!==sourceDay)published=null;
+    const output=view(snapshot,sourceDay,published??report);
     const notes=[];
-    if(!output.reportConfirmed)notes.push(sourceDay+' POS 마감 자료 확인 필요. 매장 판매 전체를 확인하지 못했어요.');
+    if(!output.reportConfirmed){
+      if(feedState==='loading')notes.push(sourceDay+' POS 마감 자료를 확인하고 있어요.');
+      else notes.push(sourceDay+' POS 마감 자료 확인 필요. 매장 판매 전체를 확인하지 못했어요.');
+      if(feedState==='error')notes.push('자동 조회를 잠시 후 다시 시도해요.');
+    }
     if(output.unknownManual)notes.push('판매 시각을 입력하지 않은 수기 기록은 날짜 확인이 필요해요.');
     if(!output.reportConfirmed&&output.rows.length)notes.push('판매 시각이 확인된 현장 수기 판매만 먼저 표시해요.');
     if(output.reportConfirmed&&!output.rows.length&&!output.unknownManual)notes.push('전날 확인된 매장 실판매 품목이 없어요.');
     status.textContent=notes.join(' ');
     checked.textContent=output.reportConfirmed?sourceDay+' POS 마감 확인':'';
+    if(importFile)importFile.parentElement.hidden=Boolean(published);
     dateText.textContent=sourceDay+' 판매분 · '+CHECKLIST_SCOPE;
     if(output.rows.length||output.reportConfirmed){
       const mark=JSON.stringify([day,sourceDay,output.reportConfirmed,output.rows,output.unknownManual]);
@@ -210,16 +248,38 @@ export function mountChecklist({root,view,locate,readLatest,now=Date.now}) {
     clearTimeout(timer);
     if(root.isConnected)timer=setTimeout(onDate,nextKstDayDelay(now()));
   }
+  function scheduleFeed(){
+    clearTimeout(feedTimer);feedTimer=null;
+    if(root.isConnected&&!published&&readPublished)feedTimer=setTimeout(()=>{if(doc.visibilityState==='visible')checkFeed();},refreshMs);
+  }
+  function checkFeed(){
+    const day=krDate(now());
+    if(!readPublished||!root.isConnected||!latest||day!==currentDate||published||feedRequest||
+       (attemptedAt!==null&&now()-attemptedAt<refreshMs))return;
+    const sourceDay=priorDay(day),owner={day};
+    feedRequest=owner;attemptedAt=now();feedState='loading';show(latest,day);
+    Promise.resolve().then(()=>readPublished(sourceDay)).then(value=>{
+      if(!root.isConnected||feedRequest!==owner||krDate(now())!==day||currentDate!==day)return;
+      published=readPublishedPosClose(value,sourceDay,now());
+      feedState=value!==null&&value!==undefined&&!published?'error':'ready';
+    }).catch(()=>{
+      if(root.isConnected&&feedRequest===owner&&krDate(now())===day&&currentDate===day)feedState='error';
+    }).finally(()=>{
+      if(feedRequest!==owner)return;
+      feedRequest=null;
+      if(root.isConnected&&krDate(now())===day&&currentDate===day){show(latest,day);scheduleFeed();}
+    });
+  }
   async function onDate(){
     const day=krDate(now());
     if(!root.isConnected||!currentDate||currentDate===day||failedDay===day||request)return;
-    report=null;clearImage();checked.textContent='';
+    resetFeed();clearImage();checked.textContent='';
     dateText.textContent=priorDay(day)+' 판매분 · '+CHECKLIST_SCOPE;
     status.textContent='새 날짜의 매장 판매 기록을 확인하고 있어요.';
     request=Promise.resolve().then(readLatest);
     try {
       const snapshot=await request;
-      show(snapshot,krDate(now()));
+      show(snapshot,krDate(now()));checkFeed();
     } catch {
       failedDay=day;
       status.textContent='전날 매장 판매 자료 확인 필요. 상품홈을 새로고침해 주세요.';
@@ -227,23 +287,25 @@ export function mountChecklist({root,view,locate,readLatest,now=Date.now}) {
   }
   importFile?.addEventListener('change',async()=>{
     const file=importFile.files?.[0];const captured=krDate(now());importFile.value='';
-    if(!file||!latest)return;
+    if(!file||!latest||published)return;
     try{
       if(file.size>900000)throw Error('전날 상품별 POS 마감 파일을 골라 주세요(900KB 이하).');
       const candidate=readPosClose(await file.text(),priorDay(captured),now());
-      if(!root.isConnected||krDate(now())!==captured||currentDate!==captured)return;
+      if(!root.isConnected||krDate(now())!==captured||currentDate!==captured||published)return;
       report=candidate;show(latest,captured);
     }catch(error){status.textContent=(error instanceof Error?error.message:'POS 마감 파일을 읽지 못했어요.');}
   });
   options.addEventListener('click',e=>{
     const b=e.target.closest('[data-daily-location]');if(b)locate(b.dataset.dailyLocation);
   });
-  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='visible')onDate();});
+  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='visible'){
+    if(currentDate&&krDate(now())!==currentDate){failedDay='';onDate();}else checkFeed();
+  }});
   return {
     update(snapshot){
       const day=krDate(now());
       if(currentDate&&currentDate!==day){onDate();return;}
-      show(snapshot,day);setTimer();
+      show(snapshot,day);checkFeed();setTimer();
     }
   };
 }

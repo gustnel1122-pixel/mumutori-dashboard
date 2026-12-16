@@ -4,6 +4,7 @@ const {validateMaterialLinks, validateMaterialLinkUpdate, receiptAllocation, rec
 const {normalizeSale, mergeSalePatch, prepareSaleChange, MARGIN_VISIBLE_TO} = await import('./sale-model.js' + buildQuery);
 
 const {applyBasketChange, normalizeBaskets} = await import('./baskets.mjs' + buildQuery);
+const {POS_CLOSE_PATH, krDate, priorDay} = await import('./daily-checklist.mjs' + buildQuery);
 
 // Operational integration draft. No connection starts until a caller invokes
 // load or a mutation. The public demo must keep using its memory store.
@@ -146,6 +147,22 @@ export function createAuthenticatedStore({auth, fetchImpl, schema = null, onChan
         if (error?.name === 'AbortError') throw Error('로그인이 바뀌어 작업을 멈췄어요.');
         throw error;
       } finally { pending.delete(request.controller); }
+    },
+    async readPublishedPosClose(day) {
+      if(day!==priorDay(krDate()))throw Error('전날 판매 날짜를 확인해 주세요.');
+      const request = begin();
+      const timeout = setTimeout(()=>request.controller.abort(),8000);
+      try {
+        const url=await auth.dbUrl(POS_CLOSE_PATH+'/'+day);
+        check(request);
+        const response=await fetchImpl(url,{...BASE_OPTIONS,method:'GET',signal:request.controller.signal});
+        check(request);
+        if(!response.ok)throw Error('비공개 POS 마감 자료를 읽지 못했어요.');
+        const payload=await response.text();
+        check(request);
+        if(payload.length>160000)throw Error('POS 마감 자료 형식을 확인해 주세요.');
+        return JSON.parse(payload);
+      } finally {clearTimeout(timeout);pending.delete(request.controller);}
     },
     async readDailyChecklist() {
       const request = begin();
