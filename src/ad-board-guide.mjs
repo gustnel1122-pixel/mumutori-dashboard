@@ -22,7 +22,9 @@ export function mountAdGuide(host,{compact=false}={}){
  const terms=el('dl','ad-guide-terms');
  for(const [name,description] of TERMS.slice(0,compact?2:3)){
   const item=el('div','ad-guide-term');
-  item.append(el('dt','',name),el('dd','',description));terms.append(item);
+  const d=el('dd');
+  for(const row of description.split(/(?<=[.!?])\s+(?=[가-힣A-Za-z0-9])/u))d.append(el('span','journal-text-line',row));
+  item.append(el('dt','',name),d);terms.append(item);
  }
  panel.append(title,lead,terms);
  if(!compact){

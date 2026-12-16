@@ -87,7 +87,10 @@ function renderCard(host,data,keywords){
     body.replaceChildren();
     periodBtns.forEach((b,i)=>{const active=PERIODS[i][0]===period;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
     const periodName=PERIODS.find(p=>p[0]===period)[1];
-    body.append(el('p','ad-board-empty',periodName+' 기준 · 원본에 있는 수치만 보여요. 채널마다 통화나 구매를 세는 기준이 달라 전체 비용·매출을 합치지 않아요.'));
+    const note=el('div','ad-board-empty journal-proof');
+    note.append(el('strong','',periodName+' 기준'),el('span','','원본에서 확인한 수치만 보여요.'),
+      el('span','','통화와 구매 기준이 달라 전체 비용·매출을 합치지 않아요.'));
+    body.append(note);
     const cards=el('div','metrics');
     for(const [id,label] of CHANNELS){
       const ch=data[id],p=ch?.[period];
@@ -96,9 +99,10 @@ function renderCard(host,data,keywords){
       const spend=observed(p.spend),revenue=observed(p.revenue),roas=observed(p.roas);
       const checks=storedList(ch.campaigns).filter(row=>typeof row?.on==='boolean');
       const state=checks.some(row=>row.on)?'기록에 켜진 캠페인 있음':checks.length?'기록에선 꺼짐':'켜짐·꺼짐 미확인';
-      const d=metric(label,formatMoney(spend,c),'쓴 돈 · '+state);
-      const detail=el('footer','ad-legacy-ref','광고 보고에 잡힌 매출(참고): '+formatMoney(revenue,c));
-      if(roas!==null)detail.append(el('span','',' · 광고비 대비 매출 '+pct(roas)));
+      const d=metric(label,formatMoney(spend,c),'광고비');
+      const detail=el('footer','ad-legacy-ref journal-proof');
+      detail.append(el('span','ads-record-state',state),el('span','','광고에 잡힌 매출: '+formatMoney(revenue,c)));
+      if(roas!==null)detail.append(el('span','','광고비 대비 매출: '+pct(roas)));
       d.append(detail);cards.append(d);
     }
     body.append(cards);

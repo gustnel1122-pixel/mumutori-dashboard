@@ -68,39 +68,58 @@ function sourceCard(parent,source,rows,r){
 }
 const {BRIEF_PATH,ownerReportDates,ownerReportWake,readOwnerBrief,buildOwnerReport} = await import('./home-ad-owner-report.mjs'+query);
 const {mountAdGuide,REEL_CANDIDATE,EXPLAIN} = await import('./ad-board-guide.mjs'+query);
-function ownerSpend(row){
-  const v=row?.metrics.spend;
-  return typeof v==='number'?amount(v,row.currency):'확인 전';
-}
 function ownerPurchase(row,source){
   if(!row)return {text:'집계 대기',state:'waiting',hint:'아직 이 채널의 마감 자료가 없어요.'};
   if(source==='naver_powerlink')return {text:'구매 추적 확인 전',state:'unknown',hint:'구매 기록이 이 광고 보고에 들어오는지 아직 확인하지 않았어요. 구매 0건이라는 뜻이 아니에요.'};
   const n=row.metrics.conversions, revenue=row.metrics.purchaseRevenue;
   if(typeof n!=='number'&&typeof revenue!=='number')return {text:'구매 집계가 안 됨',state:'unknown',hint:'광고 보고에 구매 숫자가 없어요. 구매 0건이라는 뜻이 아니에요.'};
-  const metric=(typeof n==='number'?count(n)+'건':'건수 미확인')+' · '+(typeof revenue==='number'?amount(revenue,row.currency):'매출 미확인');
-  return {text:metric,state:typeof n!=='number'||typeof revenue!=='number'?'unknown':'observed',
-    hint:n===0?'광고 보고에 잡힌 구매 0건이에요. 쇼핑몰 전체 주문이 0건이라는 뜻은 아니에요.':'광고 보고의 구매·매출이에요. 쇼핑몰 전체 주문과는 달라요.'};
+  return {state:typeof n!=='number'||typeof revenue!=='number'?'unknown':'observed',text:'일부 구매 수치만 확인',
+    n:typeof n==='number'?count(n)+'건':'건수 미확인',revenue:typeof revenue==='number'?amount(revenue,row.currency):'매출 미확인',
+    hint:n===0?'광고에 잡힌 구매가 0건이에요. 쇼핑몰 전체 주문이 0건이라는 뜻은 아니에요.':'광고 보고에 잡힌 값이에요. 실제 주문·결제와는 달라요.'};
+}
+const sourceTitles={meta:'인스타 등 메타 광고',naver_powerlink:'파워링크',naver_shopping:'쇼핑검색'};
+function journalTerm(label,value,{state}={}){
+ const term=el('div','journal-term'),d=el('dd','journal-value',value);
+ if(state)d.dataset.adStatus=state;
+ term.append(el('dt','',label),d);return term;
+}
+function journalSource(row,id,{board=false}={}){
+ const journal=el(board?'article':'section',(board?'ad-dated-source':'owner-source')+' ad-journal');
+ journal.dataset.adSource=id;
+ const name=board&&id!=='meta'?'네이버 '+sourceTitles[id]:sourceTitles[id];
+ const spend=row?.metrics.spend,clicks=row?.metrics.clicks,purchase=ownerPurchase(row,id);
+ const figures=el('dl','journal-values');
+ figures.append(journalTerm('광고비',typeof spend==='number'?amount(spend,row.currency):'금액 미확인',{state:typeof spend==='number'?'observed':'waiting'}),
+   journalTerm(id==='meta'?'링크 클릭':'클릭',typeof clicks==='number'?count(clicks)+'회':'횟수 미확인',{state:typeof clicks==='number'?'observed':'waiting'}));
+ const stateLabels={waiting:'집계 대기',unknown:'미확인',observed:'기록 있음'};
+ const result=el('div','journal-result'),resultTitle=el('div','journal-result-title'),badge=el('span','journal-state',stateLabels[purchase.state]);
+ badge.dataset.adStatus=purchase.state;
+ resultTitle.append(el('b','','광고 보고의 구매'),badge);result.append(resultTitle);
+ if(purchase.n!==undefined||purchase.revenue!==undefined){
+   const observed=el('dl','journal-values journal-purchase-values');
+   observed.append(journalTerm('구매건수',purchase.n),journalTerm('구매매출',purchase.revenue));
+   result.append(observed);
+ }else result.append(el('p','journal-missing',purchase.text===stateLabels[purchase.state]?'마감 자료를 기다려요.':purchase.text));
+ result.append(el('p','owner-metric-help',purchase.hint));
+ journal.append(el('h3','',name),figures,result);
+ return journal;
+}
+function textRows(node,text){
+ const parts=text.trim().split(/(?:\r?\n)+|(?<=[.!?])\s+(?=[가-힣A-Za-z0-9])/u).filter(Boolean);
+ for(const row of parts)node.append(el('span','journal-text-line',row));
+ return node;
 }
 function ownerChannel(name,theme,ids,report){
  const article=el('article','owner-card owner-'+theme), head=el('h2','',name), lines=el('div','owner-figures');
  article.append(head,lines);
- for(const id of ids){
-   const row=report.sources[id], s=el('section','owner-source');
-   if(theme==='naver')s.append(el('h3','',id==='naver_powerlink'?'파워링크':'쇼핑검색'));
-   const defs=el('dl');
-   const converted=ownerPurchase(row,id);
-   for(const [label,value,state] of [['쓴 돈',ownerSpend(row),row&&typeof row.metrics.spend==='number'?'observed':'waiting'],['광고 보고의 구매 · 매출',converted.text,converted.state]]){
-      const x=el('div'),d=el('dd','',value);d.dataset.adStatus=state;x.append(el('dt','',label),d);defs.append(x);
-   }
-   s.append(defs,el('p','owner-metric-help',converted.hint));lines.append(s);
- }
+ for(const id of ids)lines.append(journalSource(report.sources[id],id));
  const task=report.tasks[theme];
  const follow=el('section','owner-next');follow.dataset.ownerAction=theme;follow.tabIndex=-1;
  follow.append(el('p','owner-next-label','다음에 확인할 것'),el('h3','',task.action));
- const why=el('p','owner-why');why.append(el('b','','왜 보나요?'),document.createTextNode(' '+task.why));follow.append(why);
+ const why=el('div','owner-why');why.append(el('b','','왜 보나요?'),textRows(el('p',''),task.why));follow.append(why);
  const d=el('dl','owner-next-details');
  for(const [k,v] of [['어디서',task.where],['담당',task.owner],['완료 기준',task.done]]){
-  const item=el('div');item.append(el('dt','',k),el('dd','',v));d.append(item);
+  const item=el('div');item.append(el('dt','',k),textRows(el('dd',''),v));d.append(item);
  }
  follow.append(d);
  if(theme==='meta'&&report.authored&&task.where.includes(REEL_CANDIDATE.title)){
@@ -113,37 +132,34 @@ function showAdsSummary(host,report,phase,refresh){
  const title=el('h2','','인스타·네이버 어제 실적'),box=el('header','ad-dated-header');
  const date=el('span','owner-performance',report.performance+' 실적 (어제)');date.dataset.ownerPerformance=report.performance;
  box.append(title,date);
- const link=el('a','ad-guide-link','오늘 보고와 확인할 일 →');link.href='index.html';
- const controls=el('div','ad-dated-controls');controls.append(link);
+ const link=el('a','ad-guide-link ad-guide-link--primary','운영홈에서 채널별 할 일 보기');link.href='index.html';
+ const controls=el('div','ad-dated-controls');
+ const next=el('div','journal-board-next');next.append(el('strong','','다음에 확인할 것'),link);
  const message={
    auth:'계정을 확인 중이에요.',signedout:'승인된 계정으로 아래에서 로그인하면 어제 실적이 보여요.',
    denied:'이 계정은 일간 실적을 볼 수 없어요.',error:'어제 실적을 읽지 못했어요. 연결을 확인하고 다시 확인해 주세요.',
    load:'어제 실적을 불러오는 중이에요.'
  }[phase];
- host.replaceChildren(box);
+ host.replaceChildren(box,next);
  const status=message??(report.count?null:report.reason);
  if(status){const p=el('p','ad-dated-note',status);p.setAttribute('role','status');host.append(p);}
  if(phase==='ready'&&report.count){
    const list=el('div','ad-dated-grid');
-   for(const [id,name] of [['meta','메타 · 인스타 등'],['naver_powerlink','네이버 파워링크'],['naver_shopping','네이버 쇼핑검색']]){
-     const line=el('article','ad-dated-source'),row=report.sources[id],purchase=ownerPurchase(row,id),dl=el('dl');
-     line.append(el('h3','',name));
-     for(const [label,value,state] of [['쓴 돈',ownerSpend(row),row&&typeof row.metrics.spend==='number'?'observed':'waiting'],['광고 보고의 구매 · 매출',purchase.text,purchase.state]]){
-       const term=el('div'),shown=el('dd','',value);shown.dataset.adStatus=state;term.append(el('dt','',label),shown);dl.append(term);
-     }
-     line.append(dl,el('p','',purchase.hint));list.append(line);
-   }
+   for(const id of ['meta','naver_powerlink','naver_shopping'])list.append(journalSource(report.sources[id],id,{board:true}));
    host.append(list);
  }
  if(phase==='ready'&&report.count){
    const sourceRows=Object.values(report.sources),last=sourceRows.map(row=>row.asOf).sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1);
    const early=sourceRows.some(earlyReport);
-   const proof=el('p','ad-dated-note',(early?'전일 1차 조회':'확인된 일간 자료')+(last?' · '+kstStamp(last)+' (한국시간)':'')+
-     ' · 추후 보정될 수 있으며 최종 정산이 아니에요. 광고 보고의 구매·매출은 실제 결제·취소·정산을 대신하지 않아요.');
+   const proof=el('div','ad-dated-note journal-proof');
+   proof.append(el('strong','',early?'전일 1차 조회':'확인된 일간 자료'));
+   if(last)proof.append(el('span','',kstStamp(last)+' (한국시간)'));
+   proof.append(el('span','','추후 보정될 수 있으며 최종 정산이 아니에요.'),
+     el('span','','광고 보고의 구매·매출은 실제 결제·취소·정산을 대신하지 않아요.'));
    host.append(proof);
  }
  if(['ready','error'].includes(phase)){const r=button('실적 다시 확인');r.onclick=refresh;controls.append(r);}
- host.append(controls);
+ if(controls.childNodes.length)host.append(controls);
 }
 export function mountHomeAdReports(host,{bridge=false}={}){
   let closed=false, epoch=0, abort, auth, user, off=()=>{},rows=[],phase='auth',showSignError=false;
@@ -223,10 +239,13 @@ export function mountHomeAdReports(host,{bridge=false}={}){
        denied:'이 계정은 어제 실적을 볼 수 없어요.',error:'어제 실적을 지금 불러오지 못했어요.',load:'어제 실적을 불러오고 있어요.'}[ownerPhase];
     const heading=el('h2','owner-answer',stateText??s.headline);heading.setAttribute('aria-live','polite');
     hero.append(t,heading,el('p','owner-status-badge','오늘 결정: 광고 다시 켜지 않기'));
-    if(ownerPhase==='ready')hero.append(el('p','owner-reason',s.reason));
+    if(ownerPhase==='ready')hero.append(textRows(el('p','owner-reason'),s.reason));
     if(ownerPhase==='ready'&&Object.values(s.sources).some(earlyReport)){
       const dataAsOf=Object.values(s.sources).map(f=>f.asOf).sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1);
-      hero.append(el('p','owner-early-report','전일 1차 조회 · '+kstStamp(dataAsOf)+' (한국시간) · 최종 정산이 아니며, 실제 결제 기록을 대신하지 않아요.'));
+      const evidence=el('p','owner-early-report journal-proof');
+      evidence.append(el('strong','','전일 1차 조회'),el('span','',kstStamp(dataAsOf)+' (한국시간)'),
+        el('span','','최종 정산이 아니며, 실제 결제 기록을 대신하지 않아요.'));
+      hero.append(evidence);
     }
     if(ownerPhase==='error')hero.append(el('p','owner-reason','지난 숫자로 바꿔서 보여주지 않아요. 수집 예정은 11:40 전후예요. 운영 담당자가 연결과 수집 결과를 확인해요.'));
     const footer=el('div','owner-foot');

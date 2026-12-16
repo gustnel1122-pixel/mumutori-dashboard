@@ -123,3 +123,12 @@
 .owner-hero .owner-reason,.owner-hero .owner-foot small{color:#4e391f}
 
 .owner-hero .owner-early-report{margin:7px 0 0;color:#594226;border:1px solid #c4a474;border-radius:6px;background:#fff7e2;padding:5px 7px;font-size:.82rem;line-height:1.43}
+
+.owner-card.owner-meta .ad-journal,.owner-card.owner-naver .ad-journal{background:var(--journal-sheet)}
+.owner-card .owner-why{display:grid;gap:3px;margin:8px 0;color:#473b2f}
+.owner-card .owner-why p{margin:0;line-height:1.48}
+.owner-card .owner-next-details{gap:0}
+.owner-card .owner-next-details>div{padding:5px 0;border-top:1px solid #d9c7a5;align-items:start}
+.owner-card .owner-next-details dt{color:#4f391e}
+.owner-card .owner-next-details dd{line-height:1.44}
+.owner-card .owner-next h3{font-size:1.02rem}
