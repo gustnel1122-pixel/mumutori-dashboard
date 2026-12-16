@@ -32,3 +32,20 @@ test('missing or unsafe brief fields and future timestamp do not become decision
  assert.equal(readOwnerBrief({...brief,summary:{decision:'enable',reason:'example'}},day,at),null);
  assert.equal(readOwnerBrief({...brief,sourceRef:'https://evil.test/file/d/id/view'},day,at).sourceRef,null);
 });
+test('targeted home PWA version updates stale home without perpetual other-page prompt',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {runInNewContext}=await import('node:vm');
+ const worker=await readFile(new URL('../sw.js',import.meta.url),'utf8'),html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+ const ads=await readFile(new URL('../ads.html',import.meta.url),'utf8');
+ const scope='https://example.test/mumutori-dashboard/', handlers={};
+ runInNewContext(worker,{URL,importScripts(){},self:{registration:{scope},addEventListener:(kind,fn)=>{handlers[kind]=fn;}}});
+ function get(path){
+  let version='';
+  handlers.message({data:{type:'PWA_VERSION'},source:{url:new URL(path,scope).href,postMessage:m=>{version=m.version;}}});
+  return version;
+ }
+ assert.equal(get(''),html.match(/data-build="([^"]+)"/)[1]);
+ assert.equal(get('index.html?preview=stale'),get(''));
+ assert.equal(get('ads.html'),ads.match(/data-build="([^"]+)"/)[1]);
+ assert.notEqual(get('ads.html'),get('index.html'));
+});
