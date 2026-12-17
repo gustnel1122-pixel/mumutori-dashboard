@@ -2,6 +2,15 @@ import {bookSpendingForRange} from './fin-spend-range.mjs?v=period-read-20261217
 const won=new Intl.NumberFormat('ko-KR');
 const pct=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1});
 const CHECK=['분류 미확인','개인성 확인','그 밖에 확인 필요'];
+const UNCLASSIFIED_REASON={
+ missing:'지출 분류가 비어 있어요.',
+ unrecognized:'현재 장부에 없는 분류예요.',
+ pending:'지출 분류 확인이 끝나지 않았어요.',
+};
+function safeDate(value){
+ const stamp=Date.parse(value+'T00:00:00Z');
+ return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===value;
+}
 const bucket=()=>({amount:0,count:0});
 const add=(map,name,value)=>{const x=map.get(name)??bucket();x.amount+=value;x.count++;map.set(name,x);};
 const sorted=map=>[...map].map(([name,value])=>({name,...value})).sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name,'ko'));
@@ -10,6 +19,7 @@ export function spendingBreakdown(core,book,start,end,now=new Date()){
  if(!canonical)return null;
  const known=new Set(core.OUT_CATEGORIES),held=core.pendingTransferIds(book);
  const groups=new Map(),review=new Map(),refund=bucket(),excluded={moves:0,owner:0,pending:0};
+ const unclassified=[];
  let considered=0;
  for(const row of Object.values(book.entries??{})){
   if(!row||row.status==='void'||typeof row.date!=='string'||row.date<start||row.date>end)continue;
@@ -20,11 +30,18 @@ export function spendingBreakdown(core,book,start,end,now=new Date()){
   const value=Number(row.amount)||0;
   if(row.kind==='in'&&row.category==='환불 받음'){refund.amount+=value;refund.count++;continue;}
   if(row.kind!=='out')continue;
+  const categoryReason=!row.category?'missing':!known.has(row.category)?'unrecognized':row.status===core.NEEDS?'pending':null;
+  const amountOk=Number.isSafeInteger(Number(row.amount))&&value>=0;
   let why=null;
-  if(!known.has(row.category)||row.status===core.NEEDS||!Number.isSafeInteger(Number(row.amount))||value<0)why=CHECK[0];
+  if(categoryReason||!amountOk)why=CHECK[0];
   else if(row.category===core.OWNER_MEAL)why=CHECK[1];
   else if(core.checkReasons(row).length)why=CHECK[2];
   if(why)add(review,why,value);else add(groups,row.category,value);
+  // Same included outflow as the tally; never pass the original row or any of its strings except an exact calendar date.
+  const hasAmount=typeof row.amount==='number'||(typeof row.amount==='string'&&/^[0-9]+$/.test(row.amount));
+  if(why===CHECK[0]&&categoryReason&&row.category!==core.OWNER_MEAL&&hasAmount&&amountOk&&safeDate(row.date)){
+   unclassified.push({date:row.date,amount:value,reason:UNCLASSIFIED_REASON[categoryReason]});
+  }
  }
  const categories=sorted(groups),needs=sorted(review);
  const sum=xs=>xs.reduce((n,x)=>n+x.amount,0);
@@ -35,7 +52,8 @@ export function spendingBreakdown(core,book,start,end,now=new Date()){
   return {status:'mismatch',start,end,net:canonical.amountKrw};
  }
  return {status:considered||excluded.pending?'ready':'empty',start,end,net:canonical.amountKrw,gross,refund,
-   groups:categories,review:needs,groupAmount,reviewAmount,reviewCount:counted(needs),count:counted(categories)+counted(needs),excluded};
+   groups:categories,review:needs,groupAmount,reviewAmount,reviewCount:counted(needs),count:counted(categories)+counted(needs),excluded,
+   unclassified:unclassified.sort((a,b)=>b.date.localeCompare(a.date)||b.amount-a.amount)};
 }
 const $=(tag,cl,...kids)=>{const node=document.createElement(tag);if(cl)node.className=cl;for(const k of kids)if(k!==null&&k!==undefined)node.append(k);return node;};
 const textKrw=n=>won.format(n)+'원';
@@ -60,7 +78,23 @@ function groupRow(item,gross){
    m,ac('fin-structure-line-note',$('span','',item.count+'건'),$('span','',gross>0?pct.format(share)+'%':'비중 없음')));
 }
 function jump(label,target){const link=$('a','fin-structure-link',label);link.href=target;return link;}
-function drawSpending(container,result,readOnly){
+function unclassifiedDetails(rows,tally,isAllowed){
+ const detail=$('details','fin-structure-details fin-unclassified',$('summary','','미분류 지출 '+rows.length+'건 보기'));
+ const panel=$('div','fin-unclassified-content');
+ detail.append(panel);
+ detail.addEventListener('toggle',()=>{
+  if(!detail.open||!detail.isConnected||!isAllowed()){panel.replaceChildren();return;}
+  const list=$('ul','fin-unclassified-list');
+  for(const row of rows){
+   const date=$('time','',row.date);date.dateTime=row.date;
+   list.append($('li','fin-unclassified-item',date,$('strong','fin-structure-money',textKrw(row.amount)),$('span','fin-unclassified-reason',row.reason)));
+  }
+  panel.replaceChildren(list,$('p','fin-structure-quiet','금액과 날짜로 기존 장부의 거래를 찾아 용도를 확인해 주세요. 여기서는 분류를 바꾸지 않아요.'));
+  if(tally!==rows.length)panel.append($('p','fin-structure-quiet','분류 미확인 합계 중 이 목록에 표시할 수 없는 기록은 기존 장부에서 확인해 주세요.'));
+ });
+ return detail;
+}
+function drawSpending(container,result,readOnly,isAllowed){
  const net=result?.status==='ready'||result?.status==='mismatch'?textKrw(result.net):'미확인';
  const lead=ac('fin-structure-lead',$('h3','','순장부 지출'),$('strong','fin-structure-big',net),$('p','fin-structure-quiet',result?interval(result.start,result.end)+' · 한국시간':'마감된 기간을 선택하세요.'));
  lead.dataset.structureTotal='true';
@@ -87,7 +121,11 @@ function drawSpending(container,result,readOnly){
  if(result.reviewCount){
   const p=$('ul','fin-structure-checks');
   result.review.forEach(x=>p.append($('li','',''+x.name+' '+x.count+'건 · '+textKrw(x.amount))));
-  todo.append(p,$('p','fin-structure-quiet','분류·증빙을 먼저 확인해요. 개인 지출이나 세무 비용으로 단정하지 않아요.'));
+  todo.append(p);
+  const unclassifiedCount=result.review.find(x=>x.name===CHECK[0])?.count??0;
+  if(result.unclassified.length)todo.append(unclassifiedDetails(result.unclassified,unclassifiedCount,isAllowed));
+  else if(unclassifiedCount)todo.append($('p','fin-structure-quiet','분류 미확인 기록은 기존 장부에서 확인해 주세요.'));
+  todo.append($('p','fin-structure-quiet','분류·증빙을 먼저 확인해요. 개인 지출이나 세무 비용으로 단정하지 않아요.'));
  }else todo.append($('p','fin-structure-quiet','이 기간에 표시할 확인 대상은 없어요.'));
  if(!readOnly)todo.append(jump('기존 거래와 필터 보기','#fin-ledger'));
  const disclosure=$('details','fin-structure-details fin-structure-proof',$('summary','','순지출 계산 보기'));
@@ -135,7 +173,7 @@ export function mountSpendingStructure(root,{core,getBook,isAllowed,readOnly}={}
   const result=spendingBreakdown(core,book,window_.start,window_.end);
   state.textContent=result?'':(!window_.end?'한국시간 기준 마감된 날이 아직 없어요.':'같은 달에서 오늘 이전의 시작일·종료일을 확인해 주세요.');
   state.hidden=!!result;
-  drawSpending(body,result,readOnly);
+  drawSpending(body,result,readOnly,isAllowed);
  }
  month.onchange=()=>{
   const selected=structureMonthRange(core,month.value);

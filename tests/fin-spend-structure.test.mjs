@@ -29,3 +29,32 @@ test('missing records vs real zero, review counts only in the range, dates and r
  assert.deepEqual(structureMonthRange(F,'2027-04',now),{month:'2027-04',current:'2027-05',start:'2027-04-01',end:'2027-04-30',last:'2027-05-16'});
  assert.equal(structureMonthRange(F,null,new Date('2027-05-31T15:00:01Z')).end,null);
 });
+
+test('unclassified disclosure exposes only static reasons and date/amount of canonical included rows',()=>{
+ const sensitive={vendor:'DENY_VENDOR',memo:'DENY_MEMO',check:'DENY_CHECK',inboxId:'DENY_INBOX',account:'DENY_ACCOUNT',time:'23:13'};
+ const b=ledger([
+  row('DENY_ROW_ID','out','',123,{...sensitive,date:'2027-05-16'}),
+  row('DENY_UNKNOWN_CAT_ID','out','DENY_CATEGORY',345,{...sensitive,date:'2027-05-15'}),
+  row('DENY_PENDING_CAT_ID','out','소모품',234,{...sensitive,status:F.NEEDS,date:'2027-05-15'}),
+  row('ev-only','out','구독료',555,{check:'DENY_CHECK',method:''}),
+  row('own-food','out',F.OWNER_MEAL,12300,{status:F.NEEDS}),
+  row('pending','out','',777),row('void','out','',999,{status:'void'}),row('owner','out',F.OWNER_OUT,900,{status:F.NEEDS}),
+  row('transfer','move','',900),row('refund','in','환불 받음',1000,{status:F.NEEDS}),
+  row('prev-month','out','',99,{date:'2027-04-30'}),row('open-today','out','',98765,{date:'2027-05-17'})
+ ]);
+ const old=JSON.stringify(b);
+ const v=spendingBreakdown(F,b,'2027-05-01','2027-05-16',now);
+ assert.deepEqual(v.unclassified,[
+  {date:'2027-05-16',amount:123,reason:'지출 분류가 비어 있어요.'},
+  {date:'2027-05-15',amount:345,reason:'현재 장부에 없는 분류예요.'},
+  {date:'2027-05-15',amount:234,reason:'지출 분류 확인이 끝나지 않았어요.'},
+ ]);
+ assert(!JSON.stringify(v).includes('DENY_'));
+ assert.equal(v.groupAmount+v.reviewAmount-v.refund.amount,v.net);
+ assert.equal(JSON.stringify(b),old);
+ const partial=spendingBreakdown(F,b,'2027-05-15','2027-05-15',now);
+ assert.deepEqual(partial.unclassified.map(x=>x.amount),[345,234]);
+ const mismatch=spendingBreakdown({...F,summarize:()=>({spend:42,refund:0,byCategory:[]})},b,'2027-05-01','2027-05-16',now);
+ assert.equal(mismatch.status,'mismatch');
+ assert.equal('unclassified' in mismatch,false);
+});

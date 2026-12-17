@@ -16,7 +16,7 @@ def row(id,category,amount,kind='out',date='2027-05-16',**over):
  return dict(id=id,kind=kind,category=category,amount=amount,date=date,status='ok',method='현대카드')|over
 items=[
  row('purchase','매입',10000,vendor='SYNTHETIC_ROW_ONLY'),
- row('meal','식비',2000),row('personal','식비(본인)',1500),row('misc','기타',500),row('unknown','',1000),
+ row('meal','식비',2000),row('personal','식비(본인)',1500),row('misc','기타',500),row('SYNTHETIC_PRIVATE_ID','',1000,check='SYNTHETIC_PRIVATE_REASON',vendor='SYNTHETIC_PRIVATE_VENDOR',memo='SYNTHETIC_PRIVATE_MEMO',inboxId='SYNTHETIC_PRIVATE_INBOX'),
  row('credit','환불 받음',3000,kind='in'),row('vehicle','차량(주유·주차)',500,date='2027-04-28'),
  row('excluded','사장님 인출',999999),row('today','소모품',99999,date='2027-05-17'),
 ]
@@ -43,16 +43,33 @@ def check_readonly(b,w,authorized):
   expect(q.locator('.fin-structure-todo')).to_contain_text('분류 미확인 1건')
   expect(q.locator('.fin-structure-chart')).to_contain_text('상품 매입')
   expect(q.locator('.fin-structure-chart')).to_contain_text('66.7%')
+  details=q.locator('.fin-unclassified');item=q.locator('.fin-unclassified-item')
+  expect(item).to_have_count(0)
+  expect(details.locator('summary')).to_contain_text('미분류 지출 1건 보기')
+  details.locator('summary').click()
+  expect(item).to_have_count(1)
+  expect(item.locator('time')).to_have_attribute('datetime','2027-05-16')
+  expect(item.locator('strong')).to_have_text('1,000원')
+  expect(item.locator('.fin-unclassified-reason')).to_have_text('지출 분류가 비어 있어요.')
+  assert item.locator(':scope > *').count()==3
+  assert 'SYNTHETIC_PRIVATE_' not in q.locator('body').inner_html()
+  expect(details).to_contain_text('여기서는 분류를 바꾸지 않아요.')
+  details.locator('summary').click()
+  expect(item).to_have_count(0)
+  details.locator('summary').click()
+  expect(item).to_have_count(1)
   q.get_by_text('순지출 계산 보기',exact=True).click()
   expect(q.locator('.fin-structure-proof')).to_contain_text('받은 환불 차감 · 1건')
   expect(q.locator('.fin-structure-proof')).to_contain_text('−3,000원')
   assert q.evaluate("() => document.documentElement.scrollWidth<=innerWidth")
-  out=Path(os.environ.get('TEMP','.'))/'mumutori-fin-structure-fixture';out.mkdir(exist_ok=True)
+  out=Path(os.environ.get('TEMP','.'))/'mumutori-fin-unclassified-fixture';out.mkdir(exist_ok=True)
   q.screenshot(path=str(out/f'{w}.png'),full_page=True)
   q.get_by_label('지출 조회 월').fill('2027-04')
   expect(q.locator('[data-structure-total]')).to_contain_text('500원')
   expect(q.locator('.fin-structure-chart')).to_contain_text('차량 · 주유·주차')
   expect(q.locator('.fin-structure')).not_to_contain_text('12,000원')
+  expect(details).to_have_count(0)
+  expect(item).to_have_count(0)
   q.get_by_label('지출 조회 월').fill('2027-03')
   expect(q.locator('[data-structure-total]')).to_contain_text('미확인')
   expect(q.locator('.fin-structure')).to_contain_text('지출 0원이라고 보는 건 아니에요')
@@ -62,6 +79,7 @@ def check_readonly(b,w,authorized):
   expect(q.locator('.fin-range-login')).to_be_visible()
   expect(q.locator('.fin-structure')).not_to_be_visible()
   assert sum(calls.values())==before
+  assert q.locator('.fin-unclassified-item,.fin-unclassified').count()==0
  assert q.locator('.fin-cols,.legacy-ledger,.fin-chat,.fin-form').count()==0
  expect(q.locator('body')).not_to_contain_text('SYNTHETIC_ROW_ONLY')
  c.close()
@@ -115,5 +133,5 @@ with sync_playwright() as p:
   for w,a in [(360,False),(360,True),(1280,True)]:check_readonly(b,w,a)
   check_memory_ops(b)
   assert not errors,errors
-  print('360/1280 actual route fixture: daily-closed groups and reviews reconcile, historical date purge, no rows or finance writes in readonly, normal finance keeps save/approval/prior filter')
+  print('360/1280 actual route fixture: daily-closed groups and reviews reconcile, historical date purge, only approved three fields on expansion, no raw rows or finance writes in readonly, normal finance keeps save/approval/prior filter')
  finally:b.close();srv.shutdown()

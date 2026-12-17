@@ -35,3 +35,11 @@
 .fin-structure-final{font-weight:850}
 .fin-structure :focus-visible{outline:3px solid #245b44;outline-offset:2px}
 @media(max-width:700px){.fin-structure-body{grid-template-columns:1fr}.fin-structure-todo{grid-row:1}.fin-structure-lead,.fin-structure-chart,.fin-structure-todo,.fin-structure-proof{padding:.63rem}.fin-structure-controls{gap:.4rem}.fin-structure-heading{gap:.45rem}.fin-structure-form{gap:.27rem}.fin-structure-heading h2{font-size:1.4rem}}
+
+.fin-unclassified{border-block:1px solid #c5ad70;margin:.55rem 0;padding:0 .15rem}
+.fin-unclassified summary{min-height:44px;color:#1b4d3b;overflow-wrap:anywhere}
+.fin-unclassified-content{padding:0 .15rem .45rem}
+.fin-unclassified-list{list-style:none;margin:0 0 .6rem;padding:0}
+.fin-unclassified-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.16rem .5rem;border-top:1px solid #d5c694;padding:.55rem 0 .5rem}
+.fin-unclassified-item time{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fin-unclassified-reason{grid-column:1/-1;color:var(--fin-sheet-muted);font-size:.82rem;overflow-wrap:anywhere}
