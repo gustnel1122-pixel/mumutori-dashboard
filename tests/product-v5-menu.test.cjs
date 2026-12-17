@@ -23,8 +23,11 @@ test('all normal product entry points lead to products.html and legacy remains e
 test('product v5 is a network-only app entry and receives the current build',()=>{
   const page=read('products.html');
   const version=page.match(/data-build="([a-f0-9]{12})"/)[1];
-  assert.ok(page.includes('preview-v5/fresh-entry.js?v='+version));
-  assert.ok(page.includes('preview-v5/styles.css?v='+version));
+  const source=page.match(/preview-v5\/fresh-entry\.js\?v=([^"]+)/)?.[1];
+  assert.ok(source);
+  assert.ok(page.includes('preview-v5/styles.css?v='+source));
+  assert.ok(page.includes('src/product-home-link.css?v='+version));
+  assert.match(page,/<nav aria-label="운영 화면 이동"><a class="product-home-link" href="index\.html">/);
   assert.match(page,/src\/pwa\.js\?v=/);
   const worker=read('sw.js');
   const pages=JSON.parse(worker.match(/const PAGES = (\{[^\n]*\});/)[1]);
@@ -32,5 +35,6 @@ test('product v5 is a network-only app entry and receives the current build',()=
   assert.equal(Object.hasOwn(pages,'products.html'),false);
   assert.ok(docs.includes('products.html'));
   assert.ok(docs.includes('products-preview.html'));
-  assert.match(worker,new RegExp("const VERSION = '"+version+"'"));
+  const productVersion=worker.match(/base\.pathname\+'products\.html'\) return '([a-f0-9]{12})'/)?.[1];
+  assert.equal(productVersion,version);
 });

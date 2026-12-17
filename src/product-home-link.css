@@ -1,0 +1,7 @@
+/* Internal return route, isolated from the legacy catalogue and global navigation. */
+.product-titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.product-titlebar h1{min-width:0}
+.product-home-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 11px;border:1px solid var(--bark);border-radius:8px;background:var(--card);color:var(--bark);font-size:.86rem;font-weight:720;line-height:1.2;text-decoration:none;white-space:nowrap}
+.product-home-link:hover{text-decoration:underline;text-underline-offset:3px}
+.product-home-link:focus-visible{outline:3px solid var(--bark);outline-offset:2px}
+.product-home-link svg{width:17px;height:17px;flex:none}
