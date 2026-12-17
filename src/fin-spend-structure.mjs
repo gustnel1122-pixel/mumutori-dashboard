@@ -78,70 +78,93 @@ function groupRow(item,gross){
    m,ac('fin-structure-line-note',$('span','',item.count+'건'),$('span','',gross>0?pct.format(share)+'%':'비중 없음')));
 }
 function jump(label,target){const link=$('a','fin-structure-link',label);link.href=target;return link;}
-function unclassifiedDetails(rows,tally,isAllowed){
- const detail=$('details','fin-structure-details fin-unclassified',$('summary','','미분류 지출 '+rows.length+'건 보기'));
- const panel=$('div','fin-unclassified-content');
- detail.append(panel);
- detail.addEventListener('toggle',()=>{
-  if(!detail.open||!detail.isConnected||!isAllowed()){panel.replaceChildren();return;}
-  const list=$('ul','fin-unclassified-list');
-  for(const row of rows){
-   const date=$('time','',row.date);date.dateTime=row.date;
-   list.append($('li','fin-unclassified-item',date,$('strong','fin-structure-money',textKrw(row.amount)),$('span','fin-unclassified-reason',row.reason)));
-  }
-  panel.replaceChildren(list,$('p','fin-structure-quiet','금액과 날짜로 기존 장부의 거래를 찾아 용도를 확인해 주세요. 여기서는 분류를 바꾸지 않아요.'));
-  if(tally!==rows.length)panel.append($('p','fin-structure-quiet','분류 미확인 합계 중 이 목록에 표시할 수 없는 기록은 기존 장부에서 확인해 주세요.'));
- });
- return detail;
-}
-function drawSpending(container,result,readOnly,isAllowed){
- const net=result?.status==='ready'||result?.status==='mismatch'?textKrw(result.net):'미확인';
- const lead=ac('fin-structure-lead',$('h3','','순장부 지출'),$('strong','fin-structure-big',net),$('p','fin-structure-quiet',result?interval(result.start,result.end)+' · 한국시간':'마감된 기간을 선택하세요.'));
+function createSpendingView(container,readOnly,isAllowed){
+ const amount=$('strong','fin-structure-big'),period=$('p','fin-structure-quiet'),note=$('p','fin-structure-quiet');
+ const lead=ac('fin-structure-lead',$('h3','','순장부 지출'),amount,period,note);
  lead.dataset.structureTotal='true';
- if(!result||result.status!=='ready'){
-  const reason=result?.status==='mismatch'?'기존 장부 합계와 분류 합이 맞지 않아 항목을 표시하지 않아요.':result?.status==='empty'?'이 기간에 확인된 장부 기록이 없어요. 지출 0원이라고 보는 건 아니에요.':'기록을 읽었더라도 두 날짜나 마감 범위가 없으면 숫자를 표시하지 않아요.';
-  lead.append($('p','fin-structure-quiet',reason));
-  container.replaceChildren(lead);return;
+
+ const list=$('ul','fin-structure-list'),moreTitle=$('summary',''),rest=$('ul','fin-structure-list');
+ const chartEmpty=$('p','fin-structure-quiet','확인된 지출 분류가 아직 없어요.');
+ const restEmpty=$('p','fin-structure-quiet','이 기간에 더 표시할 지출 항목이 없어요.');
+ const more=$('details','fin-structure-details fin-structure-more',moreTitle,rest,restEmpty);
+ const chart=$('section','fin-structure-chart',$('h3','','어디에 썼나요?'),
+  $('p','fin-structure-quiet','비중은 환불을 빼기 전 지출 기준이에요.'),list,chartEmpty,more);
+ more.addEventListener('toggle',()=>{more.hidden=!more.open&&!rest.childElementCount;});
+
+ const reviewAmount=$('strong','fin-structure-todo-value'),reviewNote=$('p','fin-structure-quiet'),checks=$('ul','fin-structure-checks');
+ const checkNote=$('p','fin-structure-quiet'),unavailable=$('p','fin-structure-quiet','분류 미확인 기록은 기존 장부에서 확인해 주세요.');
+ const unclassifiedTitle=$('summary',''),unclassifiedPanel=$('div','fin-unclassified-content');
+ const unclassified=$('details','fin-structure-details fin-unclassified',unclassifiedTitle,unclassifiedPanel);
+ let unclassifiedRows=[],unclassifiedCount=0;
+ function updateUnclassified(){
+  unclassified.hidden=!unclassified.open&&!unclassifiedRows.length;
+  if(!unclassified.open||!isAllowed()){unclassifiedPanel.replaceChildren();return;}
+  if(!unclassifiedRows.length){
+   unclassifiedPanel.replaceChildren($('p','fin-structure-quiet','이 기간에 더 표시할 미분류 지출이 없어요.'));return;
+  }
+  const ul=$('ul','fin-unclassified-list');
+  for(const row of unclassifiedRows){
+   const date=$('time','',row.date);date.dateTime=row.date;
+   ul.append($('li','fin-unclassified-item',date,$('strong','fin-structure-money',textKrw(row.amount)),$('span','fin-unclassified-reason',row.reason)));
+  }
+  unclassifiedPanel.replaceChildren(ul,$('p','fin-structure-quiet','금액과 날짜로 기존 장부의 거래를 찾아 용도를 확인해 주세요. 여기서는 분류를 바꾸지 않아요.'));
+  if(unclassifiedCount!==unclassifiedRows.length)unclassifiedPanel.append($('p','fin-structure-quiet','분류 미확인 합계 중 이 목록에 표시할 수 없는 기록은 기존 장부에서 확인해 주세요.'));
  }
- lead.append($('p','fin-structure-quiet',result.count+'건 · 받은 환불 차감 후 · 오늘 제외'));
- const columns=ac('fin-structure-body');
- const chart=$('section','fin-structure-chart',$('h3','','어디에 썼나요?'),$('p','fin-structure-quiet','비중은 환불을 빼기 전 지출 기준이에요.'));
- const list=$('ul','fin-structure-list');
- result.groups.slice(0,6).forEach(x=>list.append(groupRow(x,result.gross)));
- if(!result.groups.length)chart.append($('p','fin-structure-quiet','확인된 지출 분류가 아직 없어요.'));
- else chart.append(list);
- if(result.groups.length>6){
-  const more=$('details','fin-structure-details',$('summary','','나머지 항목 '+(result.groups.length-6)+'개'));
-  const rest=$('ul','fin-structure-list');
-  result.groups.slice(6).forEach(x=>rest.append(groupRow(x,result.gross)));
-  more.append(rest);chart.append(more);
- }
- const todo=$('section','fin-structure-todo',$('h3','','확인할 지출'),
-   $('strong','fin-structure-todo-value',textKrw(result.reviewAmount)), $('p','fin-structure-quiet',result.reviewCount+'건 · 총지출에 포함 · 환불은 별도 차감'));
- if(result.reviewCount){
-  const p=$('ul','fin-structure-checks');
-  result.review.forEach(x=>p.append($('li','',''+x.name+' '+x.count+'건 · '+textKrw(x.amount))));
-  todo.append(p);
-  const unclassifiedCount=result.review.find(x=>x.name===CHECK[0])?.count??0;
-  if(result.unclassified.length)todo.append(unclassifiedDetails(result.unclassified,unclassifiedCount,isAllowed));
-  else if(unclassifiedCount)todo.append($('p','fin-structure-quiet','분류 미확인 기록은 기존 장부에서 확인해 주세요.'));
-  todo.append($('p','fin-structure-quiet','분류·증빙을 먼저 확인해요. 개인 지출이나 세무 비용으로 단정하지 않아요.'));
- }else todo.append($('p','fin-structure-quiet','이 기간에 표시할 확인 대상은 없어요.'));
+ unclassified.addEventListener('toggle',updateUnclassified);
+ const todo=$('section','fin-structure-todo',$('h3','','확인할 지출'),reviewAmount,reviewNote,checks,unclassified,unavailable,checkNote);
  if(!readOnly)todo.append(jump('기존 거래와 필터 보기','#fin-ledger'));
- const disclosure=$('details','fin-structure-details fin-structure-proof',$('summary','','순지출 계산 보기'));
- const dl=$('dl','fin-structure-math');
- dl.append(receiptRow('분류된 지출',textKrw(result.groupAmount)),receiptRow('확인할 지출',textKrw(result.reviewAmount)),
-  receiptRow('받은 환불 차감 · '+result.refund.count+'건',result.refund.amount?('−'+textKrw(result.refund.amount)):'0원'),
-  receiptRow('순장부 지출',textKrw(result.net),'fin-structure-final'));
- disclosure.append(dl,$('p','fin-structure-quiet','사장님 인출·계좌 이동·확인 전 이체는 제외. 받은 환불은 받은 기간에서 뺐고 임의로 항목에 배분하지 않았어요. 신고용 비용과 다릅니다.'));
- if(result.excluded.pending)disclosure.append($('p','fin-structure-quiet','아직 맞춰보는 계좌 이동 출금 '+result.excluded.pending+'건은 합계에 넣지 않았어요.'));
- columns.append(chart,todo);
- container.replaceChildren(lead,columns,disclosure);
+ const columns=ac('fin-structure-body',chart,todo);
+
+ const math=$('dl','fin-structure-math'),pending=$('p','fin-structure-quiet');
+ const disclosure=$('details','fin-structure-details fin-structure-proof',$('summary','','순지출 계산 보기'),math,
+  $('p','fin-structure-quiet','사장님 인출·계좌 이동·확인 전 이체는 제외. 받은 환불은 받은 기간에서 뺐고 임의로 항목에 배분하지 않았어요. 신고용 비용과 다릅니다.'),pending);
+
+ function scrub(){
+  unclassifiedRows=[];unclassifiedCount=0;
+  unclassifiedPanel.replaceChildren();list.replaceChildren();rest.replaceChildren();checks.replaceChildren();math.replaceChildren();
+  // Detached controls retain neither the prior visible rows nor their open state.
+  more.open=unclassified.open=disclosure.open=false;
+  lead.remove();columns.remove();disclosure.remove();
+ }
+ return {scrub,draw(result){
+  amount.textContent=result?.status==='ready'||result?.status==='mismatch'?textKrw(result.net):'미확인';
+  period.textContent=result?interval(result.start,result.end)+' · 한국시간':'마감된 기간을 선택하세요.';
+  if(!result||result.status!=='ready'){
+   note.textContent=result?.status==='mismatch'?'기존 장부 합계와 분류 합이 맞지 않아 항목을 표시하지 않아요.':result?.status==='empty'?'이 기간에 확인된 장부 기록이 없어요. 지출 0원이라고 보는 건 아니에요.':'기록을 읽었더라도 두 날짜나 마감 범위가 없으면 숫자를 표시하지 않아요.';
+   scrub();container.replaceChildren(lead);return;
+  }
+  note.textContent=result.count+'건 · 받은 환불 차감 후 · 오늘 제외';
+  const extra=result.groups.slice(6);
+  list.replaceChildren(...result.groups.slice(0,6).map(x=>groupRow(x,result.gross)));
+  chartEmpty.hidden=!!result.groups.length;
+  moreTitle.textContent=extra.length?'나머지 항목 '+extra.length+'개':'나머지 항목';
+  rest.replaceChildren(...extra.map(x=>groupRow(x,result.gross)));
+  restEmpty.hidden=!!extra.length;
+  more.hidden=!extra.length&&!more.open;
+
+  reviewAmount.textContent=textKrw(result.reviewAmount);
+  reviewNote.textContent=result.reviewCount+'건 · 총지출에 포함 · 환불은 별도 차감';
+  checks.replaceChildren(...result.review.map(x=>$('li','',x.name+' '+x.count+'건 · '+textKrw(x.amount))));
+  checkNote.textContent=result.reviewCount?'분류·증빙을 먼저 확인해요. 개인 지출이나 세무 비용으로 단정하지 않아요.':'이 기간에 표시할 확인 대상은 없어요.';
+  unclassifiedRows=result.unclassified;
+  unclassifiedCount=result.review.find(x=>x.name===CHECK[0])?.count??0;
+  unavailable.hidden=!unclassifiedCount||!!unclassifiedRows.length;
+  unclassifiedTitle.textContent=unclassifiedRows.length?'미분류 지출 '+unclassifiedRows.length+'건 보기':'미분류 지출';
+  updateUnclassified();
+
+  math.replaceChildren(receiptRow('분류된 지출',textKrw(result.groupAmount)),receiptRow('확인할 지출',textKrw(result.reviewAmount)),
+   receiptRow('받은 환불 차감 · '+result.refund.count+'건',result.refund.amount?('−'+textKrw(result.refund.amount)):'0원'),
+   receiptRow('순장부 지출',textKrw(result.net),'fin-structure-final'));
+  pending.hidden=!result.excluded.pending;
+  pending.textContent=result.excluded.pending?'아직 맞춰보는 계좌 이동 출금 '+result.excluded.pending+'건은 합계에 넣지 않았어요.':'';
+  // Keep each native details and its summary connected and focused on same-period book updates.
+  if(columns.parentElement!==container)container.replaceChildren(lead,columns,disclosure);
+ }};
 }
 export function mountSpendingStructure(root,{core,getBook,isAllowed,readOnly}={}){
  if(!root||!core)return null;
  const date=new Date(),d=structureMonthRange(core,null,date);
- let window_=d,chosenDefault=true,cache=null;
+ let window_=d,chosenDefault=true,cache=null,view=null;
  const head=ac('fin-structure-heading',$('h2','','지출 한눈에 보기'));
  const controls=$('div','fin-structure-controls');
  const month=$('input','');month.type='month';month.min='2000-01';month.setAttribute('aria-label','지출 조회 월');
@@ -159,7 +182,7 @@ export function mountSpendingStructure(root,{core,getBook,isAllowed,readOnly}={}
   month.max=window_.current;month.value=window_.month;
   from.max=to.max=window_.last;from.value=window_.start??'';to.value=window_.end??'';
  }
- function reset(){cache=null;state.hidden=true;body.replaceChildren();root.hidden=true;}
+ function reset(){view?.scrub();view=null;cache=null;state.hidden=true;body.replaceChildren();root.hidden=true;}
  function draw(force=false){
   if(!isAllowed()){reset();return;}
   if(chosenDefault){
@@ -169,11 +192,17 @@ export function mountSpendingStructure(root,{core,getBook,isAllowed,readOnly}={}
   root.hidden=false;
   const book=getBook(),key=window_.start+'/'+window_.end;
   if(!force&&cache?.book===book&&cache?.key===key)return;
-  cache={book,key};
   const result=spendingBreakdown(core,book,window_.start,window_.end);
+  const rendered=JSON.stringify(result);
+  const samePeriod=cache?.key===key,sameView=samePeriod&&cache?.rendered===rendered;
+  cache={book,key,rendered};
+  if(!samePeriod){
+   view?.scrub();view=createSpendingView(body,readOnly,isAllowed);
+  }
+  if(sameView){if(result)state.hidden=true;return;}
   state.textContent=result?'':(!window_.end?'한국시간 기준 마감된 날이 아직 없어요.':'같은 달에서 오늘 이전의 시작일·종료일을 확인해 주세요.');
   state.hidden=!!result;
-  drawSpending(body,result,readOnly,isAllowed);
+  view.draw(result);
  }
  month.onchange=()=>{
   const selected=structureMonthRange(core,month.value);

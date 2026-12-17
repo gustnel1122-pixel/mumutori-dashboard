@@ -68,7 +68,7 @@ def check_readonly(b,w,authorized):
   expect(q.locator('[data-structure-total]')).to_contain_text('500원')
   expect(q.locator('.fin-structure-chart')).to_contain_text('차량 · 주유·주차')
   expect(q.locator('.fin-structure')).not_to_contain_text('12,000원')
-  expect(details).to_have_count(0)
+  expect(details).not_to_be_visible()
   expect(item).to_have_count(0)
   q.get_by_label('지출 조회 월').fill('2027-03')
   expect(q.locator('[data-structure-total]')).to_contain_text('미확인')

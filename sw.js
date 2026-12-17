@@ -12,7 +12,7 @@ function pageVersionFor(client) {
     const base = new URL(ROOT), url = new URL(client.url);
     if (url.origin === base.origin) {
       if (url.pathname === base.pathname || url.pathname === base.pathname+'index.html') return VERSION;
-      if (url.pathname === base.pathname+'finance.html') return '8283e7425c39';
+      if (url.pathname === base.pathname+'finance.html') return '199f26818f20';
       if (url.pathname === base.pathname+'ads.html') return '5702cf82cfd0';
       // The independent product home already has its own published build tag.
       if (url.pathname === base.pathname+'products.html') return '896df118be2c';

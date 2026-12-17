@@ -70,10 +70,14 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
     }
     return reqAbs(method, `${root}/${path}`.replace(/\/$/, ''), body);
   }
-  async function reqAbs(method, fullPath, body) {
+  async function reqAbs(method, fullPath, body, { optionalRead = false } = {}) {
     const url = await dbUrl(fullPath);
     const r = await fetch(url, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
-    if (r.status === 401 || r.status === 403) { status('denied'); throw Error('공용 장부를 열 권한이 없습니다. 공동 운영 Google 계정으로 로그인해 주세요.'); }
+    if (r.status === 401 || r.status === 403) {
+      // The owner-only raw inbox is optional. Its denial is not denial of the shared ledger already read.
+      if (optionalRead && method==='GET') return null;
+      status('denied'); throw Error('공용 장부를 열 권한이 없습니다. 공동 운영 Google 계정으로 로그인해 주세요.');
+    }
     if (!r.ok) throw Error('공용 장부 ' + (method === 'GET' ? '읽기' : '저장') + ' 실패 (' + r.status + ')');
     return r.status === 204 ? null : r.json();
   }
@@ -605,10 +609,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
         const legacy = test ? test.__inbox : await reqAbs('GET', INBOX_ROOT);
         let rawInbox;
         if (test) rawInbox = test.__rawInbox;
-        else {
-          try { rawInbox = await reqAbs('GET', RAW_INBOX_ROOT); }
-          catch (err) { if (state !== 'denied') throw err; status('ok'); }
-        }
+        else rawInbox = await reqAbs('GET', RAW_INBOX_ROOT, undefined, {optionalRead:true});
         // REVIEW is nested so older clients cannot mistake an uncertain alert for a transaction.
         const inbox = [...Object.values(legacy || {}), ...Object.values(rawInbox || {}).map(group => Object.fromEntries(Object.entries(group || {}).flatMap(([id,item]) => id==='review'&&item&&typeof item==='object' ? Object.entries(item).map(([rid,row])=>[rid,{...row,rawInbox:true}]) : [[id,{...item,rawInbox:true}]])))];
         if (!inbox) return 0;

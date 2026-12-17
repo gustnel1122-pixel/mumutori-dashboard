@@ -1,11 +1,11 @@
-import {mountSpendingStructure} from './fin-spend-structure.mjs?v=unclassified-detail-20261217';
+import {mountSpendingStructure} from './fin-spend-structure.mjs?v=stable-disclosures-20261217';
 import {mountSpendingRange} from './fin-spend-range.mjs?v=period-read-20261217';
 import {createFinSession} from './fin-session.js?v=access20261028';
 import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // PC 재무 화면(finance.html) 맨 위 '수기 입력 · 확인 필요' 패널 — 휴대폰 화면(quick.html)과 같은 부품(fin-form) · 같은 공용 장부(hub/financeV1).
 // ERP 화면은 이 PC 저장(localStorage)으로 그려지고 자주 다시 그려지므로, 패널 자리(#fin-hub-panel)가 새로 생길 때마다 다시 붙인다(장부 연결은 하나로 유지).
 import { onAuth, signIn } from './fbauth.js?v=access20261028';
-import { openFinStore } from './fin-hub.js?v=incomegroup20261209';
+import { openFinStore } from './fin-hub.js?v=optional-raw-inbox-20261217';
 import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=chat20261103';
 
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
@@ -138,11 +138,18 @@ function showState() {
 }
 const session=createFinSession({open:readFinanceOnly?openExpenseRead:openFinStore,processInbox:!readFinanceOnly,onBook:b=>{book=b||{entries:{},sales:{},meta:{}};loaded=!!b;draw();if(!readFinanceOnly&&!b&&host){const old=host.querySelector('.fin-form'),fresh=old.cloneNode(false);old.replaceWith(fresh);mountEntryForm(fresh,{store:()=>store,book:()=>book,source:'manual'});}showState();},onState:(state)=>{showState();const m=host?.querySelector(readFinanceOnly?'.fin-range-login':'.fin-login-msg');if(m)m.textContent=state==='loading'?'서버 권한을 확인하고 있어요.':state==='denied'?'이 계정의 공용 장부 접근을 확인하지 못했어요.':readFinanceOnly?'승인된 운영 계정으로 로그인하면 공용 장부 지출을 볼 수 있어요.':'';}});
 function mount(el) {
+  // A shell-only ERP refresh from another tab must not reset the current finance view.
+  const carried=session.allowed&&loaded&&spendingStructure?host?.querySelector('.fin-structure'):null;
   host = el; el.dataset.mounted = '1'; el.classList.add('fin-scope', 'fin-panel');
   el.innerHTML = summaryOnly?summaryShell:structureOnly?structureShell:SHELL;
   const range=el.querySelector('.fin-range');
   spendingRange=range?mountSpendingRange(range,{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded}):null;
-  spendingStructure=mountSpendingStructure(el.querySelector('.fin-structure'),{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded,readOnly:readFinanceOnly});
+  const structure=el.querySelector('.fin-structure');
+  if(structure&&carried)structure.replaceWith(carried);
+  else {
+    spendingStructure?.reset();
+    spendingStructure=mountSpendingStructure(structure,{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded,readOnly:readFinanceOnly});
+  }
   if(readFinanceOnly){showState();draw();return;}
   reviewUI=mountBankReviewUI({host:el,getBook:()=>book,getStore:()=>store,getUid:()=>activeUid,onSuccess:(type,action)=>{const m=host?.querySelector('.fin-list-msg');if(m)m.textContent=type==='bank'?'은행 알림을 장부에 확인했어요.':type==='collector'?(action==='keep'?'기존 자료를 유지했어요.':'새 제안을 적용했어요.'):type==='transfer'?(action==='keep'?'기존 짝을 유지했어요. 늦은 후보는 확인 대기에 남아요.':'선택한 계좌 이동 짝을 반영했어요.'):'확인한 내용을 장부에 반영했어요.';}});
   mountEntryForm(el.querySelector('.fin-form'), { store: () => store, book: () => book, source: 'manual' });
