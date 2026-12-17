@@ -1,5 +1,9 @@
 export default function finance(ctx){
   const {C,data,state,esc,won,money,badge,head,metric,link,btn,filters,finTabs,rowsTable,byDate,visible,accountName}=ctx;
+  if(new URLSearchParams(location.search).get('expense-summary')==='1'){
+    return head('기간 장부 지출','기간 합계만 보여요. 기록을 수정하거나 저장하지 않아요.',' <a class="inline-link" href="finance.html">재무 현황</a>')+
+      '<section class="panel" id="fin-hub-panel" aria-label="공용 장부 기간 합계"></section>';
+  }
   const s=C.financeSummary(data,state.month);
   const purchases=C.active(C.purchases(data)).filter(p=>!state.month||(p.date||p.receivedAt||'').startsWith(state.month));
   const sales=C.active(data.finance.channelTransactions).filter(r=>!state.month||r.date?.startsWith(state.month));

@@ -1,3 +1,4 @@
+import {mountSpendingRange} from './fin-spend-range.mjs?v=period-read-20261217';
 import {createFinSession} from './fin-session.js?v=access20261028';
 import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // PC 재무 화면(finance.html) 맨 위 '수기 입력 · 확인 필요' 패널 — 휴대폰 화면(quick.html)과 같은 부품(fin-form) · 같은 공용 장부(hub/financeV1).
@@ -7,7 +8,15 @@ import { openFinStore } from './fin-hub.js?v=incomegroup20261209';
 import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=chat20261103';
 
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
-let activeUid='',reviewUI=null;
+let activeUid='',reviewUI=null,spendingRange=null;
+const summaryOnly=new URLSearchParams(location.search).get('expense-summary')==='1';
+const rangeForm='<form autocomplete="off"><label>시작일 <input type="date" name="start" required></label><label>종료일 <input type="date" name="end" required></label><button type="submit">기간 합계 보기</button></form><output aria-live="polite"></output><p class="fin-range-basis"></p>';
+const summaryShell='<div class="panelhead"><h2>공용 장부 기간 합계</h2></div><div class="panelbody"><p class="fin-range-login" role="status">승인된 운영 계정으로 로그인하면 날짜별 장부 지출 합계를 볼 수 있어요.</p><section class="fin-range" hidden><h3>원장 기준 지출</h3>'+rangeForm+'</section></div>';
+// Same authorised finance GET, once. The ordinary store's watch callback can process the inbox, so do not expose it here.
+const openExpenseRead=callbacks=>{
+ const s=openFinStore(callbacks);
+ return {load:()=>s.load(),watch:()=>{},close:()=>s.close()};
+};
 // 장부 거르기(계좌 · 수단) — 계좌별 화면의 '이 계좌 줄 보기'는 ?account= 로 온다
 const filter = (() => { try { const q = new URLSearchParams(location.search); return { account: q.get('account') || '', method: q.get('method') || '' }; } catch { return { account: '', method: '' }; } })();
 let ledgerCount = filter.account || filter.method ? 20 : 8;
@@ -22,6 +31,7 @@ const SHELL = `<div class="panelhead"><h2>이번 달 장부 · 수기 입력</h2
     <p class="fc-note">Claude에는 보낸 말과 후보 거래의 날짜 · 금액만 가요(카드번호 · 이름은 지우고) · 확실한 것만 바로 분류하고, 애매하면 되물어요 · 줄마다 되돌리기 가능</p><p class="q-msg fc-err" role="alert"></p>
   </section>
   <div class="metrics fin-sum" hidden></div>
+  <details class="fin-range" hidden><summary>기간 장부 지출 보기</summary>${rangeForm}</details>
   <div class="fin-settle" hidden></div>
   <div class="fin-login" hidden><p>공용 장부는 공동 운영 Google 계정으로만 열려요. 휴대폰 입력 · 결제 알림이 같은 장부에 쌓입니다.</p><button type="button" class="q-btn q-primary fin-signin">구글로 로그인</button><p class="q-msg fin-login-msg" role="alert"></p></div>
   <div class="fin-cols" hidden>
@@ -61,6 +71,8 @@ function drawSummary(needs) {
 }
 function draw() {
   if (!host) return;
+  spendingRange?.draw();
+  if(summaryOnly)return;
   const fb = host.querySelector('.fin-filter-box');
   if (!fb.firstChild) fb.innerHTML = ledgerFilter(filter);
   let n = renderLists({ book, needsRoot: host.querySelector('.fin-needs-box'), recentRoot: host.querySelector('.fin-recent'), recentCount: ledgerCount, filter, chatBox: true });
@@ -100,6 +112,12 @@ function chatPoll(n = 0, wait = 5000) {
 function showState() {
   if (!host) return;
   const ok = session.allowed;
+  host.querySelector('.fin-range').hidden=!ok;
+  if(summaryOnly){
+    host.querySelector('.fin-range-login').hidden=ok;
+    if(!ok)spendingRange?.reset();
+    return;
+  }
   host.querySelector('.fin-login').hidden = ok;
   host.querySelector('.fin-cols').hidden = !ok;
   host.querySelector('.fin-sum').hidden = !ok;
@@ -108,10 +126,12 @@ function showState() {
   host.querySelector('.fin-chat').hidden = !ok || !chatOn(book);
   host.querySelector('.fin-settle').hidden = !ok;
 }
-const session=createFinSession({open:openFinStore,processInbox:true,onBook:b=>{book=b||{entries:{},sales:{},meta:{}};loaded=!!b;draw();if(!b&&host){const old=host.querySelector('.fin-form'),fresh=old.cloneNode(false);old.replaceWith(fresh);mountEntryForm(fresh,{store:()=>store,book:()=>book,source:'manual'});}showState();},onState:(state)=>{showState();const m=host?.querySelector('.fin-login-msg');if(m)m.textContent=state==='loading'?'서버 권한을 확인하고 있어요.':state==='denied'?'이 계정의 공용 장부 접근을 확인하지 못했어요.':'';}});
+const session=createFinSession({open:summaryOnly?openExpenseRead:openFinStore,processInbox:!summaryOnly,onBook:b=>{book=b||{entries:{},sales:{},meta:{}};loaded=!!b;draw();if(!summaryOnly&&!b&&host){const old=host.querySelector('.fin-form'),fresh=old.cloneNode(false);old.replaceWith(fresh);mountEntryForm(fresh,{store:()=>store,book:()=>book,source:'manual'});}showState();},onState:(state)=>{showState();const m=host?.querySelector(summaryOnly?'.fin-range-login':'.fin-login-msg');if(m)m.textContent=state==='loading'?'서버 권한을 확인하고 있어요.':state==='denied'?'이 계정의 공용 장부 접근을 확인하지 못했어요.':summaryOnly?'승인된 운영 계정으로 로그인하면 날짜별 장부 지출 합계를 볼 수 있어요.':'';}});
 function mount(el) {
   host = el; el.dataset.mounted = '1'; el.classList.add('fin-scope', 'fin-panel');
-  el.innerHTML = SHELL;
+  el.innerHTML = summaryOnly?summaryShell:SHELL;
+  spendingRange=mountSpendingRange(el.querySelector('.fin-range'),{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded});
+  if(summaryOnly){showState();draw();return;}
   reviewUI=mountBankReviewUI({host:el,getBook:()=>book,getStore:()=>store,getUid:()=>activeUid,onSuccess:(type,action)=>{const m=host?.querySelector('.fin-list-msg');if(m)m.textContent=type==='bank'?'은행 알림을 장부에 확인했어요.':type==='collector'?(action==='keep'?'기존 자료를 유지했어요.':'새 제안을 적용했어요.'):type==='transfer'?(action==='keep'?'기존 짝을 유지했어요. 늦은 후보는 확인 대기에 남아요.':'선택한 계좌 이동 짝을 반영했어요.'):'확인한 내용을 장부에 반영했어요.';}});
   mountEntryForm(el.querySelector('.fin-form'), { store: () => store, book: () => book, source: 'manual' });
   bindListActions(el, { store: () => store, book: () => book, onError: m => { el.querySelector('.fin-list-msg').textContent = m; }, onRedraw: draw, onMore: () => { ledgerCount += 20; draw(); } });
