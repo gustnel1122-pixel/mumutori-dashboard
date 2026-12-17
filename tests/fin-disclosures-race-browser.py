@@ -54,7 +54,7 @@ def check_width(browser,width):
     && _qa.fetches.filter(([path])=>path==='/hub/financeV1.json').length>=2""")
  page.wait_for_timeout(180)
  stats=page.evaluate("""() => ({open:_qa.details.map(n=>n.open),connected:_qa.details.map(n=>n.isConnected),
-   actualOpen:Array.from(document.querySelectorAll('.fin-structure-body details,.fin-structure-proof')).map(n=>n.open),
+   actualOpen:Array.from(document.querySelectorAll('.fin-structure-more,.fin-unclassified,.fin-structure-proof')).map(n=>n.open),
    inbox:_qa.fetches.filter(([u])=>u.includes('Inbox')).length})""")
  print('startup-proof',width,stats,flush=True)
  assert stats['actualOpen']==[True,True,True] and all(stats['connected']),stats

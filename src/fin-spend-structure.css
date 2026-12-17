@@ -43,3 +43,17 @@
 .fin-unclassified-item{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.16rem .5rem;border-top:1px solid #d5c694;padding:.55rem 0 .5rem}
 .fin-unclassified-item time{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .fin-unclassified-reason{grid-column:1/-1;color:var(--fin-sheet-muted);font-size:.82rem;overflow-wrap:anywhere}
+
+.fin-category-summary{list-style:none;position:relative;padding:.12rem 1.05rem .12rem 0;overflow-wrap:anywhere}
+.fin-category-summary::-webkit-details-marker{display:none}
+.fin-category-summary::after{content:'';position:absolute;right:.17rem;top:.5rem;width:.48rem;height:.48rem;border:solid #2c5b46;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fin-category[open]>.fin-category-summary::after{top:.7rem;transform:rotate(225deg)}
+.fin-category-summary .fin-category-count{font-weight:800;color:#1b4d3b;text-decoration:underline;text-underline-offset:.13em}
+.fin-category-summary:hover .fin-category-count{color:#0e2e22}
+.fin-category-body{margin:.35rem 0 .28rem;padding:0 .5rem;background:#edf6f0;border-radius:5px}
+.fin-category-body:empty{display:none}
+.fin-category-payments{list-style:none;margin:0;padding:0}
+.fin-category-payment{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.13rem .5rem;padding:.52rem 0;border-bottom:1px solid #bdd0c4}
+.fin-category-payment:last-child{border:0}
+.fin-category-payment time{font-size:.79rem;font-variant-numeric:tabular-nums;color:#3d5a4c}
+.fin-category-payee{grid-column:1/-1;overflow-wrap:anywhere}

@@ -11,15 +11,30 @@ function safeDate(value){
  const stamp=Date.parse(value+'T00:00:00Z');
  return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===value;
 }
+const PAYMENT_UNKNOWN='결제 내용 확인 필요';
+const KNOWN_PAYMENT=new Set([
+ '쿠팡','쿠팡페이','쿠팡 와우','쿠팡 와우 멤버십','네이버','네이버페이','네이버플러스 멤버십','네이버플러스멤버십','스마트스토어','네이버 검색광고','네이버 광고',
+ '다이소','우체국','우체국 택배','한진택배','롯데택배','CJ대한통운','대한통운','이마트','홈플러스','롯데마트','GS25','CU','세븐일레븐','이마트24',
+ '식스샵','Sixshop','토스페이','오픈에이아이','앤트로픽','카카오모빌리티','네이버클라우드','네이버 클라우드','한국전력공사','국세청','KT','SK텔레콤','LG유플러스','토스페이먼츠','아이템스카우트','쿠팡이츠','배달의민족','요기요','스타벅스','메가커피','컴포즈커피',
+ 'Google','Google One','Google AI Plus','YouTube Premium','구글','구글 원','유튜브 프리미엄','OpenAI','ChatGPT','ChatGPT Plus','ChatGPT Pro','Anthropic','Claude','Claude Pro','Claude Max','Adobe','애플','Apple','Apple Services','Microsoft','Microsoft 365','메타 광고','Meta Ads','1688','알리바바',
+].map(name=>name.toLowerCase()));
+export function paymentDisplayName(value){
+ // This is the existing transaction title (vendor), never a memo, card, account, alert or AI field.
+ if(typeof value!=='string'||value.length>96||/[\p{C}\n\r]/u.test(value))return PAYMENT_UNKNOWN;
+ const label=value.normalize('NFKC').trim().replace(/\s+/gu,' ');
+ if(!label||label.length>60||/[@+/:\\*#_=<>]|\b(?:com|net|org|co\.kr)\b|계좌|카드|승인번호|예금주|받는\s*분|보낸\s*분|고객명|대표자|송금|이체|명의|전화|휴대폰|이메일|주민번호|님(?:\s|$)/iu.test(label))return PAYMENT_UNKNOWN;
+ // A business-like suffix on a freely entered vendor is not proof that it contains no person's name.
+ return KNOWN_PAYMENT.has(label.toLowerCase())?label:PAYMENT_UNKNOWN;
+}
 const bucket=()=>({amount:0,count:0});
 const add=(map,name,value)=>{const x=map.get(name)??bucket();x.amount+=value;x.count++;map.set(name,x);};
 const sorted=map=>[...map].map(([name,value])=>({name,...value})).sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name,'ko'));
-export function spendingBreakdown(core,book,start,end,now=new Date()){
+export function spendingBreakdown(core,book,start,end,now=new Date(),{includePayments=false}={}){
  const canonical=bookSpendingForRange(core,book,start,end,now);
  if(!canonical)return null;
  const known=new Set(core.OUT_CATEGORIES),held=core.pendingTransferIds(book);
  const groups=new Map(),review=new Map(),refund=bucket(),excluded={moves:0,owner:0,pending:0};
- const unclassified=[];
+ const unclassified=[],paymentGroups=includePayments?new Map():null;
  let considered=0;
  for(const row of Object.values(book.entries??{})){
   if(!row||row.status==='void'||typeof row.date!=='string'||row.date<start||row.date>end)continue;
@@ -36,9 +51,15 @@ export function spendingBreakdown(core,book,start,end,now=new Date()){
   if(categoryReason||!amountOk)why=CHECK[0];
   else if(row.category===core.OWNER_MEAL)why=CHECK[1];
   else if(core.checkReasons(row).length)why=CHECK[2];
-  if(why)add(review,why,value);else add(groups,row.category,value);
-  // Same included outflow as the tally; never pass the original row or any of its strings except an exact calendar date.
   const hasAmount=typeof row.amount==='number'||(typeof row.amount==='string'&&/^[0-9]+$/.test(row.amount));
+  if(why)add(review,why,value);else {
+   add(groups,row.category,value);
+   if(paymentGroups&&hasAmount&&safeDate(row.date)){
+    const rows=paymentGroups.get(row.category)??[];
+    rows.push({date:row.date,amount:value,label:paymentDisplayName(row.vendor)});paymentGroups.set(row.category,rows);
+   }
+  }
+  // For the unclassified disclosure never pass the original row or any of its strings except an exact calendar date.
   if(why===CHECK[0]&&categoryReason&&row.category!==core.OWNER_MEAL&&hasAmount&&amountOk&&safeDate(row.date)){
    unclassified.push({date:row.date,amount:value,reason:UNCLASSIFIED_REASON[categoryReason]});
   }
@@ -51,9 +72,15 @@ export function spendingBreakdown(core,book,start,end,now=new Date()){
  if(!Number.isSafeInteger(gross)||!Number.isSafeInteger(refund.amount)||canonical.refundKrw!==refund.amount||gross-refund.amount!==canonical.amountKrw){
   return {status:'mismatch',start,end,net:canonical.amountKrw};
  }
- return {status:considered||excluded.pending?'ready':'empty',start,end,net:canonical.amountKrw,gross,refund,
+ const output={status:considered||excluded.pending?'ready':'empty',start,end,net:canonical.amountKrw,gross,refund,
    groups:categories,review:needs,groupAmount,reviewAmount,reviewCount:counted(needs),count:counted(categories)+counted(needs),excluded,
    unclassified:unclassified.sort((a,b)=>b.date.localeCompare(a.date)||b.amount-a.amount)};
+ if(paymentGroups)output.payments=Object.fromEntries(categories.map(x=>{
+  const rows=paymentGroups.get(x.name)??[];
+  return [x.name, rows.length===x.count&&sum(rows)===x.amount
+   ?rows.sort((a,b)=>b.date.localeCompare(a.date)||b.amount-a.amount||a.label.localeCompare(b.label,'ko')):null];
+ }));
+ return output;
 }
 const $=(tag,cl,...kids)=>{const node=document.createElement(tag);if(cl)node.className=cl;for(const k of kids)if(k!==null&&k!==undefined)node.append(k);return node;};
 const textKrw=n=>won.format(n)+'원';
@@ -71,11 +98,37 @@ const ac=(keys,...kids)=>$('div',keys,...kids);
 function receiptRow(label,value,cl=''){
  return ac('fin-structure-math-row '+cl,$('dt','',label),$('dd','',value));
 }
-function groupRow(item,gross){
- const label=friendly(item.name),share=gross>0?item.amount/gross*100:0;
- const m=$('meter','fin-structure-bar');m.min=0;m.max=100;m.value=Math.max(0,Math.min(100,share));m.setAttribute('aria-hidden','true');
- return $('li','fin-structure-line',ac('fin-structure-line-head',$('strong','',label),$('strong','fin-structure-money',textKrw(item.amount))),
-   m,ac('fin-structure-line-note',$('span','',item.count+'건'),$('span','',gross>0?pct.format(share)+'%':'비중 없음')));
+function createGroupRow(readOnly,isAllowed){
+ const label=$('strong',''),money=$('strong','fin-structure-money'),count=$('span','fin-category-count'),rate=$('span','');
+ const meter=$('meter','fin-structure-bar');meter.min=0;meter.max=100;meter.setAttribute('aria-hidden','true');
+ const head=$('span','fin-structure-line-head',label,money),line=$('span','fin-structure-line-note',count,rate);
+ const panel=$('div','fin-category-body');
+ const summary=readOnly?null:$('summary','fin-category-summary',head,meter,line);
+ const fold=summary?$('details','fin-structure-details fin-category',summary,panel):null;
+ const li=fold?$('li','fin-structure-line fin-category-line',fold):$('li','fin-structure-line',head,meter,line);
+ let payments=null;
+ function refresh(){
+  const outer=li.closest('.fin-structure-more');
+  if(!fold?.open||!isAllowed()||!li.isConnected||(outer&&!outer.open)){panel.replaceChildren();return;}
+  if(!payments?.length){
+   panel.replaceChildren($('p','fin-structure-quiet','합계와 대조할 수 없는 결제 건은 기존 장부에서 확인해 주세요.'),jump('기존 거래 목록 보기','#fin-ledger'));return;
+  }
+  const list=$('ul','fin-category-payments');
+  for(const row of payments){
+   const date=$('time','',row.date);date.dateTime=row.date;
+   list.append($('li','fin-category-payment',date,$('strong','fin-structure-money',textKrw(row.amount)),$('span','fin-category-payee',row.label)));
+  }
+  panel.replaceChildren(list);
+  if(payments.some(row=>row.label===PAYMENT_UNKNOWN))panel.append($('p','fin-structure-quiet','이름이 확인되지 않은 결제는 날짜와 금액으로 기존 장부에서 확인해 주세요.'),jump('기존 거래 목록 보기','#fin-ledger'));
+ }
+ fold?.addEventListener('toggle',refresh);
+ return {li,fold,summary,refresh,reset(){payments=null;panel.replaceChildren();if(fold)fold.open=false;li.remove();},
+  update(item,gross,rows){
+   const share=gross>0?item.amount/gross*100:0;
+   label.textContent=friendly(item.name);money.textContent=textKrw(item.amount);
+   count.textContent=item.count+'건'+(fold?' 보기':'');rate.textContent=gross>0?pct.format(share)+'%':'비중 없음';
+   meter.value=Math.max(0,Math.min(100,share));payments=rows??null;
+  }};
 }
 function jump(label,target){const link=$('a','fin-structure-link',label);link.href=target;return link;}
 function createSpendingView(container,readOnly,isAllowed){
@@ -87,9 +140,38 @@ function createSpendingView(container,readOnly,isAllowed){
  const chartEmpty=$('p','fin-structure-quiet','확인된 지출 분류가 아직 없어요.');
  const restEmpty=$('p','fin-structure-quiet','이 기간에 더 표시할 지출 항목이 없어요.');
  const more=$('details','fin-structure-details fin-structure-more',moreTitle,rest,restEmpty);
+ const groupNotice=$('p','fin-structure-quiet');groupNotice.setAttribute('role','status');groupNotice.hidden=true;
  const chart=$('section','fin-structure-chart',$('h3','','어디에 썼나요?'),
-  $('p','fin-structure-quiet','비중은 환불을 빼기 전 지출 기준이에요.'),list,chartEmpty,more);
- more.addEventListener('toggle',()=>{more.hidden=!more.open&&!rest.childElementCount;});
+  $('p','fin-structure-quiet',readOnly?'비중은 환불을 빼기 전 지출 기준이에요.':'항목을 눌러 결제 내역을 볼 수 있어요. 비중은 환불 전 기준이에요.'),list,chartEmpty,groupNotice,more);
+ const categoryRows=new Map();
+ more.addEventListener('toggle',()=>{
+  more.hidden=!more.open&&!rest.childElementCount;
+  for(const child of categoryRows.values())if(child.li.parentElement===rest)child.refresh();
+ });
+ function updateCategories(result){
+  const visible=new Set(result.groups.map(x=>x.name));
+  const focused=document.activeElement;
+  for(const [name,child] of categoryRows)if(!visible.has(name)){
+   if(child.fold?.open){groupNotice.textContent=friendly(name)+'에 이 기간 표시할 결제가 없어요.';groupNotice.hidden=false;}
+   child.reset();categoryRows.delete(name);
+  }
+  const extra=result.groups.slice(6);
+  chartEmpty.hidden=!!result.groups.length;
+  moreTitle.textContent=extra.length?'나머지 항목 '+extra.length+'개':'나머지 항목';
+  restEmpty.hidden=!!extra.length;
+  let topIndex=0,restIndex=0;
+  result.groups.forEach((item,index)=>{
+   let child=categoryRows.get(item.name);
+   if(!child){child=createGroupRow(readOnly,isAllowed);categoryRows.set(item.name,child);}
+   const target=index<6?list:rest;
+   if(index>=6&&child.fold?.open&&child.li.parentElement===list)more.open=true;
+   const slot=index<6?topIndex++:restIndex++;
+   if(target.children[slot]!==child.li)target.insertBefore(child.li,target.children[slot]??null);
+   child.update(item,result.gross,result.payments?.[item.name]);
+  });
+  more.hidden=!extra.length&&!more.open;
+  if(focused?.isConnected&&focused.matches('.fin-category-summary')&&document.activeElement!==focused)focused.focus({preventScroll:true});
+ }
 
  const reviewAmount=$('strong','fin-structure-todo-value'),reviewNote=$('p','fin-structure-quiet'),checks=$('ul','fin-structure-checks');
  const checkNote=$('p','fin-structure-quiet'),unavailable=$('p','fin-structure-quiet','분류 미확인 기록은 기존 장부에서 확인해 주세요.');
@@ -121,7 +203,9 @@ function createSpendingView(container,readOnly,isAllowed){
 
  function scrub(){
   unclassifiedRows=[];unclassifiedCount=0;
-  unclassifiedPanel.replaceChildren();list.replaceChildren();rest.replaceChildren();checks.replaceChildren();math.replaceChildren();
+  unclassifiedPanel.replaceChildren();checks.replaceChildren();math.replaceChildren();
+  for(const child of categoryRows.values())child.reset();
+  categoryRows.clear();groupNotice.textContent='';groupNotice.hidden=true;
   // Detached controls retain neither the prior visible rows nor their open state.
   more.open=unclassified.open=disclosure.open=false;
   lead.remove();columns.remove();disclosure.remove();
@@ -134,13 +218,7 @@ function createSpendingView(container,readOnly,isAllowed){
    scrub();container.replaceChildren(lead);return;
   }
   note.textContent=result.count+'건 · 받은 환불 차감 후 · 오늘 제외';
-  const extra=result.groups.slice(6);
-  list.replaceChildren(...result.groups.slice(0,6).map(x=>groupRow(x,result.gross)));
-  chartEmpty.hidden=!!result.groups.length;
-  moreTitle.textContent=extra.length?'나머지 항목 '+extra.length+'개':'나머지 항목';
-  rest.replaceChildren(...extra.map(x=>groupRow(x,result.gross)));
-  restEmpty.hidden=!!extra.length;
-  more.hidden=!extra.length&&!more.open;
+  updateCategories(result);
 
   reviewAmount.textContent=textKrw(result.reviewAmount);
   reviewNote.textContent=result.reviewCount+'건 · 총지출에 포함 · 환불은 별도 차감';
@@ -159,6 +237,7 @@ function createSpendingView(container,readOnly,isAllowed){
   pending.textContent=result.excluded.pending?'아직 맞춰보는 계좌 이동 출금 '+result.excluded.pending+'건은 합계에 넣지 않았어요.':'';
   // Keep each native details and its summary connected and focused on same-period book updates.
   if(columns.parentElement!==container)container.replaceChildren(lead,columns,disclosure);
+  for(const child of categoryRows.values())child.refresh();
  }};
 }
 export function mountSpendingStructure(root,{core,getBook,isAllowed,readOnly}={}){
@@ -192,7 +271,7 @@ export function mountSpendingStructure(root,{core,getBook,isAllowed,readOnly}={}
   root.hidden=false;
   const book=getBook(),key=window_.start+'/'+window_.end;
   if(!force&&cache?.book===book&&cache?.key===key)return;
-  const result=spendingBreakdown(core,book,window_.start,window_.end);
+  const result=spendingBreakdown(core,book,window_.start,window_.end,new Date(),{includePayments:!readOnly});
   const rendered=JSON.stringify(result);
   const samePeriod=cache?.key===key,sameView=samePeriod&&cache?.rendered===rendered;
   cache={book,key,rendered};

@@ -1,4 +1,4 @@
-import {mountSpendingStructure} from './fin-spend-structure.mjs?v=stable-disclosures-20261217';
+import {mountSpendingStructure} from './fin-spend-structure.mjs?v=category-payments-20261217';
 import {mountSpendingRange} from './fin-spend-range.mjs?v=period-read-20261217';
 import {createFinSession} from './fin-session.js?v=access20261028';
 import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
