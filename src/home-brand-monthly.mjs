@@ -2,6 +2,7 @@ import {dayAdd, kstDay, parseDay, windowFor} from './home-ad-reports-core.mjs';
 export const MONTH_PATH='hub/brandMonthlyBriefV1';
 export const BOOK_PATH='hub/brandMonthlyBookSpendV1';
 export const FX_PATH='hub/brandMonthlyFxV1';
+export const OFFICIAL_AD_PATH='hub/brandMonthlyAdSpendV1';
 const number=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<1e12;
 const int=n=>number(n)&&Number.isSafeInteger(n);
 const netMoney=n=>Number.isSafeInteger(n)&&Math.abs(n)<1e12;
@@ -74,7 +75,16 @@ export function readMonthFx(raw,range,now=Date.now()){
  const {periodStart,periodEnd,rateDate,usdKrw,sourceLabel}=raw;
  return {periodStart,periodEnd,rateDate,usdKrw,sourceLabel,sourceUrl:url.href};
 }
-export function overallMonthRoas(sales,ads,fx,range){
+export function readMonthOfficialAds(raw,range,now=Date.now()){
+ if(!raw||raw.version!==1||raw.status!=='verified'||raw.monthKey!==range.month||raw.basis!=='official_full_period_ad_accounts'||
+    raw.start!==range.start||raw.end!==range.through||!inMonth(raw.start,raw.end,range)||
+    !checked(raw.checkedAt,raw.end,now)||kstDay(Date.parse(raw.checkedAt))<=raw.end)return null;
+ const meta=raw.meta,naver=raw.naver;
+ if(meta?.currency!=='USD'||meta.scope!=='meta_ad_account'||!number(meta.spend)||
+    naver?.currency!=='KRW'||naver.scope!=='naver_searchad_account_all_campaigns'||!int(naver.spend))return null;
+ return {start:raw.start,end:raw.end,checkedAt:raw.checkedAt,metaUsd:meta.spend,naverKrw:naver.spend};
+}
+export function overallMonthRoas(sales,ads,fx,range,official){
  const t=sales?.total;
  if(!t?.allConfirmed||t.shared?.start!==range.start||!t.shared?.end)return {status:'sales'};
  const {start,end}=t.shared;
@@ -83,14 +93,17 @@ export function overallMonthRoas(sales,ads,fx,range){
    if(!rows.length||rows.at(-1)?.day!==end||a?.conflict)return null;
    return {spend:rows.reduce((z,x)=>z+x.value,0),count:rows.length};
  };
- const meta=slice('meta'),power=slice('naver_powerlink'),shop=slice('naver_shopping');
- if(!meta||!power||!shop)return {status:'ad',start,end};
- const naverKrw=power.spend+shop.spend;
- if(meta.spend>0&&(!fx||fx.periodStart!==start||fx.periodEnd!==end))return {status:'fx',start,end};
- const exactCost=naverKrw+meta.spend*(fx?.usdKrw??0);
- if(!(exactCost>0&&Number.isFinite(exactCost)))return {status:'ad',start,end};
- return {status:'ready',percent:t.revenueKrw/exactCost*100,costKrw:Math.round(exactCost),naverKrw,metaUsd:meta.spend,
-   revenueKrw:t.revenueKrw,start,end,coverage:{meta:meta.count,power:power.count,shop:shop.count},fx:meta.spend>0?fx:null};
+ const useOfficial=official?.start===start&&official?.end===end;
+ const meta=useOfficial?null:slice('meta'),power=useOfficial?null:slice('naver_powerlink'),shop=useOfficial?null:slice('naver_shopping');
+ if(!useOfficial&&(!meta||!power||!shop))return {status:'ad',start,end};
+ const naverKrw=useOfficial?official.naverKrw:power.spend+shop.spend;
+ const metaUsd=useOfficial?official.metaUsd:meta.spend;
+ if(metaUsd>0&&(!fx||fx.periodStart!==start||fx.periodEnd!==end))return {status:'fx',start,end};
+ const exactCost=naverKrw+metaUsd*(fx?.usdKrw??0);
+ if(!(exactCost>0&&Number.isFinite(exactCost)))return {status:exactCost===0?'zero':'ad',start,end};
+ return {status:'ready',percent:t.revenueKrw/exactCost*100,costKrw:Math.round(exactCost),naverKrw,metaUsd,
+   revenueKrw:t.revenueKrw,start,end,coverage:useOfficial?null:{meta:meta.count,power:power.count,shop:shop.count},
+   official:useOfficial,fx:metaUsd>0?fx:null};
 }
 const ids={meta:'USD',naver_powerlink:'KRW',naver_shopping:'KRW'};
 export function summarizeMonthAds(rows,range){
@@ -148,7 +161,7 @@ function task(id,name,lines,metadata){
  if(metadata)section.append($('p','ops-month-note',metadata));
  return section;
 }
-export function renderBrandMonth({host,range,phase,adPhase,sales,book,ads,fx,observation,daySources,product,performance,onRefresh,onMonth}){
+export function renderBrandMonth({host,range,phase,adPhase,sales,book,ads,fx,officialAds,observation,daySources,product,performance,onRefresh,onMonth}){
  const header=$('header','ops-month-head');
  const time=$('p','ops-month-datestamp',range.month.replace('-','년 ')+'월');
  const title=$('h1','','월간 운영 성적표');title.id='ops-month-heading';
@@ -192,12 +205,15 @@ export function renderBrandMonth({host,range,phase,adPhase,sales,book,ads,fx,obs
  }
  const roas=unit('광고비·전체 ROAS','roas');
  const meta=ads?.meta, power=ads?.naver_powerlink, shop=ads?.naver_shopping;
- roas.append($('p','ops-month-definition','이달 확인된 광고비'),
-  labelValue('메타',money(meta?.spend,'USD')),labelValue('네이버',number(power?.spend)||number(shop?.spend)?money((power?.spend??0)+(shop?.spend??0),'KRW'):'미확인'));
+ const metaShown=officialAds?officialAds.metaUsd:meta?.spend;
+ const naverShown=officialAds?officialAds.naverKrw:number(power?.spend)||number(shop?.spend)?(power?.spend??0)+(shop?.spend??0):null;
+ roas.append($('p','ops-month-definition',officialAds?'매체 공식 월 광고비':'이달 확인된 광고비'),
+  labelValue('메타',money(metaShown,'USD')),labelValue('네이버',money(naverShown,'KRW')));
+ if(officialAds)roas.append($('p','ops-month-note',dates(officialAds.start,officialAds.end)+' · 메타 광고계정과 연결된 네이버 검색광고 계정 전체 기준.'));
  const k=range.closedEligible.length;
- if(!k||!(number(meta?.spend)||number(power?.spend)||number(shop?.spend)))roas.append($('p','ops-month-note',adPhase==='error'?'광고비 원본 연결을 확인해 주세요.':'확인된 마감 자료 없음'));
- const overall=overallMonthRoas(sales,ads,fx,range),q=shop?.roas, ratio=$('div','ops-month-roas-ratio');
- const waiting={sales:'같은 기간의 세 채널 매출 확인 필요',ad:'같은 마감일의 광고비 확인 필요',fx:'환율 확인 중'};
+ if(!officialAds&&(!k||!(number(meta?.spend)||number(power?.spend)||number(shop?.spend))))roas.append($('p','ops-month-note',adPhase==='error'?'광고비 원본 연결을 확인해 주세요.':'확인된 마감 자료 없음'));
+ const overall=overallMonthRoas(sales,ads,fx,range,officialAds),q=shop?.roas, ratio=$('div','ops-month-roas-ratio');
+ const waiting={sales:'같은 기간의 세 채널 매출 확인 필요',ad:'같은 마감일의 광고비 확인 필요',fx:'환율 확인 중',zero:'확인된 광고비가 0원이어서 비율을 계산하지 않아요.'};
  ratio.append($('p','ops-month-scope','전체 매출 기준'),
   $('strong','ops-month-value'+(overall.status==='ready'?'':' ops-month-pending'),overall.status==='ready'?fmt.format(overall.percent)+'%':overall.status==='fx'?'환율 확인 중':'미확인'),
   $('p','ops-month-note',overall.status==='ready'?dates(overall.start,overall.end)+' · '+money(overall.revenueKrw,'KRW')+' ÷ 약 '+money(overall.costKrw,'KRW'):overall.status==='fx'?'원화 광고비가 확인되면 계산해요.':waiting[overall.status]),
@@ -210,9 +226,10 @@ export function renderBrandMonth({host,range,phase,adPhase,sales,book,ads,fx,obs
  sourceRoas.append($('p','ops-month-note',q?fmt.format(q.percent)+'% · '+money(q.revenue,'KRW')+' ÷ '+money(q.spend,'KRW')+' · '+q.days+'/'+k+'일':'비교 가능한 구매매출·광고비 없음'),
   $('p','ops-month-note','광고에 잡힌 구매매출 기준. 메타·파워링크 구매 추적 미확인.'));
  roas.append(ratio,sourceRoas);
- if(k&&(number(meta?.spend)||number(power?.spend)||number(shop?.spend))){
-  const coverage=$('details','ops-month-coverage',$('summary','','반영 일자 · 오늘 제외'));
-  coverage.append($('p','ops-month-note','마감 '+k+'일 중 메타 '+(meta?.days??0)+'일 · 파워링크 '+(power?.days??0)+'일 · 쇼핑검색 '+(shop?.days??0)+'일 반영.'));
+ if(officialAds||k&&(number(meta?.spend)||number(power?.spend)||number(shop?.spend))){
+  const coverage=$('details','ops-month-coverage',$('summary','',officialAds?'공식 월 합계와 일별 보고':'반영 일자 · 오늘 제외'));
+  if(officialAds)coverage.append($('p','ops-month-note','월 광고비는 매체의 기간 전체 조회값이에요. 기존 일간·주간 보고는 유지하고, 확인 안 된 날짜를 0으로 채우지 않았어요.'));
+  coverage.append($('p','ops-month-note',(officialAds?'별도 일별 기록: ':'')+'마감 '+k+'일 중 메타 '+(meta?.days??0)+'일 · 파워링크 '+(power?.days??0)+'일 · 쇼핑검색 '+(shop?.days??0)+'일 반영.'));
   for(const [name,a] of [['메타',meta],['파워링크',power],['쇼핑검색',shop]]){
    const ds=a?.dates??[];
    coverage.append($('p','ops-month-note',name+' ('+(a?.currency??'미확인')+') '+(ds.length?ds.map(short).join(', '):'확인된 자료 없음')));

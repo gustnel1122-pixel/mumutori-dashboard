@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {monthWindow,readMonthSnapshot,readBookSpend,readMonthFx,overallMonthRoas,summarizeMonthAds,nextActions} from '../src/home-brand-monthly.mjs';
+import {monthWindow,readMonthSnapshot,readBookSpend,readMonthFx,readMonthOfficialAds,overallMonthRoas,summarizeMonthAds,nextActions} from '../src/home-brand-monthly.mjs';
 const now=Date.parse('2027-03-04T02:00:00+09:00');
 const r=monthWindow(now);
 const snap={version:1,status:'verified',monthKey:'2027-03',start:'2027-03-01',end:'2027-03-03',checkedAt:'2027-03-04T01:55:00+09:00',sixshop:{orderCount:17,revenueKrw:280000,scope:'sixshop_net_paid_orders',cancellationIncluded:true}};
@@ -120,4 +120,26 @@ test('whole-store sales divided by actual covered ad cells at same cut and only 
   row('naver_powerlink','2027-03-02',{spend:1}),row('naver_shopping','2027-03-03',{spend:500}),
   row('meta','2027-03-04',{spend:900000}),row('naver_shopping','2027-03-05',{spend:900000})],longRange);
  assert.equal(overallMonthRoas(sales,ads,fx,longRange).costKrw,Math.round(denominator));
+});
+
+test('official full monthly scope accepts an explicit zero Naver expense and never manufactures daily reports',()=>{
+ const authority={version:1,monthKey:r.month,status:'verified',start:r.start,end:r.through,checkedAt:'2027-03-04T01:58:00+09:00',basis:'official_full_period_ad_accounts',
+  meta:{currency:'USD',spend:14.25,scope:'meta_ad_account'},naver:{currency:'KRW',spend:0,scope:'naver_searchad_account_all_campaigns'}};
+ const s=readMonthOfficialAds(authority,r,now);
+ assert.deepEqual(s,{start:r.start,end:r.through,checkedAt:authority.checkedAt,metaUsd:14.25,naverKrw:0});
+ for(const invalid of [{naver:null},{naver:{...authority.naver,spend:null}},{meta:{...authority.meta,scope:'adset'}},
+  {naver:{...authority.naver,scope:'different-platform'}},{end:'2027-03-02'},{start:'2027-03-02'},{checkedAt:'2027-03-03T14:00:00+09:00'},{status:'partial'}]){
+  assert.equal(readMonthOfficialAds({...authority,...invalid},r,now),null);
+ }
+ const sales=readMonthSnapshot({...snap,salesChannels:{toss_pos:neighbor(),smartstore:neighbor('net_product_sales_krw','verified','naver_smartstore')}},r,now).sales;
+ const daily=summarizeMonthAds([row('meta','2027-03-02',{spend:1.89})],r), prior=structuredClone(daily);
+ const fx=readMonthFx(rate,r,now);
+ assert.equal(overallMonthRoas(sales,daily,null,r,s).status,'fx');
+ const v=overallMonthRoas(sales,daily,fx,r,s);
+ assert.equal(v.official,true);assert.equal(v.metaUsd,14.25);assert.equal(v.naverKrw,0);
+ assert.equal(v.percent,291000/(14.25*fx.usdKrw)*100);assert.equal(v.costKrw,Math.round(14.25*fx.usdKrw));
+ assert.equal(overallMonthRoas(sales,daily,fx,r,null).status,'ad');
+ assert.equal(overallMonthRoas(sales,daily,fx,r,{...s,end:'2027-03-02'}).status,'ad');
+ assert.equal(overallMonthRoas(sales,daily,fx,r,{...s,metaUsd:0}).status,'zero');
+ assert.deepEqual(daily,prior);
 });

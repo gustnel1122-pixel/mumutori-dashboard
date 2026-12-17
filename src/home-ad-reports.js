@@ -168,13 +168,13 @@ export function mountHomeAdReports(host,{bridge=false}={}){
   const owner=el('section','owner-report'), explorer=el('details','har-explorer'), explorerSummary=el('summary','','지난 날짜·주간·월간 / 수치 자세히 보기');
   const shopHost=el('div','owner-shop-insights'),monthHost=el('div','ops-month-host'),daily=el('details','owner-daily-fold');
   const dailySummary=el('summary','','어제 광고·자사몰 숫자와 출처 보기');
-  let monthlyModule,monthEpoch=0,monthAbort=null,monthRequestAt=0,brandMonth=null,monthSnapshot=null,monthChannels=null,bookSpend=null,monthFx=null,chosenMonth=null,productEvidence=null;
+  let monthlyModule,monthEpoch=0,monthAbort=null,monthRequestAt=0,brandMonth=null,monthSnapshot=null,monthChannels=null,bookSpend=null,monthFx=null,officialMonthAds=null,chosenMonth=null,productEvidence=null;
   let monthPhase='auth',monthAdPhase='auth';
   const monthlyReady=bridge?null:import('./home-brand-monthly.mjs'+query).then(m=>monthlyModule=m).catch(()=>null);
   function paintMonth(){
     if(bridge||closed||!monthlyModule)return;
     monthlyModule.renderBrandMonth({host:monthHost,range:brandMonth??monthlyModule.monthWindow(Date.now(),chosenMonth),
-      phase:monthPhase,adPhase:monthAdPhase,sales:monthSnapshot?.sales,book:bookSpend,ads:monthChannels,fx:monthFx,observation:monthSnapshot?.observations,
+      phase:monthPhase,adPhase:monthAdPhase,sales:monthSnapshot?.sales,book:bookSpend,ads:monthChannels,fx:monthFx,officialAds:officialMonthAds,observation:monthSnapshot?.observations,
       daySources:buildOwnerReport(ownerRows,ownerBrief).sources,product:productEvidence,performance:ownerReportDates().performance,
       onRefresh:()=>loadBrandMonth(true),onMonth:m=>{
         const next=monthlyModule.monthWindow(Date.now(),m);
@@ -184,31 +184,32 @@ export function mountHomeAdReports(host,{bridge=false}={}){
   }
   function discardMonth(){
     ++monthEpoch;monthAbort?.abort();monthAbort=null;monthRequestAt=0;brandMonth=null;
-    monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;productEvidence=null;monthPhase='auth';monthAdPhase='auth';paintMonth();
+    monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;officialMonthAds=null;productEvidence=null;monthPhase='auth';monthAdPhase='auth';paintMonth();
   }
   async function loadBrandMonth(force=false){
     if(bridge||closed)return;
     const monthly=await monthlyReady;if(!monthly||closed||!host.isConnected)return;
     const range=monthly.monthWindow(Date.now(),chosenMonth),uid=user?.uid;
     if(!auth||!uid){
-       brandMonth=range;monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;productEvidence=null;monthPhase=auth?'signedout':'auth';paintMonth();return;
+       brandMonth=range;monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;officialMonthAds=null;productEvidence=null;monthPhase=auth?'signedout':'auth';paintMonth();return;
     }
     if(ownerPhase!=='ready'){
       ++monthEpoch;monthAbort?.abort();monthAbort=null;monthRequestAt=0;
-      brandMonth=range;monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;monthPhase=ownerPhase==='denied'?'denied':ownerPhase==='error'?'error':'load';
+      brandMonth=range;monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;officialMonthAds=null;monthPhase=ownerPhase==='denied'?'denied':ownerPhase==='error'?'error':'load';
       paintMonth();return;
     }
     if(!force&&brandMonth?.month===range.month&&brandMonth?.today===range.today&&Date.now()-monthRequestAt<45000)return;
     const v=++monthEpoch;monthAbort?.abort();const controller=new AbortController();monthAbort=controller;
     const timer=setTimeout(()=>controller.abort(),9000);
-    monthRequestAt=Date.now();brandMonth=range;monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;monthPhase='load';monthAdPhase='load';paintMonth();
+    monthRequestAt=Date.now();brandMonth=range;monthSnapshot=null;monthChannels=null;bookSpend=null;monthFx=null;officialMonthAds=null;monthPhase='load';monthAdPhase='load';paintMonth();
     const current=()=>!closed&&host.isConnected&&ownerPhase==='ready'&&monthEpoch===v&&auth.current()?.uid===uid;
     try{
-      const [spend,sale,book,rate]=await Promise.allSettled([
+      const [spend,sale,book,rate,official]=await Promise.allSettled([
         range.days.length?readPrivate(PATH,controller.signal,current,range):Promise.resolve({data:null}),
         readPrivate(monthly.MONTH_PATH+'/'+range.month,controller.signal,current),
         readPrivate(monthly.BOOK_PATH+'/'+range.month,controller.signal,current),
-        readPrivate(monthly.FX_PATH+'/'+range.month,controller.signal,current)
+        readPrivate(monthly.FX_PATH+'/'+range.month,controller.signal,current),
+        readPrivate(monthly.OFFICIAL_AD_PATH+'/'+range.month,controller.signal,current)
       ]);
       if(!current())return;
       if(monthly.monthWindow().today!==range.today){loadBrandMonth(true);return;}
@@ -219,6 +220,7 @@ export function mountHomeAdReports(host,{bridge=false}={}){
       monthSnapshot=fetched(sale,data=>monthly.readMonthSnapshot(data,range));
       bookSpend=fetched(book,data=>monthly.readBookSpend(data,range));
       monthFx=fetched(rate,data=>monthly.readMonthFx(data,range));
+      officialMonthAds=fetched(official,data=>monthly.readMonthOfficialAds(data,range));
       monthAdPhase=ok(spend)?'ready':'error';
       monthPhase=denied(spend)&&denied(sale)?'denied':ok(spend)&&ok(sale)?'ready':'error';
       paintMonth();

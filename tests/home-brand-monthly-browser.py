@@ -17,6 +17,7 @@ D=lambda spend,currency,**kw:dict(status='complete',scope='test-'+currency,curre
 paid='naver_purchase_complete'
 data={'2027-03-03':{'meta':D(12,'USD',clicks=23),'naver_powerlink':D(777,'KRW',clicks=8),'naver_shopping':D(200,'KRW',conversions=2,purchaseRevenue=100,conversionScope=paid)},
  '2027-03-02':{'naver_shopping':D(300,'KRW',conversions=0,purchaseRevenue=0,conversionScope=paid)},
+ '2027-02-27':{'meta':D(2.3,'USD')},
  '2027-03-04':{'meta':D(90000,'USD')|{'status':'partial'}}}
 sale={'version':1,'status':'verified','monthKey':'2027-03','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:55:00+09:00','sixshop':{'revenueKrw':280000,'orderCount':17,'scope':'sixshop_net_paid_orders','cancellationIncluded':True},
  'salesChannels':{'toss_pos':{'status':'verified','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:50:00+09:00','scope':'net_paid_sales_krw','currency':'KRW','revenueKrw':321900,'dedupKey':'physical_yeonnam'}},
@@ -24,12 +25,18 @@ sale={'version':1,'status':'verified','monthKey':'2027-03','start':'2027-03-01',
 book={'version':1,'monthKey':'2027-03','status':'verified','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:58:00+09:00','scope':'business_book_expense_krw','currency':'KRW','amountKrw':83000,'personalExcluded':True,'excludedTransfers':True,'adPayments':'included'}
 prior_book=book|{'monthKey':'2027-02','start':'2027-02-01','end':'2027-02-28','amountKrw':14800,'personalExcluded':False,'ownerWithdrawalsExcluded':True,'refundsDeducted':True}
 rate={'version':1,'monthKey':'2027-03','status':'verified','periodStart':'2027-03-01','periodEnd':'2027-03-03','rateDate':'2027-03-03','checkedAt':'2027-03-04T01:58:00+09:00','rateKind':'end_day_reference','usdKrw':1300,'sourceLabel':'Test BOK daily rate','sourceUrl':'https://ecos.bok.or.kr/test'}
+prior_sale={**sale,'monthKey':'2027-02','start':'2027-02-01','end':'2027-02-28','sixshop':sale['sixshop']|{'revenueKrw':11000},'salesChannels':{
+ 'toss_pos':{'status':'verified','scope':'net_paid_sales_krw','start':'2027-02-01','end':'2027-02-28','checkedAt':'2027-03-04T01:40:00+09:00','currency':'KRW','revenueKrw':123000,'dedupKey':'physical_yeonnam'},
+ 'smartstore':{'status':'verified','scope':'net_product_sales_krw','start':'2027-02-01','end':'2027-02-28','checkedAt':'2027-03-04T01:40:00+09:00','currency':'KRW','revenueKrw':0,'dedupKey':'naver_smartstore'}}}
+prior_rate=rate|{'monthKey':'2027-02','periodStart':'2027-02-01','periodEnd':'2027-02-28','rateDate':'2027-02-28','usdKrw':1320.4}
+official={'version':1,'monthKey':'2027-02','status':'verified','start':'2027-02-01','end':'2027-02-28','checkedAt':'2027-03-04T01:58:00+09:00','basis':'official_full_period_ad_accounts',
+ 'meta':{'scope':'meta_ad_account','currency':'USD','spend':15.25},'naver':{'scope':'naver_searchad_account_all_campaigns','currency':'KRW','spend':0}}
 report={'version':1,'status':'verified','dayKey':'2027-03-03','checkedAt':'2027-03-04T01:30:00+09:00','ga':{'viewItemUsers':16},'itemsPeriod':{'start':'2027-02-25','end':'2027-03-03'},'items':[{'name':'테스트 열쇠고리','views':18,'adds':0,'scope':'ga4_item_quantities'}]}
 errors=[]; requests=Counter(); hold={'mode':'ok','fx':False}
 def handler(route):
  u=urlparse(route.request.url);p=parse_qs(u.query)
  path=u.path
- if not any(i in path for i in ('brandMonthlyBrief','brandMonthlyBookSpend','brandMonthlyFx','adsHomeDaily','adsHomeBrief','productAnalyticsBrief')):
+ if not any(i in path for i in ('brandMonthlyBrief','brandMonthlyBookSpend','brandMonthlyFx','brandMonthlyAdSpend','adsHomeDaily','adsHomeBrief','productAnalyticsBrief')):
   route.fulfill(status=401,body='null',headers={'access-control-allow-origin':'*'});return
  assert route.request.method=='GET' and p.get('auth')==['fake-test-only'],(route.request.method,path,list(p))
  requests[path]+=1
@@ -43,6 +50,9 @@ def handler(route):
    if start!=end:
     assert end!='2027-03-04',(start,end)
   if path.endswith('brandMonthlyBriefV1/2027-03.json'):body=sale
+  if path.endswith('brandMonthlyBriefV1/2027-02.json'):body=prior_sale
+  if path.endswith('brandMonthlyFxV1/2027-02.json'):body=prior_rate
+  if path.endswith('brandMonthlyAdSpendV1/2027-02.json'):body=official
   if path.endswith('brandMonthlyBookSpendV1/2027-03.json'):body=book
   if path.endswith('brandMonthlyBookSpendV1/2027-02.json'):body=prior_book
   if path.endswith('brandMonthlyFxV1/2027-03.json') and hold['fx']:body=rate
@@ -93,7 +103,7 @@ with sync_playwright() as p:
     assert q.evaluate('document.documentElement.scrollWidth===innerWidth')
     paths=[*requests]
     assert any('2027-03.json' in j for j in paths)
-    out=Path(os.environ.get('TEMP','.'))/'mumutori-monthly-book-label-fixture-qa';out.mkdir(exist_ok=True)
+    out=Path(os.environ.get('TEMP','.'))/'mumutori-monthly-official-ad-fixture-qa';out.mkdir(exist_ok=True)
     q.screenshot(path=str(out/f'{w}.png'),full_page=True)
     if w==1280:
      expect(q.locator('.ops-month-roas-ratio .ops-month-value')).to_have_text('환율 확인 중')
@@ -103,7 +113,15 @@ with sync_playwright() as p:
      expect(q.locator('.ops-month-roas-ratio')).to_contain_text('광고 귀속 ROAS 아님')
      q.get_by_role('button',name='이전 월').click()
      expect(q.get_by_label('월 선택')).to_have_value('2027-02')
-     expect(q.locator('[data-kpi="revenue"]')).to_contain_text('합계 미확인')
+     expect(q.locator('[data-kpi="revenue"]')).to_contain_text('134,000원')
+     expect(q.locator('[data-kpi="roas"]')).to_contain_text('US$15.25')
+     expect(q.locator('[data-kpi="roas"] .ops-month-row').last).to_contain_text('0원')
+     expect(q.locator('[data-kpi="roas"]')).to_contain_text('연결된 네이버 검색광고 계정 전체 기준')
+     expect(q.locator('[data-kpi="roas"]')).to_contain_text('665.47%')
+     q.get_by_text('공식 월 합계와 일별 보고',exact=True).click()
+     expect(q.locator('[data-kpi="roas"]')).to_contain_text('일간·주간 보고는 유지')
+     expect(q.locator('[data-kpi="roas"]')).to_contain_text('메타 1일')
+     assert q.evaluate('document.documentElement.scrollWidth===innerWidth')
      expect(q.locator('[data-kpi="spend"]')).to_contain_text('14,800원')
      expect(q.locator('[data-kpi="spend"]')).not_to_contain_text('83,000원')
      expect(q.locator('[data-kpi="spend"]')).to_contain_text('사장님 인출·계좌 이동 제외 · 받은 환불 차감')

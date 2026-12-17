@@ -2,7 +2,7 @@
 'use strict';
 // Share this PWA registration: never install a second worker at the same scope.
 importScripts('firebase-messaging-sw.js');
-const VERSION = '86e2f4154483';
+const VERSION = '452355d99fcb';
 const ROOT = self.registration.scope;
 // This release rebuilds only the home document. Don't tell unchanged pages
 // that their older, still-current HTML is stale after every reload.
