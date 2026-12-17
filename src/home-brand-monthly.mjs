@@ -1,23 +1,51 @@
 import {dayAdd, kstDay, parseDay, windowFor} from './home-ad-reports-core.mjs';
 export const MONTH_PATH='hub/brandMonthlyBriefV1';
+export const BOOK_PATH='hub/brandMonthlyBookSpendV1';
 const number=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<1e12;
 const int=n=>number(n)&&Number.isSafeInteger(n);
+const netMoney=n=>Number.isSafeInteger(n)&&Math.abs(n)<1e12;
 const day=d=>Number.isFinite(parseDay(d));
 const timestamp=s=>typeof s==='string'&&/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(s)&&Number.isFinite(Date.parse(s));
 export function monthWindow(now=Date.now()){
  const today=kstDay(now), range=windowFor(today,'month',today);
  return {...range, days:range.closedEligible, month:today.slice(0,7), today, through:range.closedEligible.at(-1)??null};
 }
+const checked=(t,end,now)=>timestamp(t)&&Date.parse(t)<=now+300000&&kstDay(Date.parse(t))>=end;
+const inMonth=(start,end,range)=>!!range.through&&day(start)&&day(end)&&range.start<=start&&start<=end&&end<=range.through;
+const salesKeys={toss_pos:'physical_yeonnam',smartstore:'naver_smartstore'};
+function readOtherSale(id,row,range,now){
+ if(!row||!['verified','partial'].includes(row.status)||!inMonth(row.start,row.end,range)||!checked(row.checkedAt,row.end,now)||
+    !['net_paid_sales_krw','gross_paid_sales_krw'].includes(row.scope)||!netMoney(row.revenueKrw)||
+    (row.currency!==undefined&&row.currency!=='KRW')||(row.scope==='gross_paid_sales_krw'&&row.revenueKrw<0))return null;
+ const {status,start,end,scope,revenueKrw,dedupKey}=row;
+ return {status,start,end,scope,revenueKrw,eligible:
+  status==='verified'&&scope==='net_paid_sales_krw'&&start===range.start&&dedupKey===salesKeys[id]};
+}
+export function readBookSpend(raw,range,now=Date.now()){
+ if(!raw||raw.version!==1||raw.monthKey!==range.month||!['verified','partial'].includes(raw.status)||
+    !inMonth(raw.start,raw.end,range)||!checked(raw.checkedAt,raw.end,now)||raw.scope!=='business_book_expense_krw'||
+    raw.currency!=='KRW'||raw.personalExcluded!==true||raw.excludedTransfers!==true||!int(raw.amountKrw)||
+    !['included','excluded','unknown'].includes(raw.adPayments))return null;
+ const {status,start,end,checkedAt,amountKrw,adPayments}=raw;
+ return {status,start,end,checkedAt,amountKrw,adPayments};
+}
 export function readMonthSnapshot(raw,range,now=Date.now()){
  if(!raw||raw.version!==1||!['verified','partial'].includes(raw.status)||raw.monthKey!==range.month||!timestamp(raw.checkedAt)||Date.parse(raw.checkedAt)>now+300000)return null;
  const s=raw.sixshop, source=typeof raw.sources?.sixshop==='string'&&raw.sources.sixshop.startsWith('https://store.sixshop.com/')?raw.sources.sixshop:null;
  const sale=raw.status==='verified'&&raw.start===range.start&&day(raw.end)&&raw.end>=raw.start&&range.through&&raw.end<=range.through&&kstDay(Date.parse(raw.checkedAt))>=raw.end&&
-  int(s?.orderCount)&&int(s?.revenueKrw)&&((s?.scope==='sixshop_net_paid_orders'&&s.cancellationIncluded===true)||(s?.scope==='sixshop_paid_orders'&&s.cancellationIncluded===false))
+  int(s?.orderCount)&&netMoney(s?.revenueKrw)&&((s?.scope==='sixshop_net_paid_orders'&&s.cancellationIncluded===true)||(s?.scope==='sixshop_paid_orders'&&s.cancellationIncluded===false))
    ?{...s, start:raw.start,end:raw.end,checkedAt:raw.checkedAt,source}:null;
  const o=raw.observations;
  const observations=o&&day(o.gaPeriodStart)&&day(o.gaPeriodEnd)&&o.gaPeriodStart===dayAdd(o.gaPeriodEnd,-6)&&o.gaPeriodEnd<range.today&&kstDay(Date.parse(raw.checkedAt))>=o.gaPeriodEnd&&int(o.igSocialPurchases)&&int(o.igPaidPurchases)?
   {start:o.gaPeriodStart,end:o.gaPeriodEnd,social:o.igSocialPurchases,paid:o.igPaidPurchases}:null;
- return {sale,observations};
+ const channels={sixshop:sale?{...sale,status:'verified',eligible:sale.cancellationIncluded}:null,
+  toss_pos:readOtherSale('toss_pos',raw.salesChannels?.toss_pos,range,now),
+  smartstore:readOtherSale('smartstore',raw.salesChannels?.smartstore,range,now)};
+ const recon=raw.salesReconciliation, all=Object.values(channels);
+ const total=recon?.status==='verified'&&recon.basis==='same_paid_net_period_and_no_duplicate'&&recon.start===range.start&&
+   inMonth(recon.start,recon.end,range)&&checked(recon.checkedAt,recon.end,now)&&all.every(x=>x?.eligible&&x.start===recon.start&&x.end===recon.end)
+   ?{revenueKrw:all.reduce((sum,x)=>sum+x.revenueKrw,0),start:recon.start,end:recon.end}:null;
+ return {sale,observations,sales:{channels,total}};
 }
 const ids={meta:'USD',naver_powerlink:'KRW',naver_shopping:'KRW'};
 export function summarizeMonthAds(rows,range){
@@ -58,7 +86,7 @@ export function nextActions(daySources,observation,product){
 }
 const $=(tag,cl,...kids)=>{const e=document.createElement(tag);if(cl)e.className=cl;for(const x of kids)if(x!==null&&x!==undefined)e.append(x);return e;};
 const fmt=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
-const money=(n,c)=>!number(n)?'미확인':c==='USD'?'US$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):fmt.format(n)+'원';
+const money=(n,c)=>!(c==='KRW'?(Number.isSafeInteger(n)&&Math.abs(n)<3e12):number(n))?'미확인':c==='USD'?'US$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):fmt.format(n)+'원';
 const short=d=>d?d.slice(5).replace('-','/'):null;
 const dates=(s,e)=>s&&e?short(s)+'~'+short(e):'';
 const stamp=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -74,7 +102,7 @@ function task(id,name,lines,metadata){
  if(metadata)section.append($('p','ops-month-note',metadata));
  return section;
 }
-export function renderBrandMonth({host,range,phase,adPhase,sale,ads,observation,daySources,product,performance,onRefresh}){
+export function renderBrandMonth({host,range,phase,adPhase,sales,book,ads,observation,daySources,product,performance,onRefresh}){
  const header=$('header','ops-month-head');
  const time=$('p','ops-month-datestamp',range.month.replace('-','년 ')+'월');
  const title=$('h1','','월간 운영 성적표');title.id='ops-month-heading';
@@ -85,37 +113,54 @@ export function renderBrandMonth({host,range,phase,adPhase,sale,ads,observation,
  const root=$('section','ops-month',header);root.setAttribute('aria-labelledby',title.id);
  const summary=$('div','ops-month-kpis');
  const saleTile=unit('월간 매출','revenue');
- saleTile.append($('strong','ops-month-value',sale?money(sale.revenueKrw,'KRW'):'미확인'),
-  $('p','ops-month-definition',sale?(sale.cancellationIncluded?'자사몰 실제 결제에서 취소·반품 차감':'자사몰 실제 결제 · 취소·반품 차감 미확인'):'식스샵 자사몰 실제 결제'),
-  $('p','ops-month-note',sale?dates(sale.start,sale.end)+' · 결제 완료 '+fmt.format(sale.orderCount)+'건':'확인된 월 누적 자료 없음'));
+ const total=sales?.total, all=sales?.channels;
+ saleTile.append($('strong','ops-month-value'+(total?'':' ops-month-pending'),total?money(total.revenueKrw,'KRW'):'합계 검증 중'),
+  $('p','ops-month-definition',total?dates(total.start,total.end)+' · 세 채널 순매출':'기간·취소/반품 기준·중복을 맞춘 뒤 합쳐요.'));
+ const channelList=$('dl','ops-month-sales');
+ for(const [id,label] of [['sixshop','식스샵 자사몰'],['toss_pos','연남 토스포스'],['smartstore','스마트스토어']]){
+  const row=all?.[id], line=$('div','ops-month-sales-channel');line.dataset.salesChannel=id;
+  const net=id==='sixshop'?row?.cancellationIncluded:row?.scope==='net_paid_sales_krw';
+  const rangeLabel=row?dates(row.start,row.end)+' · '+(net?'취소·반품 차감':'총 결제액 · 차감 미확인')+(row.status==='partial'?' · 일부만 확인':'')+(id==='sixshop'&&int(row.orderCount)?' · 결제 완료 '+fmt.format(row.orderCount)+'건':''):'월 집계 미확인';
+  line.append($('dt','',label),$('dd','',row?money(row.revenueKrw,'KRW'):'미확인'),$('p','ops-month-note',rangeLabel));
+  channelList.append(line);
+ }
+ saleTile.append(channelList);
+ const sale=all?.sixshop;
  if(sale?.source){const a=$('a','ops-month-source','식스샵 기준 보기');a.href=sale.source;a.rel='noreferrer';a.target='_blank';saleTile.append(a);}
  const spend=unit('쓴 돈','spend');
+ spend.append($('strong','ops-month-value'+(book?'':' ops-month-pending'),book?money(book.amountKrw,'KRW'):'미확인'),
+  $('p','ops-month-definition','장부에 기록된 사업 지출'),
+  $('p','ops-month-note',book?dates(book.start,book.end)+(book.status==='partial'?' · 일부만 확인':'')+' · 개인 지출·계좌 이동 제외':'검증된 장부 월 집계 없음'));
+ if(book)spend.append($('p','ops-month-note',book.adPayments==='included'?'장부에 잡힌 광고비는 다시 더하지 않아요.':book.adPayments==='excluded'?'이 장부 집계에는 광고 결제가 포함되지 않아요.':'광고 결제 포함 여부 미확인. 아래 광고비를 합산하지 않아요.'));
+ if(phase==='ready'||phase==='error'){
+  const a=$('a','ops-month-source','장부 보기');a.href='finance.html';spend.append(a);
+ }
+ const roas=unit('광고비·ROAS','roas');
  const meta=ads?.meta, power=ads?.naver_powerlink, shop=ads?.naver_shopping;
- spend.append($('p','ops-month-definition','이달 확인된 광고비만'),
+ roas.append($('p','ops-month-definition','이달 확인된 광고비'),
   labelValue('메타',money(meta?.spend,'USD')),labelValue('네이버',number(power?.spend)||number(shop?.spend)?money((power?.spend??0)+(shop?.spend??0),'KRW'):'미확인'));
  const k=range.closedEligible.length;
- if(k&&(number(meta?.spend)||number(power?.spend)||number(shop?.spend)))spend.append($('p','ops-month-note','마감 자료 '+k+'일 중 메타 '+(meta?.days??0)+'일 · 파워링크 '+(power?.days??0)+'일 · 쇼핑검색 '+(shop?.days??0)+'일 반영. 남은 날짜는 미확인이에요.'));
- else spend.append($('p','ops-month-note',adPhase==='error'?'광고비 원본 연결을 확인해 주세요.':'확인된 마감 자료 없음'));
+ if(!k||!(number(meta?.spend)||number(power?.spend)||number(shop?.spend)))roas.append($('p','ops-month-note',adPhase==='error'?'광고비 원본 연결을 확인해 주세요.':'확인된 마감 자료 없음'));
+ const q=shop?.roas, ratio=$('div','ops-month-roas-ratio');
+ ratio.append($('p','ops-month-scope','네이버 쇼핑검색 ROAS'),
+  $('strong','ops-month-value'+(q?'':' ops-month-pending'),q?fmt.format(q.percent)+'%':'미확인'),
+  $('p','ops-month-note',q?money(q.revenue,'KRW')+' ÷ '+money(q.spend,'KRW')+' · '+q.days+'/'+k+'일':'비교 가능한 구매매출·광고비 없음'),
+  $('p','ops-month-note','메타·파워링크 구매 추적 미확인'));
+ roas.append(ratio);
  if(k&&(number(meta?.spend)||number(power?.spend)||number(shop?.spend))){
-  const coverage=$('details','ops-month-coverage',$('summary','','반영 날짜와 통화'));
+  const coverage=$('details','ops-month-coverage',$('summary','','반영 일자 · 오늘 제외'));
+  coverage.append($('p','ops-month-note','마감 '+k+'일 중 메타 '+(meta?.days??0)+'일 · 파워링크 '+(power?.days??0)+'일 · 쇼핑검색 '+(shop?.days??0)+'일 반영.'));
   for(const [name,a] of [['메타',meta],['파워링크',power],['쇼핑검색',shop]]){
    const ds=a?.dates??[];
    coverage.append($('p','ops-month-note',name+' ('+(a?.currency??'미확인')+') '+(ds.length?ds.map(short).join(', '):'확인된 자료 없음')));
   }
-  spend.append(coverage);
+  roas.append(coverage);
  }
- const roas=unit('광고비 대비 매출 (ROAS)','roas');
- const q=shop?.roas;
- roas.append($('p','ops-month-scope','네이버 쇼핑검색만'),
-  $('strong','ops-month-value',q?fmt.format(q.percent)+'%':'미확인'),
-  $('p','ops-month-definition','구매 완료 추적 기준'),
-  $('p','ops-month-note',q?money(q.revenue,'KRW')+' ÷ '+money(q.spend,'KRW')+' · '+q.days+'/'+k+'일':'비교 가능한 구매매출과 광고비가 아직 없어요.'),
-  $('p','ops-month-note','메타·파워링크는 구매 추적 확인 중'));
  summary.append(saleTile,spend,roas);root.append(summary);
  const status=phase==='signedout'?'운영 계정으로 로그인하면 확인한 숫자를 볼 수 있어요.':phase==='load'?'확인된 월간 자료를 불러오고 있어요.':phase==='denied'?'이 계정은 월간 자료를 볼 수 없어요.':phase==='error'?'월간 일부 자료를 읽지 못했어요. 비어 있는 값은 0이 아니에요.':null;
  if(status){const t=$('p','ops-month-state',status);t.setAttribute('role','status');root.append(t);}
  if(phase==='ready'||phase==='error'){
-  const footer=$('footer','ops-month-foot',$('span','',sale?'식스샵 '+stamp.format(new Date(sale.checkedAt))+' 확인':'한국 시간 기준. 오늘 중간 집계는 제외.'));
+  const footer=$('footer','ops-month-foot',$('span','',sale||book?[sale?'식스샵 '+stamp.format(new Date(sale.checkedAt)):null,book?'장부 '+stamp.format(new Date(book.checkedAt)):null].filter(Boolean).join(' · ')+' 확인':'한국 시간 기준. 오늘 중간 집계는 제외.'));
   if(onRefresh){const button=$('button','','월간 자료 새로고침');button.type='button';button.onclick=onRefresh;footer.append(button);}
   root.append(footer);
  }

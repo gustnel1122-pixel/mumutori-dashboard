@@ -19,13 +19,15 @@ data={'2027-03-03':{'meta':D(12,'USD',clicks=23),'naver_powerlink':D(777,'KRW',c
  '2027-03-02':{'naver_shopping':D(300,'KRW',conversions=0,purchaseRevenue=0,conversionScope=paid)},
  '2027-03-04':{'meta':D(90000,'USD')|{'status':'partial'}}}
 sale={'version':1,'status':'verified','monthKey':'2027-03','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:55:00+09:00','sixshop':{'revenueKrw':280000,'orderCount':17,'scope':'sixshop_net_paid_orders','cancellationIncluded':True},
+ 'salesChannels':{'toss_pos':{'status':'verified','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:50:00+09:00','scope':'net_paid_sales_krw','currency':'KRW','revenueKrw':321900,'dedupKey':'physical_yeonnam'}},
  'observations':{'gaPeriodStart':'2027-02-25','gaPeriodEnd':'2027-03-03','igSocialPurchases':2,'igPaidPurchases':5}}
+book={'version':1,'monthKey':'2027-03','status':'verified','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:58:00+09:00','scope':'business_book_expense_krw','currency':'KRW','amountKrw':83000,'personalExcluded':True,'excludedTransfers':True,'adPayments':'included'}
 report={'version':1,'status':'verified','dayKey':'2027-03-03','checkedAt':'2027-03-04T01:30:00+09:00','ga':{'viewItemUsers':16},'itemsPeriod':{'start':'2027-02-25','end':'2027-03-03'},'items':[{'name':'테스트 열쇠고리','views':18,'adds':0,'scope':'ga4_item_quantities'}]}
 errors=[]; requests=Counter(); hold={'mode':'ok'}
 def handler(route):
  u=urlparse(route.request.url);p=parse_qs(u.query)
  path=u.path
- if not any(i in path for i in ('brandMonthlyBrief','adsHomeDaily','adsHomeBrief','productAnalyticsBrief')):
+ if not any(i in path for i in ('brandMonthlyBrief','brandMonthlyBookSpend','adsHomeDaily','adsHomeBrief','productAnalyticsBrief')):
   route.fulfill(status=401,body='null',headers={'access-control-allow-origin':'*'});return
  assert route.request.method=='GET' and p.get('auth')==['fake-test-only'],(route.request.method,path,list(p))
  requests[path]+=1
@@ -39,6 +41,7 @@ def handler(route):
    if start!=end:
     assert end!='2027-03-04',(start,end)
   if path.endswith('brandMonthlyBriefV1/2027-03.json'):body=sale
+  if path.endswith('brandMonthlyBookSpendV1/2027-03.json'):body=book
   if path.endswith('productAnalyticsBriefV1/2027-03-03.json'):body=report
  route.fulfill(status=status,body=json.dumps(body),content_type='application/json',headers={'access-control-allow-origin':'*'})
 with sync_playwright() as p:
@@ -58,8 +61,14 @@ with sync_playwright() as p:
    else:
     expect(q.locator('[data-kpi="revenue"]')).to_contain_text('280,000원')
     expect(q.locator('[data-kpi="revenue"]')).to_contain_text('결제 완료 17건')
-    expect(q.locator('[data-kpi="spend"]')).to_contain_text('US$12.00')
-    expect(q.locator('[data-kpi="spend"]')).to_contain_text('1,277원')
+    expect(q.locator('[data-kpi="revenue"] .ops-month-value')).to_have_text('합계 검증 중')
+    expect(q.locator('[data-sales-channel="toss_pos"]')).to_contain_text('321,900원')
+    expect(q.locator('[data-sales-channel="smartstore"]')).to_contain_text('미확인')
+    expect(q.locator('[data-kpi="spend"]')).to_contain_text('83,000원')
+    expect(q.locator('[data-kpi="spend"]')).to_contain_text('다시 더하지 않아요')
+    expect(q.locator('[data-kpi="spend"]')).not_to_contain_text('US$')
+    expect(q.locator('[data-kpi="roas"]')).to_contain_text('US$12.00')
+    expect(q.locator('[data-kpi="roas"]')).to_contain_text('1,277원')
     expect(q.locator('[data-kpi="roas"]')).to_contain_text('20%')
     expect(q.locator('[data-month-action="meta"]')).to_contain_text('ig/paid 5건')
     expect(q.locator('[data-month-action="shop"]')).to_contain_text('테스트 열쇠고리')
@@ -71,7 +80,7 @@ with sync_playwright() as p:
     assert q.evaluate('document.documentElement.scrollWidth===innerWidth')
     paths=[*requests]
     assert any('2027-03.json' in j for j in paths)
-    out=Path(os.environ.get('TEMP','.'))/'mumutori-monthly-fixture-qa';out.mkdir(exist_ok=True)
+    out=Path(os.environ.get('TEMP','.'))/'mumutori-monthly-channels-fixture-qa';out.mkdir(exist_ok=True)
     q.screenshot(path=str(out/f'{w}.png'),full_page=True)
     if w==1280:
      hold['mode']='deny'

@@ -59,3 +59,14 @@
 .ops-month-menu{display:inline-flex;align-items:center;color:#174c3e;min-height:28px;font-weight:800;text-decoration:underline}
 
 .ops-month-scope{display:inline-block;font-size:.76rem;font-weight:820;color:#194a36;background:#e1f0e8;padding:.10rem .34rem;border-radius:3px;margin:0 0 .28rem} .ops-month-actions-list>div:nth-child(2) dt{display:table;background:#fbefcb;color:#4d3d14;padding:.04rem .27rem;border-radius:3px}
+
+/* Monthly finance split: net sales, book expenses, then paid media metrics. */
+.ops-month-pending{font-size:clamp(1.24rem,2.8vw,1.7rem);letter-spacing:-.045em}
+.ops-month-sales{margin:.58rem 0 0;width:100%;display:grid;gap:0}
+.ops-month-sales-channel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:.02rem .35rem;padding:.37rem 0;border-top:1px solid #a6bcaf}
+.ops-month-sales-channel dt{font-weight:780;font-size:.87rem}
+.ops-month-sales-channel dd{margin:0;max-width:100%;text-align:right;font-weight:820;font-size:.93rem;font-variant-numeric:tabular-nums}
+.ops-month-sales-channel p{grid-column:1/-1;margin:.04rem 0 0}
+.ops-month-roas-ratio{border-top:1px solid #b8c9be;margin-top:.45rem;padding-top:.48rem}
+.ops-month-roas-ratio .ops-month-value{font-size:clamp(1.48rem,3.2vw,2.3rem)}
+@media(max-width:680px){.ops-month-revenue .ops-month-sales{grid-column:1/-1}.ops-month-revenue .ops-month-value{font-size:1.53rem}.ops-month-spend .ops-month-value{font-size:1.44rem}}

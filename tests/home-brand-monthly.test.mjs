@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {monthWindow,readMonthSnapshot,summarizeMonthAds,nextActions} from '../src/home-brand-monthly.mjs';
+import {monthWindow,readMonthSnapshot,readBookSpend,summarizeMonthAds,nextActions} from '../src/home-brand-monthly.mjs';
 const now=Date.parse('2027-03-04T02:00:00+09:00');
 const r=monthWindow(now);
 const snap={version:1,status:'verified',monthKey:'2027-03',start:'2027-03-01',end:'2027-03-03',checkedAt:'2027-03-04T01:55:00+09:00',sixshop:{orderCount:17,revenueKrw:280000,scope:'sixshop_net_paid_orders',cancellationIncluded:true}};
@@ -50,4 +50,35 @@ test('Actions stay actionable for untracked ads and item exit is described as a 
  assert.match(x.meta.fact,/23회.*미확인/);assert.match(x.meta.inference,/구분 못/);assert.match(x.meta.action,/랜딩페이지/);assert.match(x.meta.social,/광고가 만든 구매라는 뜻은 아니/);
  assert.match(x.shop.fact,/Test key ring.*18개.*0개/);assert.match(x.shop.inference,/가능성.*아직 몰라/);
  assert.match(nextActions({},null,null).meta.inference,/추정 근거가 부족/);
+});
+
+const neighbor=(scope='net_paid_sales_krw',status='verified',dedupKey='physical_yeonnam',end='2027-03-03')=>({
+ status,start:'2027-03-01',end,checkedAt:'2027-03-04T01:58:00+09:00',scope,revenueKrw:5500,currency:'KRW',dedupKey,
+});
+const proof={status:'verified',basis:'same_paid_net_period_and_no_duplicate',start:'2027-03-01',end:'2027-03-03',checkedAt:'2027-03-04T01:58:00+09:00'};
+test('three independent channels display separately, no total without explicit comparable dated reconciliation',()=>{
+ const salesChannels={toss_pos:neighbor(),smartstore:neighbor('net_paid_sales_krw','verified','naver_smartstore')};
+ let g=readMonthSnapshot({...snap,salesChannels},r,now).sales;
+ assert.equal(g.channels.sixshop.revenueKrw,280000);assert.equal(g.channels.toss_pos.revenueKrw,5500);assert.equal(g.channels.smartstore.revenueKrw,5500);
+ assert.equal(g.total,null);
+ const x={...snap,salesChannels,salesReconciliation:proof};
+ assert.equal(readMonthSnapshot(x,r,now).sales.total.revenueKrw,291000);
+ g=readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,scope:'gross_paid_sales_krw'}}},r,now).sales;
+ assert.equal(g.channels.smartstore.revenueKrw,5500);assert.equal(g.total,null);
+ for(const difference of [{status:'partial'},{end:'2027-03-02'},{dedupKey:'bad'}]){
+  assert.equal(readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,...difference}}},r,now).sales.total,null);
+ }
+ assert.equal(readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,currency:'USD'}}},r,now).sales.channels.smartstore,null);
+ g=readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,revenueKrw:0}}},r,now).sales;
+ assert.equal(g.total.revenueKrw,285500);
+});
+test('ledger spending honors signed period, business classification, transfers and ads overlap without deriving profit',()=>{
+ const x={version:1,monthKey:r.month,status:'verified',start:r.start,end:'2027-03-03',checkedAt:'2027-03-04T01:58:00+09:00',
+  scope:'business_book_expense_krw',currency:'KRW',amountKrw:5200,personalExcluded:true,excludedTransfers:true,adPayments:'included'};
+ const g=readBookSpend(x,r,now);assert.equal(g.amountKrw,5200);assert.equal(g.adPayments,'included');
+ for(const invalid of [{personalExcluded:false},{excludedTransfers:false},{currency:'USD'},{end:'2027-03-04'},{amountKrw:-1},{adPayments:'EUR'}]){
+  assert.equal(readBookSpend({...x,...invalid},r,now),null);
+ }
+ assert.equal(readBookSpend({...x,status:'partial'},r,now).status,'partial');
+ assert.equal(readBookSpend({...x,amountKrw:0},r,now).amountKrw,0);
 });
