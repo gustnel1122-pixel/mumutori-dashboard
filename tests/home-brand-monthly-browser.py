@@ -49,6 +49,8 @@ with sync_playwright() as p:
  try:
   for w,signed in [(360,False),(360,True),(1280,True)]:
    other=requests.copy()
+   if w==1280:
+    sale['salesChannels']['smartstore']={'status':'verified','scope':'net_product_sales_krw','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:50:00+09:00','revenueKrw':4310,'currency':'KRW','dedupKey':'naver_smartstore'}
    cx=b.new_context(viewport={'width':w,'height':820},is_mobile=w<400,has_touch=w<400,service_workers='block')
    cx.route('https://mumutori-letter-default-rtdb.asia-southeast1.firebasedatabase.app/**', handler)
    cx.add_init_script('window.__MMT_TEST_AUTH__='+('{"email":"test@example.test","uid":"test-only","token":"fake-test-only"}' if signed else '{}')+';')
@@ -63,7 +65,10 @@ with sync_playwright() as p:
     expect(q.locator('[data-kpi="revenue"]')).to_contain_text('결제 완료 17건')
     expect(q.locator('[data-kpi="revenue"] .ops-month-value')).to_have_text('합계 검증 중')
     expect(q.locator('[data-sales-channel="toss_pos"]')).to_contain_text('321,900원')
-    expect(q.locator('[data-sales-channel="smartstore"]')).to_contain_text('미확인')
+    if w==1280:
+     expect(q.locator('[data-sales-channel="smartstore"]')).to_contain_text('4,310원')
+     expect(q.locator('[data-sales-channel="smartstore"]')).to_contain_text('순상품매출 · 배송비·쿠폰 제외')
+    else:expect(q.locator('[data-sales-channel="smartstore"]')).to_contain_text('미확인')
     expect(q.locator('[data-kpi="spend"]')).to_contain_text('83,000원')
     expect(q.locator('[data-kpi="spend"]')).to_contain_text('다시 더하지 않아요')
     expect(q.locator('[data-kpi="spend"]')).not_to_contain_text('US$')

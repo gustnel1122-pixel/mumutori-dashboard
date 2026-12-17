@@ -15,8 +15,8 @@ const inMonth=(start,end,range)=>!!range.through&&day(start)&&day(end)&&range.st
 const salesKeys={toss_pos:'physical_yeonnam',smartstore:'naver_smartstore'};
 function readOtherSale(id,row,range,now){
  if(!row||!['verified','partial'].includes(row.status)||!inMonth(row.start,row.end,range)||!checked(row.checkedAt,row.end,now)||
-    !['net_paid_sales_krw','gross_paid_sales_krw'].includes(row.scope)||!netMoney(row.revenueKrw)||
-    (row.currency!==undefined&&row.currency!=='KRW')||(row.scope==='gross_paid_sales_krw'&&row.revenueKrw<0))return null;
+    !['net_paid_sales_krw','gross_paid_sales_krw','net_product_sales_krw'].includes(row.scope)||!netMoney(row.revenueKrw)||
+    (row.scope==='net_product_sales_krw'&&id!=='smartstore')||(row.currency!==undefined&&row.currency!=='KRW')||(row.scope==='gross_paid_sales_krw'&&row.revenueKrw<0))return null;
  const {status,start,end,scope,revenueKrw,dedupKey}=row;
  return {status,start,end,scope,revenueKrw,eligible:
   status==='verified'&&scope==='net_paid_sales_krw'&&start===range.start&&dedupKey===salesKeys[id]};
@@ -88,7 +88,7 @@ const $=(tag,cl,...kids)=>{const e=document.createElement(tag);if(cl)e.className
 const fmt=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
 const money=(n,c)=>!(c==='KRW'?(Number.isSafeInteger(n)&&Math.abs(n)<3e12):number(n))?'미확인':c==='USD'?'US$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):fmt.format(n)+'원';
 const short=d=>d?d.slice(5).replace('-','/'):null;
-const dates=(s,e)=>s&&e?short(s)+'~'+short(e):'';
+const dates=(s,e)=>s&&e?(s===e?short(s)+' 하루':short(s)+'~'+short(e)):'';
 const stamp=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function unit(title,name){const section=$('section','ops-month-kpi ops-month-'+name,$('h3','',title));section.dataset.kpi=name;return section;}
 function labelValue(label,value){return $('div','ops-month-row',$('span','',label),$('strong','',value));}
@@ -120,7 +120,7 @@ export function renderBrandMonth({host,range,phase,adPhase,sales,book,ads,observ
  for(const [id,label] of [['sixshop','식스샵 자사몰'],['toss_pos','연남 토스포스'],['smartstore','스마트스토어']]){
   const row=all?.[id], line=$('div','ops-month-sales-channel');line.dataset.salesChannel=id;
   const net=id==='sixshop'?row?.cancellationIncluded:row?.scope==='net_paid_sales_krw';
-  const rangeLabel=row?dates(row.start,row.end)+' · '+(net?'취소·반품 차감':'총 결제액 · 차감 미확인')+(row.status==='partial'?' · 일부만 확인':'')+(id==='sixshop'&&int(row.orderCount)?' · 결제 완료 '+fmt.format(row.orderCount)+'건':''):'월 집계 미확인';
+  const rangeLabel=row?dates(row.start,row.end)+' · '+(net?'취소·반품 차감':row.scope==='net_product_sales_krw'?'순상품매출 · 배송비·쿠폰 제외':'총 결제액 · 차감 미확인')+(row.status==='partial'?' · 일부만 확인':'')+(id==='sixshop'&&int(row.orderCount)?' · 결제 완료 '+fmt.format(row.orderCount)+'건':''):'월 집계 미확인';
   line.append($('dt','',label),$('dd','',row?money(row.revenueKrw,'KRW'):'미확인'),$('p','ops-month-note',rangeLabel));
   channelList.append(line);
  }

@@ -65,6 +65,8 @@ test('three independent channels display separately, no total without explicit c
  assert.equal(readMonthSnapshot(x,r,now).sales.total.revenueKrw,291000);
  g=readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,scope:'gross_paid_sales_krw'}}},r,now).sales;
  assert.equal(g.channels.smartstore.revenueKrw,5500);assert.equal(g.total,null);
+ const items=readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,scope:'net_product_sales_krw'}}},r,now).sales;
+ assert.equal(items.channels.smartstore.revenueKrw,5500);assert.equal(items.total,null);
  for(const difference of [{status:'partial'},{end:'2027-03-02'},{dedupKey:'bad'}]){
   assert.equal(readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,...difference}}},r,now).sales.total,null);
  }
