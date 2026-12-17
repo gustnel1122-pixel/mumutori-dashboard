@@ -1,0 +1,156 @@
+import {bookSpendingForRange} from './fin-spend-range.mjs?v=period-read-20261217';
+const won=new Intl.NumberFormat('ko-KR');
+const pct=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1});
+const CHECK=['분류 미확인','개인성 확인','그 밖에 확인 필요'];
+const bucket=()=>({amount:0,count:0});
+const add=(map,name,value)=>{const x=map.get(name)??bucket();x.amount+=value;x.count++;map.set(name,x);};
+const sorted=map=>[...map].map(([name,value])=>({name,...value})).sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name,'ko'));
+export function spendingBreakdown(core,book,start,end,now=new Date()){
+ const canonical=bookSpendingForRange(core,book,start,end,now);
+ if(!canonical)return null;
+ const known=new Set(core.OUT_CATEGORIES),held=core.pendingTransferIds(book);
+ const groups=new Map(),review=new Map(),refund=bucket(),excluded={moves:0,owner:0,pending:0};
+ let considered=0;
+ for(const row of Object.values(book.entries??{})){
+  if(!row||row.status==='void'||typeof row.date!=='string'||row.date<start||row.date>end)continue;
+  if(held.has(row.id)){if(row.kind==='out')excluded.pending++;continue;}
+  considered++;
+  if(row.kind==='move'){excluded.moves++;continue;}
+  if(row.kind==='out'&&row.category===core.OWNER_OUT){excluded.owner++;continue;}
+  const value=Number(row.amount)||0;
+  if(row.kind==='in'&&row.category==='환불 받음'){refund.amount+=value;refund.count++;continue;}
+  if(row.kind!=='out')continue;
+  let why=null;
+  if(!known.has(row.category)||row.status===core.NEEDS||!Number.isSafeInteger(Number(row.amount))||value<0)why=CHECK[0];
+  else if(row.category===core.OWNER_MEAL)why=CHECK[1];
+  else if(core.checkReasons(row).length)why=CHECK[2];
+  if(why)add(review,why,value);else add(groups,row.category,value);
+ }
+ const categories=sorted(groups),needs=sorted(review);
+ const sum=xs=>xs.reduce((n,x)=>n+x.amount,0);
+ const reviewAmount=sum(needs),groupAmount=sum(categories),gross=reviewAmount+groupAmount;
+ const counted=xs=>xs.reduce((n,x)=>n+x.count,0);
+ // Fail closed if the maintained finance summary and this presentation no longer agree.
+ if(!Number.isSafeInteger(gross)||!Number.isSafeInteger(refund.amount)||canonical.refundKrw!==refund.amount||gross-refund.amount!==canonical.amountKrw){
+  return {status:'mismatch',start,end,net:canonical.amountKrw};
+ }
+ return {status:considered||excluded.pending?'ready':'empty',start,end,net:canonical.amountKrw,gross,refund,
+   groups:categories,review:needs,groupAmount,reviewAmount,reviewCount:counted(needs),count:counted(categories)+counted(needs),excluded};
+}
+const $=(tag,cl,...kids)=>{const node=document.createElement(tag);if(cl)node.className=cl;for(const k of kids)if(k!==null&&k!==undefined)node.append(k);return node;};
+const textKrw=n=>won.format(n)+'원';
+const friendly=x=>x==='차량(주유·주차)'?'차량 · 주유·주차':x==='매입'?'상품 매입':x;
+const interval=(start,end)=>start&&end?start.slice(5).replace('-','/')+'~'+end.slice(5).replace('-','/'):'';
+const weekdays=86400000;
+const validMonth=x=>typeof x==='string'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(x);
+export function structureMonthRange(core,month,now=new Date()){
+ const today=core.kstDate(now),last=core.kstDate(new Date(now.getTime()-weekdays)),current=today.slice(0,7);
+ if(!validMonth(month)||month>current)month=current;
+ const start=month+'-01',y=Number(month.slice(0,4)),m=Number(month.slice(5));
+ return {month,current,start,end:last<start?null:last.slice(0,7)===month?last:new Date(Date.UTC(y,m,0)).toISOString().slice(0,10),last};
+}
+const ac=(keys,...kids)=>$('div',keys,...kids);
+function receiptRow(label,value,cl=''){
+ return ac('fin-structure-math-row '+cl,$('dt','',label),$('dd','',value));
+}
+function groupRow(item,gross){
+ const label=friendly(item.name),share=gross>0?item.amount/gross*100:0;
+ const m=$('meter','fin-structure-bar');m.min=0;m.max=100;m.value=Math.max(0,Math.min(100,share));m.setAttribute('aria-hidden','true');
+ return $('li','fin-structure-line',ac('fin-structure-line-head',$('strong','',label),$('strong','fin-structure-money',textKrw(item.amount))),
+   m,ac('fin-structure-line-note',$('span','',item.count+'건'),$('span','',gross>0?pct.format(share)+'%':'비중 없음')));
+}
+function jump(label,target){const link=$('a','fin-structure-link',label);link.href=target;return link;}
+function drawSpending(container,result,readOnly){
+ const net=result?.status==='ready'||result?.status==='mismatch'?textKrw(result.net):'미확인';
+ const lead=ac('fin-structure-lead',$('h3','','순장부 지출'),$('strong','fin-structure-big',net),$('p','fin-structure-quiet',result?interval(result.start,result.end)+' · 한국시간':'마감된 기간을 선택하세요.'));
+ lead.dataset.structureTotal='true';
+ if(!result||result.status!=='ready'){
+  const reason=result?.status==='mismatch'?'기존 장부 합계와 분류 합이 맞지 않아 항목을 표시하지 않아요.':result?.status==='empty'?'이 기간에 확인된 장부 기록이 없어요. 지출 0원이라고 보는 건 아니에요.':'기록을 읽었더라도 두 날짜나 마감 범위가 없으면 숫자를 표시하지 않아요.';
+  lead.append($('p','fin-structure-quiet',reason));
+  container.replaceChildren(lead);return;
+ }
+ lead.append($('p','fin-structure-quiet',result.count+'건 · 받은 환불 차감 후 · 오늘 제외'));
+ const columns=ac('fin-structure-body');
+ const chart=$('section','fin-structure-chart',$('h3','','어디에 썼나요?'),$('p','fin-structure-quiet','비중은 환불을 빼기 전 지출 기준이에요.'));
+ const list=$('ul','fin-structure-list');
+ result.groups.slice(0,6).forEach(x=>list.append(groupRow(x,result.gross)));
+ if(!result.groups.length)chart.append($('p','fin-structure-quiet','확인된 지출 분류가 아직 없어요.'));
+ else chart.append(list);
+ if(result.groups.length>6){
+  const more=$('details','fin-structure-details',$('summary','','나머지 항목 '+(result.groups.length-6)+'개'));
+  const rest=$('ul','fin-structure-list');
+  result.groups.slice(6).forEach(x=>rest.append(groupRow(x,result.gross)));
+  more.append(rest);chart.append(more);
+ }
+ const todo=$('section','fin-structure-todo',$('h3','','확인할 지출'),
+   $('strong','fin-structure-todo-value',textKrw(result.reviewAmount)), $('p','fin-structure-quiet',result.reviewCount+'건 · 총지출에 포함 · 환불은 별도 차감'));
+ if(result.reviewCount){
+  const p=$('ul','fin-structure-checks');
+  result.review.forEach(x=>p.append($('li','',''+x.name+' '+x.count+'건 · '+textKrw(x.amount))));
+  todo.append(p,$('p','fin-structure-quiet','분류·증빙을 먼저 확인해요. 개인 지출이나 세무 비용으로 단정하지 않아요.'));
+ }else todo.append($('p','fin-structure-quiet','이 기간에 표시할 확인 대상은 없어요.'));
+ if(!readOnly)todo.append(jump('기존 거래와 필터 보기','#fin-ledger'));
+ const disclosure=$('details','fin-structure-details fin-structure-proof',$('summary','','순지출 계산 보기'));
+ const dl=$('dl','fin-structure-math');
+ dl.append(receiptRow('분류된 지출',textKrw(result.groupAmount)),receiptRow('확인할 지출',textKrw(result.reviewAmount)),
+  receiptRow('받은 환불 차감 · '+result.refund.count+'건',result.refund.amount?('−'+textKrw(result.refund.amount)):'0원'),
+  receiptRow('순장부 지출',textKrw(result.net),'fin-structure-final'));
+ disclosure.append(dl,$('p','fin-structure-quiet','사장님 인출·계좌 이동·확인 전 이체는 제외. 받은 환불은 받은 기간에서 뺐고 임의로 항목에 배분하지 않았어요. 신고용 비용과 다릅니다.'));
+ if(result.excluded.pending)disclosure.append($('p','fin-structure-quiet','아직 맞춰보는 계좌 이동 출금 '+result.excluded.pending+'건은 합계에 넣지 않았어요.'));
+ columns.append(chart,todo);
+ container.replaceChildren(lead,columns,disclosure);
+}
+export function mountSpendingStructure(root,{core,getBook,isAllowed,readOnly}={}){
+ if(!root||!core)return null;
+ const date=new Date(),d=structureMonthRange(core,null,date);
+ let window_=d,chosenDefault=true,cache=null;
+ const head=ac('fin-structure-heading',$('h2','','지출 한눈에 보기'));
+ const controls=$('div','fin-structure-controls');
+ const month=$('input','');month.type='month';month.min='2000-01';month.setAttribute('aria-label','지출 조회 월');
+ const monthBox=$('label','fin-structure-month-label',$('span','','조회 월'),month);
+ const form=$('form','fin-structure-form');form.noValidate=true;
+ const from=$('input',''),to=$('input','');from.type=to.type='date';from.required=to.required=true;
+ const go=$('button','','기간 적용');go.type='submit';
+ form.append($('label','',$('span','','시작일'),from),$('label','',$('span','','종료일'),to),go);
+ const dates=$('details','fin-structure-dates',$('summary','','날짜 범위 바꾸기'),form);
+ controls.append(monthBox,dates);head.append(controls);
+ const state=$('p','fin-structure-state');state.setAttribute('role','status');state.hidden=true;
+ const body=$('div','fin-structure-out');
+ root.replaceChildren(head,state,body);
+ function controlsFor(){
+  month.max=window_.current;month.value=window_.month;
+  from.max=to.max=window_.last;from.value=window_.start??'';to.value=window_.end??'';
+ }
+ function reset(){cache=null;state.hidden=true;body.replaceChildren();root.hidden=true;}
+ function draw(force=false){
+  if(!isAllowed()){reset();return;}
+  if(chosenDefault){
+   const latest=structureMonthRange(core,null);
+   if(latest.start!==window_.start||latest.end!==window_.end){window_=latest;controlsFor();}
+  }
+  root.hidden=false;
+  const book=getBook(),key=window_.start+'/'+window_.end;
+  if(!force&&cache?.book===book&&cache?.key===key)return;
+  cache={book,key};
+  const result=spendingBreakdown(core,book,window_.start,window_.end);
+  state.textContent=result?'':(!window_.end?'한국시간 기준 마감된 날이 아직 없어요.':'같은 달에서 오늘 이전의 시작일·종료일을 확인해 주세요.');
+  state.hidden=!!result;
+  drawSpending(body,result,readOnly);
+ }
+ month.onchange=()=>{
+  const selected=structureMonthRange(core,month.value);
+  if(!validMonth(month.value)||month.value!==selected.month){controlsFor();return;}
+  chosenDefault=selected.month===selected.current;window_=selected;controlsFor();draw(true);
+ };
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const start=from.value,end=to.value;
+  if(start&&end&&start<=end&&start.slice(0,7)===end.slice(0,7)&&end<=window_.last){
+   chosenDefault=false;window_={...window_,month:start.slice(0,7),start,end};controlsFor();draw(true);dates.open=false;
+  }else{
+   state.textContent='같은 달에서 오늘 이전의 시작일·종료일을 확인해 주세요.';state.hidden=false;
+  }
+ };
+ controlsFor();
+ return {draw,reset};
+}

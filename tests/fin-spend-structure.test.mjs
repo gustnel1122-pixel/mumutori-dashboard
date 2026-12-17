@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import F from '../src/fin-core.js';
+import {spendingBreakdown,structureMonthRange} from '../src/fin-spend-structure.mjs';
+const now=new Date('2027-05-17T10:11:00+09:00');
+const row=(id,kind,category,amount,m={})=>({id,kind,category,amount,method:'현대카드',status:'ok',date:'2027-05-16',...m});
+const ledger=items=>({entries:Object.fromEntries(items.map(x=>[x.id,x])),transferReviews:{waiting:{status:'REVIEW',rows:[{id:'pending'}]}}});
+test('groups/concerns/refunds reconcile exactly against the canonical amount; filtering is date-bounded and non-duplicative',()=>{
+ const b=ledger([row('cost','out','매입',10000),row('meal','out','식비',2000),row('ownerMeal','out',F.OWNER_MEAL,1500),
+  row('etc','out','기타',500),row('unknown','out','',1000),row('refund','in','환불 받음',3000),
+  row('owner','out',F.OWNER_OUT,9000),row('move','move','내 계좌 이동',9999),row('capital','in',F.OWNER_IN,6450),
+  row('void','out','배송비',11000,{status:'void'}),row('pending','out','배송비',2990),row('today','out','배달비',980,{date:'2027-05-17'})]);
+ const v=spendingBreakdown(F,b,'2027-05-01','2027-05-16',now);
+ assert.equal(v.status,'ready');assert.equal(v.net,12000);assert.equal(v.gross,15000);assert.equal(v.count,5);
+ assert.deepEqual(v.groups,[{name:'매입',amount:10000,count:1},{name:'식비',amount:2000,count:1},{name:'기타',amount:500,count:1}]);
+ assert.deepEqual(v.review,[{name:'개인성 확인',amount:1500,count:1},{name:'분류 미확인',amount:1000,count:1}]);
+ assert.deepEqual(v.refund,{amount:3000,count:1});assert.deepEqual(v.excluded,{moves:1,owner:1,pending:1});
+ assert.equal(v.groupAmount+v.reviewAmount-v.refund.amount,v.net);
+ assert.deepEqual(Object.keys(v).includes('entries'),false);
+});
+test('missing records vs real zero, review counts only in the range, dates and reconcile fail closed',()=>{
+ const a=ledger([row('in','in','매출',800,{date:'2027-05-16'}),row('draft','out','매입',700,{status:F.NEEDS,date:'2027-04-30'})]);
+ assert.equal(spendingBreakdown(F,a,'2027-05-16','2027-05-16',now).status,'ready');
+ assert.equal(spendingBreakdown(F,a,'2027-05-16','2027-05-16',now).net,0);
+ assert.equal(spendingBreakdown(F,a,'2027-05-01','2027-05-15',now).status,'empty');
+ assert.equal(spendingBreakdown(F,a,'2027-05-01','2027-05-17',now),null);
+ const inconsistent={...F,summarize:(...args)=>({...F.summarize(...args),spend:2})};
+ assert.equal(spendingBreakdown(inconsistent,a,'2027-05-16','2027-05-16',now).status,'mismatch');
+ assert.deepEqual(structureMonthRange(F,'2027-04',now),{month:'2027-04',current:'2027-05',start:'2027-04-01',end:'2027-04-30',last:'2027-05-16'});
+ assert.equal(structureMonthRange(F,null,new Date('2027-05-31T15:00:01Z')).end,null);
+});

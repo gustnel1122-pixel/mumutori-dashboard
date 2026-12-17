@@ -1,3 +1,4 @@
+import {mountSpendingStructure} from './fin-spend-structure.mjs?v=spend-structure-20261217';
 import {mountSpendingRange} from './fin-spend-range.mjs?v=period-read-20261217';
 import {createFinSession} from './fin-session.js?v=access20261028';
 import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
@@ -8,8 +9,11 @@ import { openFinStore } from './fin-hub.js?v=incomegroup20261209';
 import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=chat20261103';
 
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
-let activeUid='',reviewUI=null,spendingRange=null;
-const summaryOnly=new URLSearchParams(location.search).get('expense-summary')==='1';
+let activeUid='',reviewUI=null,spendingRange=null,spendingStructure=null;
+const params=new URLSearchParams(location.search),summaryOnly=params.get('expense-summary')==='1',
+ structureOnly=!summaryOnly&&params.get('expense-structure')==='1',readFinanceOnly=summaryOnly||structureOnly;
+const structureBlock='<section class="fin-structure" hidden aria-label="지출 한눈에 보기"></section>';
+const structureShell='<div class="panelbody"><p class="fin-range-login" role="status">승인된 운영 계정으로 로그인하면 지출 구조를 볼 수 있어요.</p>'+structureBlock+'</div>';
 const rangeForm='<form autocomplete="off"><label>시작일 <input type="date" name="start" required></label><label>종료일 <input type="date" name="end" required></label><button type="submit">기간 합계 보기</button></form><output aria-live="polite"></output><p class="fin-range-basis"></p>';
 const summaryShell='<div class="panelhead"><h2>공용 장부 기간 합계</h2></div><div class="panelbody"><p class="fin-range-login" role="status">승인된 운영 계정으로 로그인하면 날짜별 장부 지출 합계를 볼 수 있어요.</p><section class="fin-range" hidden><h3>원장 기준 지출</h3>'+rangeForm+'</section></div>';
 // Same authorised finance GET, once. The ordinary store's watch callback can process the inbox, so do not expose it here.
@@ -23,16 +27,12 @@ let ledgerCount = filter.account || filter.method ? 20 : 8;
 
 const SHELL = `<div class="panelhead"><h2>이번 달 장부 · 수기 입력</h2><span class="section-en">공용 장부 · 폰과 같은 칸</span></div>
 <div class="panelbody">
-  <div class="fin-glance" hidden></div>
-  <div class="fin-status" hidden></div>
+  ${structureBlock}
   <section class="fin-chat" hidden aria-label="AI에게 말하기"><h3>AI에게 말하기 <small>"이건 이런 거야" 하면 맞는 거래를 찾아 분류해요</small></h3>
     <div class="fc-log" aria-live="polite"></div>
     <form class="fc-form" autocomplete="off"><textarea rows="2" maxlength="300" placeholder="예: 11/2 다이소 12,000원은 포장 상자야 (날짜 · 금액 · 가게를 같이 적으면 잘 찾아요)"></textarea><button type="submit" class="q-btn q-primary">보내기</button></form>
     <p class="fc-note">Claude에는 보낸 말과 후보 거래의 날짜 · 금액만 가요(카드번호 · 이름은 지우고) · 확실한 것만 바로 분류하고, 애매하면 되물어요 · 줄마다 되돌리기 가능</p><p class="q-msg fc-err" role="alert"></p>
   </section>
-  <div class="metrics fin-sum" hidden></div>
-  <details class="fin-range" hidden><summary>기간 장부 지출 보기</summary>${rangeForm}</details>
-  <div class="fin-settle" hidden></div>
   <div class="fin-login" hidden><p>공용 장부는 공동 운영 Google 계정으로만 열려요. 휴대폰 입력 · 결제 알림이 같은 장부에 쌓입니다.</p><button type="button" class="q-btn q-primary fin-signin">구글로 로그인</button><p class="q-msg fin-login-msg" role="alert"></p></div>
   <div class="fin-cols" hidden>
     <div><form class="fin-form" autocomplete="off"></form></div>
@@ -42,6 +42,14 @@ const SHELL = `<div class="panelhead"><h2>이번 달 장부 · 수기 입력</h2
       <a class="inline-link" href="quick.html">폰 화면으로 열기 <span aria-hidden="true">↗</span></a>
     </div>
   </div>
+  <details class="fin-structure-details fin-legacy-summary"><summary>기존 재무 현황과 돈 흐름</summary>
+    <div class="fin-glance" hidden></div>
+    <div class="metrics fin-sum" hidden></div>
+    <div class="fin-status" hidden></div>
+    <details class="fin-range" hidden><summary>기간 장부 지출만 보기</summary>${rangeForm}</details>
+    <div class="fin-settle" hidden></div>
+  </details>
+
 </div>`;
 
 // 이번 달 요약(공용 장부 기준 — 검수 기준 3 '장부는 하나'). 아래 옛 장부(이 브라우저) 숫자와 섞지 않는다.
@@ -71,8 +79,8 @@ function drawSummary(needs) {
 }
 function draw() {
   if (!host) return;
-  spendingRange?.draw();
-  if(summaryOnly)return;
+  spendingRange?.draw();spendingStructure?.draw();
+  if(readFinanceOnly)return;
   const fb = host.querySelector('.fin-filter-box');
   if (!fb.firstChild) fb.innerHTML = ledgerFilter(filter);
   let n = renderLists({ book, needsRoot: host.querySelector('.fin-needs-box'), recentRoot: host.querySelector('.fin-recent'), recentCount: ledgerCount, filter, chatBox: true });
@@ -112,13 +120,15 @@ function chatPoll(n = 0, wait = 5000) {
 function showState() {
   if (!host) return;
   const ok = session.allowed;
-  host.querySelector('.fin-range').hidden=!ok;
-  if(summaryOnly){
+  const range=host.querySelector('.fin-range');if(range)range.hidden=!ok;
+  const structure=host.querySelector('.fin-structure');if(structure)structure.hidden=!ok;
+  if(readFinanceOnly){
     host.querySelector('.fin-range-login').hidden=ok;
-    if(!ok)spendingRange?.reset();
+    if(!ok){spendingRange?.reset();spendingStructure?.reset();}
     return;
   }
   host.querySelector('.fin-login').hidden = ok;
+  host.querySelector('.fin-legacy-summary').hidden=!ok;
   host.querySelector('.fin-cols').hidden = !ok;
   host.querySelector('.fin-sum').hidden = !ok;
   host.querySelector('.fin-glance').hidden = !ok;
@@ -126,12 +136,14 @@ function showState() {
   host.querySelector('.fin-chat').hidden = !ok || !chatOn(book);
   host.querySelector('.fin-settle').hidden = !ok;
 }
-const session=createFinSession({open:summaryOnly?openExpenseRead:openFinStore,processInbox:!summaryOnly,onBook:b=>{book=b||{entries:{},sales:{},meta:{}};loaded=!!b;draw();if(!summaryOnly&&!b&&host){const old=host.querySelector('.fin-form'),fresh=old.cloneNode(false);old.replaceWith(fresh);mountEntryForm(fresh,{store:()=>store,book:()=>book,source:'manual'});}showState();},onState:(state)=>{showState();const m=host?.querySelector(summaryOnly?'.fin-range-login':'.fin-login-msg');if(m)m.textContent=state==='loading'?'서버 권한을 확인하고 있어요.':state==='denied'?'이 계정의 공용 장부 접근을 확인하지 못했어요.':summaryOnly?'승인된 운영 계정으로 로그인하면 날짜별 장부 지출 합계를 볼 수 있어요.':'';}});
+const session=createFinSession({open:readFinanceOnly?openExpenseRead:openFinStore,processInbox:!readFinanceOnly,onBook:b=>{book=b||{entries:{},sales:{},meta:{}};loaded=!!b;draw();if(!readFinanceOnly&&!b&&host){const old=host.querySelector('.fin-form'),fresh=old.cloneNode(false);old.replaceWith(fresh);mountEntryForm(fresh,{store:()=>store,book:()=>book,source:'manual'});}showState();},onState:(state)=>{showState();const m=host?.querySelector(readFinanceOnly?'.fin-range-login':'.fin-login-msg');if(m)m.textContent=state==='loading'?'서버 권한을 확인하고 있어요.':state==='denied'?'이 계정의 공용 장부 접근을 확인하지 못했어요.':readFinanceOnly?'승인된 운영 계정으로 로그인하면 공용 장부 지출을 볼 수 있어요.':'';}});
 function mount(el) {
   host = el; el.dataset.mounted = '1'; el.classList.add('fin-scope', 'fin-panel');
-  el.innerHTML = summaryOnly?summaryShell:SHELL;
-  spendingRange=mountSpendingRange(el.querySelector('.fin-range'),{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded});
-  if(summaryOnly){showState();draw();return;}
+  el.innerHTML = summaryOnly?summaryShell:structureOnly?structureShell:SHELL;
+  const range=el.querySelector('.fin-range');
+  spendingRange=range?mountSpendingRange(range,{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded}):null;
+  spendingStructure=mountSpendingStructure(el.querySelector('.fin-structure'),{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded,readOnly:readFinanceOnly});
+  if(readFinanceOnly){showState();draw();return;}
   reviewUI=mountBankReviewUI({host:el,getBook:()=>book,getStore:()=>store,getUid:()=>activeUid,onSuccess:(type,action)=>{const m=host?.querySelector('.fin-list-msg');if(m)m.textContent=type==='bank'?'은행 알림을 장부에 확인했어요.':type==='collector'?(action==='keep'?'기존 자료를 유지했어요.':'새 제안을 적용했어요.'):type==='transfer'?(action==='keep'?'기존 짝을 유지했어요. 늦은 후보는 확인 대기에 남아요.':'선택한 계좌 이동 짝을 반영했어요.'):'확인한 내용을 장부에 반영했어요.';}});
   mountEntryForm(el.querySelector('.fin-form'), { store: () => store, book: () => book, source: 'manual' });
   bindListActions(el, { store: () => store, book: () => book, onError: m => { el.querySelector('.fin-list-msg').textContent = m; }, onRedraw: draw, onMore: () => { ledgerCount += 20; draw(); } });

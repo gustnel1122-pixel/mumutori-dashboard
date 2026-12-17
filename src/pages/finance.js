@@ -1,6 +1,11 @@
 export default function finance(ctx){
   const {C,data,state,esc,won,money,badge,head,metric,link,btn,filters,finTabs,rowsTable,byDate,visible,accountName}=ctx;
-  if(new URLSearchParams(location.search).get('expense-summary')==='1'){
+  const query=new URLSearchParams(location.search);
+  if(query.get('expense-structure')==='1'&&query.get('expense-summary')!=='1'){
+    return head('장부 지출 구조','분류별 지출과 확인할 금액만 보여요. 거래를 수정하거나 저장하지 않아요.',' <a class="inline-link" href="finance.html">기존 재무 화면</a>')+
+     '<section class="panel" id="fin-hub-panel" aria-label="공용 장부 지출 구조"></section>';
+  }
+  if(query.get('expense-summary')==='1'){
     return head('기간 장부 지출','기간 합계만 보여요. 기록을 수정하거나 저장하지 않아요.',' <a class="inline-link" href="finance.html">재무 현황</a>')+
       '<section class="panel" id="fin-hub-panel" aria-label="공용 장부 기간 합계"></section>';
   }
@@ -15,7 +20,7 @@ export default function finance(ctx){
   // '옛 기록' 탭(#legacy)으로 오면 펼친다. 옛 통장 기록(이 PC)도 여기서 읽기만 한다 — 새 입력은 위 공용 장부로(총괄 #15)
   const legacyOpen=location.hash==='#legacy'||location.hash==='#legacy-bank'||state.attention==='pending'||(()=>{try{return sessionStorage.getItem('mmt-fin-legacy-open')==='1';}catch{return false;}})();
   const bankRows=byDate(visible(data.bankTransactions||[])).filter(r=>!state.month||r.date?.startsWith(state.month));
-  return head('숫자로 보는 무무토리','이번 달 공용 장부(폰 · PC 같은 장부)를 먼저 보고, 옛 기록은 아래에서 열어 봅니다.',' <a class="inline-link" href="quick.html">폰 빠른 장부 <span aria-hidden="true">↗</span></a>')+finTabs()+
+  return head('재무 장부','지출 분류와 확인할 금액을 먼저 보고, 거래와 기존 통계는 아래에서 보세요.',' <a class="inline-link" href="quick.html">폰 빠른 장부 <span aria-hidden="true">↗</span></a>')+finTabs()+
     // 이번 달 요약 · 수기 입력 · 확인 필요(공용 장부) — fin-panel.js가 이 자리에 붙는다
     `<section class="panel" id="fin-hub-panel" aria-label="이번 달 장부 · 수기 입력"></section>`+
     `<details class="legacy-ledger" id="legacy"${legacyOpen?' open':''}><summary><b>옛 기록(10/03 이전 · 이 PC만)</b><small>2025-12 ~ 2026-09 기록 · 이 PC 브라우저에만 있음 · 읽기 전용 · 위 공용 장부와 따로 계산</small></summary>`+
