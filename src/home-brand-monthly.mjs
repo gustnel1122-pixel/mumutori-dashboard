@@ -26,9 +26,12 @@ function readOtherSale(id,row,range,now){
   status==='verified'&&scope==='net_paid_sales_krw'&&start===range.start&&dedupKey===salesKeys[id]};
 }
 export function readBookSpend(raw,range,now=Date.now()){
+ // The older flag identified the same ledger source, not a verified exclusion of all personal costs.
+ const excludesOwner=raw&&Object.hasOwn(raw,'ownerWithdrawalsExcluded')?raw.ownerWithdrawalsExcluded===true:raw?.personalExcluded===true;
  if(!raw||raw.version!==1||raw.monthKey!==range.month||!['verified','partial'].includes(raw.status)||
     !inMonth(raw.start,raw.end,range)||!checked(raw.checkedAt,raw.end,now)||raw.scope!=='business_book_expense_krw'||
-    raw.currency!=='KRW'||raw.personalExcluded!==true||raw.excludedTransfers!==true||!int(raw.amountKrw)||
+    raw.currency!=='KRW'||!excludesOwner||raw.excludedTransfers!==true||!int(raw.amountKrw)||
+    (raw.refundsDeducted!==undefined&&raw.refundsDeducted!==true)||
     !['included','excluded','unknown'].includes(raw.adPayments))return null;
  const {status,start,end,checkedAt,amountKrw,adPayments}=raw;
  return {status,start,end,checkedAt,amountKrw,adPayments};
@@ -180,8 +183,9 @@ export function renderBrandMonth({host,range,phase,adPhase,sales,book,ads,fx,obs
  if(sale?.source){const a=$('a','ops-month-source','식스샵 기준 보기');a.href=sale.source;a.rel='noreferrer';a.target='_blank';saleTile.append(a);}
  const spend=unit('쓴 돈','spend');
  spend.append($('strong','ops-month-value'+(book?'':' ops-month-pending'),book?money(book.amountKrw,'KRW'):'미확인'),
-  $('p','ops-month-definition','장부에 기록된 사업 지출'),
-  $('p','ops-month-note',book?dates(book.start,book.end)+(book.status==='partial'?' · 일부만 확인':'')+' · 개인 지출·계좌 이동 제외':'검증된 장부 월 집계 없음'));
+  $('p','ops-month-definition','장부에 기록된 지출'),
+  $('p','ops-month-note',book?dates(book.start,book.end)+(book.status==='partial'?' · 일부만 확인':'')+' · 사장님 인출·계좌 이동 제외 · 받은 환불 차감':'검증된 장부 월 집계 없음'));
+ if(book)spend.append($('p','ops-month-note','개인성·미분류 지출은 따로 확인되지 않았어요.'));
  if(book)spend.append($('p','ops-month-note',book.adPayments==='included'?'장부에 잡힌 광고비는 다시 더하지 않아요.':book.adPayments==='excluded'?'이 장부 집계에는 광고 결제가 포함되지 않아요.':'광고 결제 포함 여부 미확인. 아래 광고비를 합산하지 않아요.'));
  if(phase==='ready'||phase==='error'){
   const a=$('a','ops-month-source','장부 보기');a.href='finance.html';spend.append(a);

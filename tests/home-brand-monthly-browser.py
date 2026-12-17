@@ -22,6 +22,7 @@ sale={'version':1,'status':'verified','monthKey':'2027-03','start':'2027-03-01',
  'salesChannels':{'toss_pos':{'status':'verified','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:50:00+09:00','scope':'net_paid_sales_krw','currency':'KRW','revenueKrw':321900,'dedupKey':'physical_yeonnam'}},
  'observations':{'gaPeriodStart':'2027-02-25','gaPeriodEnd':'2027-03-03','igSocialPurchases':2,'igPaidPurchases':5}}
 book={'version':1,'monthKey':'2027-03','status':'verified','start':'2027-03-01','end':'2027-03-03','checkedAt':'2027-03-04T01:58:00+09:00','scope':'business_book_expense_krw','currency':'KRW','amountKrw':83000,'personalExcluded':True,'excludedTransfers':True,'adPayments':'included'}
+prior_book=book|{'monthKey':'2027-02','start':'2027-02-01','end':'2027-02-28','amountKrw':14800,'personalExcluded':False,'ownerWithdrawalsExcluded':True,'refundsDeducted':True}
 rate={'version':1,'monthKey':'2027-03','status':'verified','periodStart':'2027-03-01','periodEnd':'2027-03-03','rateDate':'2027-03-03','checkedAt':'2027-03-04T01:58:00+09:00','rateKind':'end_day_reference','usdKrw':1300,'sourceLabel':'Test BOK daily rate','sourceUrl':'https://ecos.bok.or.kr/test'}
 report={'version':1,'status':'verified','dayKey':'2027-03-03','checkedAt':'2027-03-04T01:30:00+09:00','ga':{'viewItemUsers':16},'itemsPeriod':{'start':'2027-02-25','end':'2027-03-03'},'items':[{'name':'테스트 열쇠고리','views':18,'adds':0,'scope':'ga4_item_quantities'}]}
 errors=[]; requests=Counter(); hold={'mode':'ok','fx':False}
@@ -43,6 +44,7 @@ def handler(route):
     assert end!='2027-03-04',(start,end)
   if path.endswith('brandMonthlyBriefV1/2027-03.json'):body=sale
   if path.endswith('brandMonthlyBookSpendV1/2027-03.json'):body=book
+  if path.endswith('brandMonthlyBookSpendV1/2027-02.json'):body=prior_book
   if path.endswith('brandMonthlyFxV1/2027-03.json') and hold['fx']:body=rate
   if path.endswith('productAnalyticsBriefV1/2027-03-03.json'):body=report
  route.fulfill(status=status,body=json.dumps(body),content_type='application/json',headers={'access-control-allow-origin':'*'})
@@ -74,6 +76,9 @@ with sync_playwright() as p:
     else:expect(q.locator('[data-sales-channel="smartstore"]')).to_contain_text('미확인')
     expect(q.locator('[data-kpi="spend"]')).to_contain_text('83,000원')
     expect(q.locator('[data-kpi="spend"]')).to_contain_text('다시 더하지 않아요')
+    expect(q.locator('[data-kpi="spend"]')).to_contain_text('사장님 인출·계좌 이동 제외 · 받은 환불 차감')
+    expect(q.locator('[data-kpi="spend"]')).to_contain_text('개인성·미분류')
+    expect(q.locator('[data-kpi="spend"]')).not_to_contain_text('개인 지출 제외')
     expect(q.locator('[data-kpi="spend"]')).not_to_contain_text('US$')
     expect(q.locator('[data-kpi="roas"]')).to_contain_text('US$12.00')
     expect(q.locator('[data-kpi="roas"]')).to_contain_text('1,277원')
@@ -88,7 +93,7 @@ with sync_playwright() as p:
     assert q.evaluate('document.documentElement.scrollWidth===innerWidth')
     paths=[*requests]
     assert any('2027-03.json' in j for j in paths)
-    out=Path(os.environ.get('TEMP','.'))/'mumutori-monthly-time-fixture-qa';out.mkdir(exist_ok=True)
+    out=Path(os.environ.get('TEMP','.'))/'mumutori-monthly-book-label-fixture-qa';out.mkdir(exist_ok=True)
     q.screenshot(path=str(out/f'{w}.png'),full_page=True)
     if w==1280:
      expect(q.locator('.ops-month-roas-ratio .ops-month-value')).to_have_text('환율 확인 중')
@@ -99,7 +104,9 @@ with sync_playwright() as p:
      q.get_by_role('button',name='이전 월').click()
      expect(q.get_by_label('월 선택')).to_have_value('2027-02')
      expect(q.locator('[data-kpi="revenue"]')).to_contain_text('합계 미확인')
+     expect(q.locator('[data-kpi="spend"]')).to_contain_text('14,800원')
      expect(q.locator('[data-kpi="spend"]')).not_to_contain_text('83,000원')
+     expect(q.locator('[data-kpi="spend"]')).to_contain_text('사장님 인출·계좌 이동 제외 · 받은 환불 차감')
      expect(q.locator('[data-kpi="roas"]')).not_to_contain_text('US$12')
      expect(q.locator('[data-month-action="meta"]')).to_have_count(0)
      assert any(k.endswith('brandMonthlyBookSpendV1/2027-02.json') for k in requests)

@@ -82,6 +82,10 @@ test('ledger spending honors signed period, business classification, transfers a
   assert.equal(readBookSpend({...x,...invalid},r,now),null);
  }
  assert.equal(readBookSpend({...x,status:'partial'},r,now).status,'partial');
+ const sourceFact={...x,personalExcluded:false,ownerWithdrawalsExcluded:true,refundsDeducted:true};
+ assert.equal(readBookSpend(sourceFact,r,now).amountKrw,5200);
+ assert.equal(readBookSpend({...x,ownerWithdrawalsExcluded:false},r,now),null);
+ assert.equal(readBookSpend({...sourceFact,refundsDeducted:false},r,now),null);
  assert.equal(readBookSpend({...x,amountKrw:0},r,now).amountKrw,0);
 });
 
