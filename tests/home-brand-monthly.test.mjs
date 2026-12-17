@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {monthWindow,readMonthSnapshot,readBookSpend,summarizeMonthAds,nextActions} from '../src/home-brand-monthly.mjs';
+import {monthWindow,readMonthSnapshot,readBookSpend,readMonthFx,overallMonthRoas,summarizeMonthAds,nextActions} from '../src/home-brand-monthly.mjs';
 const now=Date.parse('2027-03-04T02:00:00+09:00');
 const r=monthWindow(now);
 const snap={version:1,status:'verified',monthKey:'2027-03',start:'2027-03-01',end:'2027-03-03',checkedAt:'2027-03-04T01:55:00+09:00',sixshop:{orderCount:17,revenueKrw:280000,scope:'sixshop_net_paid_orders',cancellationIncluded:true}};
@@ -56,19 +56,19 @@ const neighbor=(scope='net_paid_sales_krw',status='verified',dedupKey='physical_
  status,start:'2027-03-01',end,checkedAt:'2027-03-04T01:58:00+09:00',scope,revenueKrw:5500,currency:'KRW',dedupKey,
 });
 const proof={status:'verified',basis:'same_paid_net_period_and_no_duplicate',start:'2027-03-01',end:'2027-03-03',checkedAt:'2027-03-04T01:58:00+09:00'};
-test('three independent channels display separately, no total without explicit comparable dated reconciliation',()=>{
+test('automatically show verified channel subtotal without falsely calling it settled, and exclude missing channels',()=>{
  const salesChannels={toss_pos:neighbor(),smartstore:neighbor('net_paid_sales_krw','verified','naver_smartstore')};
  let g=readMonthSnapshot({...snap,salesChannels},r,now).sales;
  assert.equal(g.channels.sixshop.revenueKrw,280000);assert.equal(g.channels.toss_pos.revenueKrw,5500);assert.equal(g.channels.smartstore.revenueKrw,5500);
- assert.equal(g.total,null);
+ assert.equal(g.reconciledTotal,null);assert.equal(g.total.revenueKrw,291000);assert.equal(g.total.channels,3);
  const x={...snap,salesChannels,salesReconciliation:proof};
  assert.equal(readMonthSnapshot(x,r,now).sales.total.revenueKrw,291000);
  g=readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,scope:'gross_paid_sales_krw'}}},r,now).sales;
- assert.equal(g.channels.smartstore.revenueKrw,5500);assert.equal(g.total,null);
+ assert.equal(g.channels.smartstore.revenueKrw,5500);assert.equal(g.reconciledTotal,null);
  const items=readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,scope:'net_product_sales_krw'}}},r,now).sales;
- assert.equal(items.channels.smartstore.revenueKrw,5500);assert.equal(items.total,null);
+ assert.equal(items.channels.smartstore.revenueKrw,5500);assert.equal(items.reconciledTotal,null);assert.equal(items.total.revenueKrw,291000);
  for(const difference of [{status:'partial'},{end:'2027-03-02'},{dedupKey:'bad'}]){
-  assert.equal(readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,...difference}}},r,now).sales.total,null);
+  assert.equal(readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,...difference}}},r,now).sales.reconciledTotal,null);
  }
  assert.equal(readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,currency:'USD'}}},r,now).sales.channels.smartstore,null);
  g=readMonthSnapshot({...x,salesChannels:{...salesChannels,smartstore:{...salesChannels.smartstore,revenueKrw:0}}},r,now).sales;
@@ -83,4 +83,37 @@ test('ledger spending honors signed period, business classification, transfers a
  }
  assert.equal(readBookSpend({...x,status:'partial'},r,now).status,'partial');
  assert.equal(readBookSpend({...x,amountKrw:0},r,now).amountKrw,0);
+});
+
+test('month inputs use Seoul boundaries, exact historical month and no future requests',()=>{
+ const prior=monthWindow(now,'2027-02');
+ assert.equal(prior.month,'2027-02');assert.equal(prior.days[0],'2027-02-01');assert.equal(prior.days.at(-1),'2027-02-28');
+ assert.equal(prior.prior,'2027-01');assert.equal(prior.next,'2027-03');
+ assert.equal(monthWindow(now,'2027-04').month,'2027-03');
+ assert.equal(monthWindow(now,'2027-13').month,'2027-03');
+ assert.equal(readMonthSnapshot(snap,prior,now),null);
+});
+const rate={version:1,monthKey:r.month,status:'verified',periodStart:r.start,periodEnd:'2027-03-03',rateDate:'2027-03-03',
+ checkedAt:'2027-03-04T01:58:00+09:00',rateKind:'end_day_reference',usdKrw:1300.32,sourceLabel:'Test central bank',sourceUrl:'https://ecos.bok.or.kr/test'};
+test('whole-store sales divided by actual covered ad cells at same cut and only verified FX; not attributed purchases',()=>{
+ const sales=readMonthSnapshot({...snap,salesChannels:{toss_pos:neighbor(),smartstore:neighbor('net_product_sales_krw','verified','naver_smartstore')}},r,now).sales;
+ let ads=summarizeMonthAds([row('meta','2027-03-03',{spend:12.25}),row('naver_powerlink','2027-03-03',{spend:777}),
+  row('naver_powerlink','2027-03-02',{spend:1}),row('naver_shopping','2027-03-03',{spend:500,purchaseRevenue:2}),
+  row('meta','2027-03-04',{spend:900000})],r);
+ const fx=readMonthFx(rate,r,now);
+ assert.ok(fx);assert.equal(fx.usdKrw,1300.32);
+ const q=overallMonthRoas(sales,ads,fx,r), denominator=12.25*1300.32+1278;
+ assert.equal(q.status,'ready');assert.equal(q.revenueKrw,291000);assert.equal(q.costKrw,Math.round(denominator));assert.equal(q.percent,291000/denominator*100);
+ assert.equal(overallMonthRoas(sales,ads,null,r).status,'fx');
+ assert.equal(overallMonthRoas(sales,ads,{...fx,periodEnd:'2027-03-02'},r).status,'fx');
+ assert.equal(overallMonthRoas(sales,{...ads,meta:undefined},fx,r).status,'ad');
+ assert.equal(overallMonthRoas(readMonthSnapshot(snap,r,now).sales,ads,fx,r).status,'sales');
+ for(const fields of [{ratedDate:'typo',rateDate:'2027-03-06'},{usdKrw:0},{sourceUrl:'https://anonymous.test/cc'},{sourceUrl:'https://test@ecos.bok.or.kr/'},{rateKind:'guessed'}]){
+  assert.equal(readMonthFx({...rate,...fields},r,now),null);
+ }
+ const longRange=monthWindow(Date.parse('2027-03-06T08:00:00+09:00'));
+ ads=summarizeMonthAds([row('meta','2027-03-03',{spend:12.25}),row('naver_powerlink','2027-03-03',{spend:777}),
+  row('naver_powerlink','2027-03-02',{spend:1}),row('naver_shopping','2027-03-03',{spend:500}),
+  row('meta','2027-03-04',{spend:900000}),row('naver_shopping','2027-03-05',{spend:900000})],longRange);
+ assert.equal(overallMonthRoas(sales,ads,fx,longRange).costKrw,Math.round(denominator));
 });

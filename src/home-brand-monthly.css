@@ -70,3 +70,11 @@
 .ops-month-roas-ratio{border-top:1px solid #b8c9be;margin-top:.45rem;padding-top:.48rem}
 .ops-month-roas-ratio .ops-month-value{font-size:clamp(1.48rem,3.2vw,2.3rem)}
 @media(max-width:680px){.ops-month-revenue .ops-month-sales{grid-column:1/-1}.ops-month-revenue .ops-month-value{font-size:1.53rem}.ops-month-spend .ops-month-value{font-size:1.44rem}}
+
+.ops-month-picker{display:flex;flex-wrap:wrap;align-items:center;gap:.32rem;padding:.45rem 0 .53rem;border-bottom:1px solid #b8c9be}
+.ops-month-picker input,.ops-month-picker button{font:inherit;min-height:37px;color:#193e34;background:#fff;border:1px solid #80a28e;border-radius:.38rem;padding:.30rem .48rem}
+.ops-month-picker button{cursor:pointer;min-width:2.3rem;font-weight:730}
+.ops-month-picker button:disabled{cursor:default;color:#566c61;border-color:#bec9bf;background:#f7faf6}
+.ops-month-picker :focus-visible{outline:2px solid #1b634b;outline-offset:2px}
+.ops-month-roas-ratio .ops-month-pending{font-size:1.16rem}
+.ops-month-roas-ratio .ops-month-source{height:auto}
