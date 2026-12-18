@@ -329,15 +329,17 @@
       "name": "도토리",
       "aliases": [],
       "kind": "card",
-      "english": "",
+      "english": "Acorn",
       "price": null,
       "sub": ""
     },
     {
-      "name": "땅콩",
-      "aliases": [],
+      "name": "삶은땅콩",
+      "aliases": [
+        "땅콩"
+      ],
       "kind": "card",
-      "english": "",
+      "english": "Boiled Peanut",
       "price": null,
       "sub": ""
     },
@@ -345,7 +347,7 @@
       "name": "토마토",
       "aliases": [],
       "kind": "card",
-      "english": "",
+      "english": "Tomato",
       "price": null,
       "sub": ""
     },
@@ -375,6 +377,30 @@
       "kind": "sticker",
       "english": "Bread Loaf Coin Purse (Square)",
       "price": 4000,
+      "sub": ""
+    },
+    {
+      "name": "식빵 브로치",
+      "aliases": [],
+      "kind": "card",
+      "english": "Bread Loaf Brooch",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "주먹밥 브로치",
+      "aliases": [],
+      "kind": "card",
+      "english": "Rice Ball Brooch",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "볶음땅콩",
+      "aliases": [],
+      "kind": "card",
+      "english": "Roasted Peanut",
+      "price": null,
       "sub": ""
     }
   ],
