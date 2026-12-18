@@ -44,7 +44,7 @@
       "name": "하감자",
       "aliases": [],
       "kind": "sticker",
-      "english": "",
+      "english": "Ha Potato",
       "price": null,
       "sub": ""
     },
@@ -54,7 +54,7 @@
         "감자 동전지갑"
       ],
       "kind": "sticker",
-      "english": "",
+      "english": "Potato Coin Purse",
       "price": null,
       "sub": ""
     },
@@ -86,7 +86,7 @@
         "마늘새 흰색"
       ],
       "kind": "sticker",
-      "english": "",
+      "english": "Garlic Bird",
       "price": null,
       "sub": ""
     },
@@ -96,7 +96,7 @@
         "무무 와플"
       ],
       "kind": "sticker",
-      "english": "",
+      "english": "Mumu Waffle",
       "price": null,
       "sub": ""
     },
@@ -106,7 +106,7 @@
         "마스킹테이프"
       ],
       "kind": "sticker",
-      "english": "",
+      "english": "Masking Tape",
       "price": null,
       "sub": ""
     },
@@ -168,7 +168,7 @@
         "소시지빵 키링"
       ],
       "kind": "card",
-      "english": "",
+      "english": "Sausage Bread Keyring",
       "price": null,
       "sub": ""
     },
@@ -184,7 +184,7 @@
       "name": "배추입니다",
       "aliases": [],
       "kind": "card",
-      "english": "",
+      "english": "I'm a Napa Cabbage",
       "price": null,
       "sub": ""
     },
@@ -200,7 +200,7 @@
       "name": "무무바게트",
       "aliases": [],
       "kind": "card",
-      "english": "",
+      "english": "Mumu Baguette",
       "price": null,
       "sub": ""
     },
@@ -236,7 +236,7 @@
       "name": "별삐",
       "aliases": [],
       "kind": "card",
-      "english": "",
+      "english": "Byeolppi the Star",
       "price": null,
       "sub": ""
     },
@@ -247,7 +247,7 @@
         "떡메모지 컴퍼니"
       ],
       "kind": "card",
-      "english": "",
+      "english": "Block Memo Pad",
       "price": null,
       "sub": ""
     },
@@ -263,7 +263,7 @@
       "name": "우주 카피바라",
       "aliases": [],
       "kind": "card",
-      "english": "",
+      "english": "Space Capybara",
       "price": null,
       "sub": ""
     },
@@ -293,7 +293,7 @@
         "모카 카피바라"
       ],
       "kind": "card",
-      "english": "",
+      "english": "Capybara Miniature",
       "price": null,
       "sub": ""
     },
@@ -310,7 +310,7 @@
         "매장지기 엽서"
       ],
       "kind": "card",
-      "english": "",
+      "english": "Mumutori Postcard",
       "price": null,
       "sub": ""
     },
@@ -321,7 +321,7 @@
         "부적카드5종1묶음"
       ],
       "kind": "card",
-      "english": "",
+      "english": "Talisman",
       "price": null,
       "sub": ""
     },
@@ -359,7 +359,7 @@
         "카피바라 핑크후드"
       ],
       "kind": "card",
-      "english": "",
+      "english": "Capybara Plush",
       "price": null,
       "sub": ""
     },
@@ -400,6 +400,150 @@
       "aliases": [],
       "kind": "card",
       "english": "Roasted Peanut",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "다꾸 스티커",
+      "aliases": [],
+      "kind": "card",
+      "english": "Diary Decorating Sticker",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "행운의 에그?",
+      "aliases": [],
+      "kind": "card",
+      "english": "Lucky Egg?",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "행운의 거북이?",
+      "aliases": [],
+      "kind": "card",
+      "english": "Lucky Turtle?",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "거위 집게핀",
+      "aliases": [],
+      "kind": "card",
+      "english": "Goose Hair Clip",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "거위 키링",
+      "aliases": [],
+      "kind": "card",
+      "english": "Goose Keyring",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "치즈 말랑이",
+      "aliases": [],
+      "kind": "card",
+      "english": "Cheese Squishy",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "사나운 거북이",
+      "aliases": [],
+      "kind": "card",
+      "english": "Fierce Turtle",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "못난이 식빵",
+      "aliases": [],
+      "kind": "card",
+      "english": "Ugly Bread Loaf",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "계란 요정",
+      "aliases": [],
+      "kind": "card",
+      "english": "Egg Fairy",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "물호랑이",
+      "aliases": [],
+      "kind": "card",
+      "english": "Water Tiger",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "무무달",
+      "aliases": [],
+      "kind": "card",
+      "english": "Mumu Moon",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "무무별",
+      "aliases": [],
+      "kind": "card",
+      "english": "Mumu Star",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "무무천사별",
+      "aliases": [],
+      "kind": "card",
+      "english": "Mumu Angel Star",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "멍냥파우치 빨강",
+      "aliases": [],
+      "kind": "card",
+      "english": "Woof-Meow Pouch (Red)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "멍냥파우치 카키",
+      "aliases": [],
+      "kind": "card",
+      "english": "Woof-Meow Pouch (Khaki)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "멍냥파우치 커피",
+      "aliases": [],
+      "kind": "card",
+      "english": "Woof-Meow Pouch (Coffee)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "멍냥파우치 아이보리",
+      "aliases": [],
+      "kind": "card",
+      "english": "Woof-Meow Pouch (Ivory)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "푸딩 지갑",
+      "aliases": [],
+      "kind": "card",
+      "english": "Pudding Wallet",
       "price": null,
       "sub": ""
     }
