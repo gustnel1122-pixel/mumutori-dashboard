@@ -50,6 +50,25 @@ function pcCanonical(value){
 }
 export async function pcCollectorFingerprint(value){return safeDigest(JSON.stringify(pcCanonical(value)));}
 
+// Manual category-only action. Purpose is asserted by the operator, not inferred from a vendor.
+const fieldOrder = (v) => Array.isArray(v) ? v.map(fieldOrder) :
+  v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k=>[k,fieldOrder(v[k])])) : v;
+const sameFullRow = (a,b) => JSON.stringify(fieldOrder(a)) === JSON.stringify(fieldOrder(b));
+const genericPayee = /^(?:네이버(?:페이)?|카카오(?:페이)?|토스(?:페이|페이먼츠)?|쿠팡(?:페이)?|결제(?:대행|처)?|미상|알수없음|분류필요|상호미표시)$/;
+const keyPayee=e=>String(e?.vendor||'').replace(/\s+/g,'').toLowerCase();
+export function canSetOnlyExpenseCategory(e,book,F=window.FinCore) {
+  const known=keyPayee(e);
+  if(!e || !/^[A-Za-z0-9_-]{1,100}$/.test(e.id||'') || e.kind!=='out' ||
+    e.status!==F.NEEDS || e.category || !e.method || !F.validDate(e.date) ||
+    !Number.isSafeInteger(e.amount) || e.amount<=0 || !known || genericPayee.test(known) ||
+    e.transferId || e.from || e.to || e.bankSource || e.refundOf || e.duplicateOf ||
+    e.ai?.status==='pending' || /중복|환불|취소|계좌\s*이동|용도\s*불명/.test(String(e.check||'')) ||
+    F.pendingTransferIds(book).has(e.id)) return false;
+  if(Object.values(book?.entries||{}).some(other=>other?.id!==e.id && other?.kind===e.kind &&
+    other?.date===e.date && other?.amount===e.amount && keyPayee(other)===known)) return false;
+  return true;
+}
+
 export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
   const test = typeof window !== 'undefined' && window.__MMT_TEST_FIN__;
   let book = { entries: {}, sales: {}, meta: {}, bankReviews: {}, alertReviews: {}, importReviews: {}, transferReviews: {} }, timer = 0, state = '', inboxRun = null, visibilityHandler = null;
@@ -303,8 +322,47 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
     if (!saved || saved.updatedAt !== next.updatedAt || saved.category !== next.category || saved.ai?.status !== next.ai?.status) throw Error('저장 결과가 달라요. 새로고침 후 확인해 주세요.');
     book.entries[id]=saved; emit(); return saved;
   }
+  // Use the existing authenticated store, but NOT its legacy manual/AI writers.
+  async function saveOnlyExpenseCategory(id, category, shown, purposeConfirmed) {
+    ensureActive();
+    const F=window.FinCore;
+    if(purposeConfirmed!==true || typeof id!=='string' || id!==shown?.id ||
+       !F.OUT_CATEGORIES.includes(category) || category===F.OWNER_OUT ||
+       !canSetOnlyExpenseCategory(shown,book,F)) throw Error('용도가 확인된 미분류 지출만 저장할 수 있어요.');
+    const path=`${PATHS.entries}/${id}`;
+    let original, tag, url;
+    if(test) original=await req('GET',path);
+    else {
+      url=await dbUrl(`${root}/${path}`);ensureActive();
+      const rr=await fetch(url,{cache:'no-store',headers:{'X-Firebase-ETag':'true'},signal:closeController.signal});ensureActive();
+      if(!rr.ok) throw Error('거래를 다시 읽지 못해 저장하지 않았어요.');
+      tag=rr.headers.get('ETag');original=await rr.json();
+      if(!tag || /^W\//i.test(tag) || tag==='*') throw Error('동시 수정 확인을 할 수 없어 저장하지 않았어요.');
+    }
+    ensureActive();
+    if(!sameFullRow(original,shown) || !canSetOnlyExpenseCategory(original,book,F))
+      throw Error('거래가 바뀌었어요. 목록을 새로 열어 확인해 주세요.');
+    const next={...original,category};
+    if(test) {
+      if(!sameFullRow(await req('GET',path),original)) throw Error('거래가 바뀌었어요. 목록을 새로 열어 확인해 주세요.');
+      ensureActive();await req('PUT',path,next);
+    } else {
+      let response;
+      try {
+        response=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json','if-match':tag},body:JSON.stringify(next),signal:closeController.signal});
+      } catch (_) { throw Error('저장 결과를 확인하지 못했어요. 다시 누르지 말고 목록을 새로 읽어 주세요.'); }
+      ensureActive();
+      if(response.status===412) throw Error('다른 곳에서 수정됐어요. 다시 확인해 주세요.');
+      if(!response.ok) throw Error('저장 결과를 확인하지 못했어요. 다시 누르지 말고 목록을 새로 읽어 주세요.');
+    }
+    const saved=await req('GET',path);ensureActive();
+    if(!sameFullRow(saved,next)) throw Error('저장 결과가 달라요. 다시 누르지 말고 목록을 새로 읽어 주세요.');
+    book.entries[id]=saved;emit();return saved;
+  }
+
   const api = {
     load,
+    saveOnlyExpenseCategory,
     requestAi(id, note) { return changeEntry(id, (e,now) => requestAi(e,note,'req_'+(globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)),now)); },
     setCategory(id, category) { return changeEntry(id,(e,now) => manualCategory(e,category,now)); },
     undoAi(id) { return changeEntry(id,(e,now) => undoAi(e,now)); },

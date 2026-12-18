@@ -2,8 +2,8 @@
 // 칸: 날짜 · 금액 · 수단 · 분류 · 거래처 · 메모 · 부가세 · 증빙 · 영수증 사진(+ 들어온 돈). 저장하면 hub/financeV1/entries 한 줄.
 // '확인 필요' 목록: 분류가 비어 있는 줄(휴대폰 결제 알림이 채운 초안 · AI 기록 포함) — 분류 버튼 한 번으로 저장.
 // 입력 경로(수기 · 알림 · AI)가 달라도 줄 모양은 하나이고 '출처(source)' 칸만 다르다.
-import { shrinkPhoto } from './fin-hub.js?v=incomegroup20261209';
-import { chooseCategory } from './fin-picker.js';
+import { shrinkPhoto, canSetOnlyExpenseCategory } from './fin-hub.js?v=manual-category-only-review-20261218';
+import { chooseCategory } from './fin-picker.js?v=manual-category-only-review-20261218';
 import { AI_LABEL, VAT_LABEL } from './fin-classify.js';
 
 const F = () => window.FinCore;
@@ -169,7 +169,7 @@ function bankReviewRow(review) {
 
 // '확인 필요' 목록 + 장부(최근 기록). needsRoot · recentRoot 중 하나는 비워도 된다.
 // filter: {account, method} — 장부 목록만 거른다(계좌별 '이 계좌 줄 보기'). 반환: 확인 필요 건수.
-export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, filter = {}, chatBox = false }) {
+export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, filter = {}, chatBox = false, categoryOnly = false }) {
   const F_ = F();
   aiChatOn = chatBox && book?.meta?.aiChat?.on === true;   // 위 채팅창이 있는 화면(PC 재무)에서 켜졌으면 줄마다 'AI에게 물어보기'는 숨김 · 폰 빠른 장부는 그대로
   [needsRoot,recentRoot].forEach(r=>r?.querySelectorAll?.('details.q-ai-editor[data-ai-open]').forEach(d=>{if(d.open)aiOpen.add(d.dataset.aiOpen);else aiOpen.delete(d.dataset.aiOpen);}));   // 지금 화면의 열림 상태를 먼저 기억(확인 필요 n: · 최근 r: 따로)
@@ -193,7 +193,11 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
       const met = why.includes('수단') ? `<div class="q-row q-fix"><span class="q-why">결제 수단</span>${F_.METHODS.map(m => `<button type="button" class="q-chip" data-fixmethod="${esc(e.id)}" data-method="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : '';
       // 가져올 때 적어 둔 '확인할 것'(받는 통장 등) — 확인했으면 '확인함'으로 지운다(줄 내용은 그대로)
       const chk = why.includes('확인') ? `<div class="q-row q-fix"><span class="q-why">확인</span><span class="q-checktext">${esc(e.check)}</span><button type="button" class="q-chip" data-checkdone="${esc(e.id)}">확인함</button></div>` : '';
-      return entryRow(e, cat + met + chk + aiControl(e,'n:'));
+      const one = categoryOnly && canSetOnlyExpenseCategory(e,book,F_) ?
+        `<div class="q-fix"><button type="button" class="q-category" data-category-only="${esc(e.id)}" aria-haspopup="dialog">이 거래의 분류만 저장</button></div>` : '';
+      const kept = categoryOnly && e.category && e.status===F_.NEEDS ?
+        '<small class="q-why">분류는 입력됨 · 기존 확인 상태는 유지 중</small>' : '';
+      return entryRow(e, cat + one + kept + met + chk + aiControl(e,'n:'));
     }).join('') + bankReviews.map(bankReviewRow).join('');
   }
   if (recentRoot) {
@@ -303,12 +307,25 @@ export function glanceView(book, now = new Date()) {
 }
 
 // 목록 버튼(분류 정하기 · 취소 · 취소 포함 보기 · 확인함 · 더 보기)을 한 곳에서 처리. onError(msg), onRedraw() — 목록을 다시 그리는 화면 함수, onMore() — 더 보기
-export function bindListActions(root, { store, book, onError, onRedraw, onMore }) {
+export function bindListActions(root, { store, book, onError, onRedraw, onMore, canCategoryOnly }) {
   root.addEventListener('input', ev=>{if(ev.target.dataset.aiNote) aiDrafts.set(ev.target.dataset.aiNote,ev.target.value);});
   root.addEventListener('toggle', ev=>{const d=ev.target;if(!d?.matches?.('details.q-ai-editor'))return;const id=d.dataset.aiOpen;if(!id)return;if(d.open)aiOpen.add(id);else aiOpen.delete(id);}, true);
   root.addEventListener('click', async ev => {
     const t = ev.target.closest('button'); if (!t) return;
     try {
+      if (t.dataset.categoryOnly) {
+        const currentStore=store(), id=t.dataset.categoryOnly, row=book().entries[id];
+        if(!canCategoryOnly?.() || !currentStore || !canSetOnlyExpenseCategory(row,book(),F()))
+          throw Error('지금은 이 거래의 분류만 저장할 수 없어요.');
+        const shown=JSON.parse(JSON.stringify(row));
+        chooseCategory({categories:F().OUT_CATEGORIES.filter(c=>c!==F().OWNER_OUT),categoryOnly:true,contextLabel:`${shown.vendor} · ${shown.date} · ${won(shown.amount)}원`,
+          onSelect:async(c,_always,confirmed)=>{
+            if(!canCategoryOnly() || currentStore!==store()) throw Error('계정이 바뀌어 저장하지 않았어요.');
+            await currentStore.saveOnlyExpenseCategory(id,c,shown,confirmed);
+            onRedraw?.();
+          }});
+        return;
+      }
       if (t.dataset.pick) {
         const e=book().entries[t.dataset.pick];
         chooseCategory({categories:e.kind==='in'?F().IN_CATEGORIES:F().OUT_CATEGORIES,value:e.category,vendor:e.vendor,onSelect:async(c,always)=>{

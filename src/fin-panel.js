@@ -5,8 +5,8 @@ import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // PC 재무 화면(finance.html) 맨 위 '수기 입력 · 확인 필요' 패널 — 휴대폰 화면(quick.html)과 같은 부품(fin-form) · 같은 공용 장부(hub/financeV1).
 // ERP 화면은 이 PC 저장(localStorage)으로 그려지고 자주 다시 그려지므로, 패널 자리(#fin-hub-panel)가 새로 생길 때마다 다시 붙인다(장부 연결은 하나로 유지).
 import { onAuth, signIn } from './fbauth.js?v=access20261028';
-import { openFinStore } from './fin-hub.js?v=optional-raw-inbox-20261217';
-import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=chat20261103';
+import { openFinStore } from './fin-hub.js?v=manual-category-only-review-20261218';
+import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=manual-category-only-review-20261218';
 
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
 let activeUid='',reviewUI=null,spendingRange=null,spendingStructure=null;
@@ -83,7 +83,7 @@ function draw() {
   if(readFinanceOnly)return;
   const fb = host.querySelector('.fin-filter-box');
   if (!fb.firstChild) fb.innerHTML = ledgerFilter(filter);
-  let n = renderLists({ book, needsRoot: host.querySelector('.fin-needs-box'), recentRoot: host.querySelector('.fin-recent'), recentCount: ledgerCount, filter, chatBox: true });
+  let n = renderLists({ book, needsRoot: host.querySelector('.fin-needs-box'), recentRoot: host.querySelector('.fin-recent'), recentCount: ledgerCount, filter, chatBox: true, categoryOnly: session.allowed && loaded });
   n+=reviewUI?.decorate(host.querySelector('.fin-needs-box'),host.querySelector('.fin-recent'))||0;
   host.querySelector('.fin-needs-box h3 b').textContent = n;
   drawSummary(n);
@@ -153,7 +153,7 @@ function mount(el) {
   if(readFinanceOnly){showState();draw();return;}
   reviewUI=mountBankReviewUI({host:el,getBook:()=>book,getStore:()=>store,getUid:()=>activeUid,onSuccess:(type,action)=>{const m=host?.querySelector('.fin-list-msg');if(m)m.textContent=type==='bank'?'은행 알림을 장부에 확인했어요.':type==='collector'?(action==='keep'?'기존 자료를 유지했어요.':'새 제안을 적용했어요.'):type==='transfer'?(action==='keep'?'기존 짝을 유지했어요. 늦은 후보는 확인 대기에 남아요.':'선택한 계좌 이동 짝을 반영했어요.'):'확인한 내용을 장부에 반영했어요.';}});
   mountEntryForm(el.querySelector('.fin-form'), { store: () => store, book: () => book, source: 'manual' });
-  bindListActions(el, { store: () => store, book: () => book, onError: m => { el.querySelector('.fin-list-msg').textContent = m; }, onRedraw: draw, onMore: () => { ledgerCount += 20; draw(); } });
+  bindListActions(el, { store: () => store, book: () => book, onError: m => { el.querySelector('.fin-list-msg').textContent = m; }, onRedraw: draw, canCategoryOnly: () => session.allowed && loaded && signedIn, onMore: () => { ledgerCount += 20; draw(); } });
   el.addEventListener('change', ev => { const k = ev.target.dataset?.ledger; if (!k) return; filter[k] = ev.target.value; ledgerCount = filter.account || filter.method ? 20 : 8; draw(); });
   const chatForm = el.querySelector('.fc-form'), chatInput = chatForm.querySelector('textarea');
   chatForm.addEventListener('submit', async ev => {
