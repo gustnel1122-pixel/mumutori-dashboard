@@ -265,6 +265,8 @@ button,input,select{min-height:36px}
 .product-row-toggle[aria-expanded="true"] .product-row-arrow{transform:rotate(180deg)}
 .product-detail{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border-top:1px solid var(--line)}
 @media(max-width:480px){.product-row-toggle{min-height:56px;grid-template-columns:24px minmax(45px,1fr) auto auto 55px 58px 34px 7px auto 7px;gap:1px;padding:8px 5px}.product-row-photo{width:24px;height:24px}.product-row-name{font-size:12px}.product-row-batch{font-size:10px}.product-row-decision{padding:3px 3px;font-size:10px}.product-row-price,.product-row-cost,.product-row-stock{font-size:10px}.product-row-price small,.product-row-cost small,.product-row-stock small{font-size:9px}.product-row-roas{width:7px;height:7px}.market-mark{width:10px;height:17px;font-size:9px}.product-detail{padding:10px}}
+/* 20261219_1548: 폰 공용 규칙(pwa.css)이 택 체크칸을 44px로 넓혀 이름 앞을 덮던 것 — 사진 칸 폭(29px) 안에 두고 세로 44px는 유지 */
+@media(max-width:480px){.product-row .tag-pick-row{left:0;width:29px;min-width:0;justify-content:center;padding:2px 0}.product-row .product-row-photo{align-self:start}}
 @media(prefers-reduced-motion:reduce){.product-row-arrow{transition:none}}
 
 .links-dialog{border:1px solid var(--line);border-radius:16px;background:var(--paper, white);color:inherit;width:min(92vw, 520px);max-height:80vh;overflow:auto;padding:20px;box-shadow:0 18px 60px #0003}
@@ -278,7 +280,7 @@ button,input,select{min-height:36px}
 .stock-history-content{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--card);font-size:13px}
 .stock-history-content p{margin:0}
 .stock-history-content table{width:100%;min-width:0;margin-top:8px;border-collapse:collapse;table-layout:fixed;font-size:inherit}
-.stock-history-content th,.stock-history-content td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.stock-history-content th,.stock-history-content td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .stock-history-content th{color:var(--bark)}
 .stock-history-content th:nth-child(1){width:24%}
 .stock-history-content th:nth-child(2){width:19%}
@@ -289,7 +291,7 @@ button,input,select{min-height:36px}
 
 /* Basket labels sit with the product name so they stay visible on a phone. */
 .product-basket-labels{display:flex;flex-wrap:wrap;gap:3px 5px;margin-top:4px}
-.product-basket-labels strong{font-size:13px;line-height:1.4;color:var(--bark);background:var(--butter-soft);padding:1px 5px;border-radius:4px}
+.product-basket-labels strong{font-size:13px;line-height:1.4;color:var(--bark);background:var(--butter-soft);padding:1px 5px;border-radius:4px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .basket-dialog{position:fixed;width:min(34rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid var(--line);border-radius:14px;color:var(--bark);background:var(--card)}
 .basket-dialog::backdrop{background:#26150799}
 .basket-dialog:open{display:block}

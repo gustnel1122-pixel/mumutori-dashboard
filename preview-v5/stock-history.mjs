@@ -49,14 +49,54 @@ function incomingRows(product) {
 
 const countEvents = new Set(['physical_count','closing_count_record']);
 const paymentNotes = new Map([['cash','현금'],['transfer','계좌이체'],['other','기타 결제']]);
+const orderEvents = new Set(['mall_order','sixshop_order_reservation']);
+const orderChannels = new Map([['smartstore','스마트스토어 주문'],['coupang','쿠팡 주문']]);
+const cashSaleEvents = new Set(['cash_sale','manual_cash_sale']);
+// One-off fixes carry their own reason, so the recorded action text explains them best.
+const adjustmentTypes = new Map([
+  ['discard','폐기·차이'], ['stock_correction','재고 정정'], ['manual_adjust','재고 조정'],
+  ['stock_adjustment','재고 조정'], ['reported_sale','현장 판매'],
+]);
+const adjustmentNotes = new Map([['discard','폐기 · 수량 차이'], ['reported_sale','판매 보고']]);
+
+// Order numbers keep only their last four characters; phone numbers never reach the screen.
+function safeText(value) {
+  if (typeof value !== 'string') return '';
+  return value
+    .replace(/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/g, '전화번호 숨김')
+    .replace(/(?<![0-9A-Za-z])(?=[A-Za-z]*\d)[0-9A-Za-z]{8,}(?![0-9A-Za-z])/g, match => `…${match.slice(-4)}`)
+    .replace(/\s+/g, ' ').trim();
+}
+
+function orderTail(row) {
+  for (const value of [row.orderSuffix, row.suffix]) {
+    const text = typeof value === 'string' ? value.trim() : '';
+    if (/^[0-9A-Za-z]{4,}$/.test(text)) return text.slice(-4).toUpperCase();
+  }
+  return '';
+}
+
+function batchName(value) {
+  const number = String(value ?? '').match(/^([1-9]\d*)\s*(?:차)?$/)?.[1];
+  return number ? `${number}차` : '';
+}
+
+// Rows from before event types existed: name them from their action text and show that text.
+function legacyType(action) {
+  if (/출고/.test(action)) return '출고';
+  if (/판매/.test(action)) return /현금|매장|현장/.test(action) ? '현장 판매' : '판매';
+  if (/원가/.test(action)) return '원가 기록';
+  return '기록';
+}
 
 function movement(row) {
-  const event = row.eventType;
+  const event = typeof row.eventType === 'string' ? row.eventType : '';
   const legacyAction = typeof row.action === 'string' ? row.action : '';
+  const action = safeText(row.action);
   const before = units(row.stockBefore);
   const remaining = units(row.stockAfter);
   const delta = before !== null && remaining !== null ? remaining - before : null;
-  let type = '기타', memo = '재고 이력';
+  let type = '기타', memo = action || '재고 이력';
   let dates = [row.at, row.recordedAt, row.date];
   // The daily marker only prevents a second deduction. The order event carries the movement.
   if (event === 'pos_realtime_day') return null;
@@ -71,13 +111,27 @@ function movement(row) {
     type = '현장 판매'; memo = paymentNotes.get(row.payment) ?? 'POS 미등록 판매';
     if (row.stockApplied === false) memo += ' · 재고 미반영';
     dates.unshift(row.saleAt, row.saleDate);
+  } else if (cashSaleEvents.has(event)) {
+    type = '현장 판매'; memo = '현금';
+    dates.unshift(row.saleAt, row.cashSoldAt);
+  } else if (orderEvents.has(event)) {
+    type = orderChannels.get(row.channel) ?? '자사몰 주문';
+    const tail = orderTail(row);
+    memo = tail ? `주문 끝 4자리 ${tail}` : event === 'sixshop_order_reservation' ? '주문 확보 · 포장 전' : '주문 반영';
+    if (row.stockApplied === false) memo += ' · 재고 미반영';
+  } else if (event === 'receive') {
+    type = '입고'; memo = batchName(row.batch) ? `${batchName(row.batch)} 입고` : '입고 반영';
+  } else if (adjustmentTypes.has(event)) {
+    type = adjustmentTypes.get(event); memo = action || adjustmentNotes.get(event) || type;
   } else if (countEvents.has(event) || (!event && /실사/.test(legacyAction))) {
     type = '실사'; memo = event === 'closing_count_record' || row.stockApplied === false ? '실사 기록 · 재고 미반영' : '실사 반영';
     dates.unshift(row.countedAt);
   } else if (event === 'pos_stock_reconciliation') {
-    memo = '포스 재고 대조';
+    type = '포스 판매'; memo = '포스 재고 대조';
   } else if (!event && /입고|차수/.test(legacyAction)) {
-    memo = '입고 자료 정리';
+    type = '기록'; memo = '입고 자료 정리';
+  } else if (!event && action) {
+    type = legacyType(action); memo = action === type ? '옛 기록' : action;
   }
   const date = dates.map(eventDate).find(Boolean) ?? eventDate(row.countedAt);
   const time = [row.at, row.recordedAt, row.countedAt]

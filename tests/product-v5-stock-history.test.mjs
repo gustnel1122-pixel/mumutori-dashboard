@@ -65,3 +65,49 @@ test('ties and records without times use reverse append order', () => {
   }});
   assert.deepEqual(entries.map(row => row.remaining), [11,12,13,14,15]);
 });
+
+test('주문 · 입고 · 폐기 · 수기 판매 · 조정 이력은 사람이 읽는 이름으로 보이고 기타는 모르는 종류에만 남는다', () => {
+  const day = d => `2026-12-${String(d).padStart(2,'0')}T12:00:00+09:00`;
+  const {entries} = stockHistory({stock:5, lotHistory:[
+    {eventType:'mall_order', channel:'commerce', orderSuffix:'HXH9', at:day(18), stockBefore:7, stockAfter:6, memo:'private'},
+    {eventType:'mall_order', channel:'smartstore', orderSuffix:'6241', at:day(17), stockBefore:9, stockAfter:8},
+    {eventType:'mall_order', channel:'coupang', orderSuffix:'2026121900009876', at:day(16), stockBefore:10, stockAfter:9},
+    {eventType:'mall_order', action:'자사몰 주문', at:day(15), stockBefore:11, stockAfter:10},
+    {eventType:'sixshop_order_reservation', at:day(14), stockBefore:13, stockAfter:11},
+    {eventType:'receive', batch:'3차', at:day(13), stockBefore:0, stockAfter:13},
+    {eventType:'discard', reason:'불량', action:'불량 −1 (사장님 확인)', at:day(12), stockBefore:14, stockAfter:13},
+    {eventType:'cash_sale', cashSoldAt:day(11), at:day(11), stockBefore:15, stockAfter:14},
+    {eventType:'manual_cash_sale', saleAt:day(10), at:day(10), stockBefore:16, stockAfter:15},
+    {eventType:'reported_sale', at:day(9), stockBefore:18, stockAfter:16},
+    {eventType:'stock_correction', action:'실사 전 출고 · 두 번 빼기 되돌림', at:day(8), stockBefore:17, stockAfter:18},
+    {eventType:'manual_adjust', action:'택 작업 남은 스티커 −1', at:day(7), stockBefore:18, stockAfter:17},
+    {eventType:'stock_adjustment', action:'임시값 0→18', at:day(6), stockBefore:0, stockAfter:18},
+    {eventType:'pos_stock_reconciliation', at:day(5), stockBefore:20, stockAfter:19},
+    {action:'출고', at:day(4), stockBefore:21, stockAfter:20},
+    {action:'11/19 매장 현금 판매 1 · 토스포스 미등록', at:day(3), stockBefore:22, stockAfter:21},
+    {action:'기존 회차 원가 이관', at:day(2)},
+    {eventType:'future_kind', action:'연락처 010-1234-5678 주문 20261201ABCD7777', at:day(1), stockBefore:23, stockAfter:22},
+  ]});
+  assert.deepEqual(entries.map(({date, type, delta, memo}) => [date.day, type, delta, memo]), [
+    ['2026-12-18','자사몰 주문',-1,'주문 끝 4자리 HXH9'],
+    ['2026-12-17','스마트스토어 주문',-1,'주문 끝 4자리 6241'],
+    ['2026-12-16','쿠팡 주문',-1,'주문 끝 4자리 9876'],
+    ['2026-12-15','자사몰 주문',-1,'주문 반영'],
+    ['2026-12-14','자사몰 주문',-2,'주문 확보 · 포장 전'],
+    ['2026-12-13','입고',13,'3차 입고'],
+    ['2026-12-12','폐기·차이',-1,'불량 −1 (사장님 확인)'],
+    ['2026-12-11','현장 판매',-1,'현금'],
+    ['2026-12-10','현장 판매',-1,'현금'],
+    ['2026-12-09','현장 판매',-2,'판매 보고'],
+    ['2026-12-08','재고 정정',1,'실사 전 출고 · 두 번 빼기 되돌림'],
+    ['2026-12-07','재고 조정',-1,'택 작업 남은 스티커 −1'],
+    ['2026-12-06','재고 조정',18,'임시값 0→18'],
+    ['2026-12-05','포스 판매',-1,'포스 재고 대조'],
+    ['2026-12-04','출고',-1,'옛 기록'],
+    ['2026-12-03','현장 판매',-1,'11/19 매장 현금 판매 1 · 토스포스 미등록'],
+    ['2026-12-02','원가 기록',null,'기존 회차 원가 이관'],
+    ['2026-12-01','기타',-1,'연락처 전화번호 숨김 주문 …7777'],
+  ]);
+  const shown = JSON.stringify(entries);
+  assert.doesNotMatch(shown, /private|010-1234|2026121900009876|20261201ABCD/);
+});
