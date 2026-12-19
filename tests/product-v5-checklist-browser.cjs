@@ -65,8 +65,8 @@ async function main(){
     const decoded=decodeURIComponent((await img.getAttribute('src')).split(',').slice(1).join(','));
     assert.match(decoded,/팔린 밤 키링/);assert.match(decoded,/미등록 현장 소품/);assert.match(decoded,/미정/);
     assert.doesNotMatch(decoded,/안 팔린 상품/);
-    await page.getByRole('button',{name:'2번',exact:true}).click();
-    assert.equal(await page.getByRole('searchbox').inputValue(),'바구니 2번');
+    await page.getByRole('button',{name:'바구니 2',exact:true}).click();
+    assert.equal(await page.getByRole('searchbox').inputValue(),'바구니 2');
     assert.equal(await page.locator('[data-product="a"]').count(),1);
     const anchor=page.getByRole('link',{name:'이미지 저장'});
     const [download]=await Promise.all([page.waitForEvent('download'),anchor.click()]);
@@ -87,7 +87,7 @@ async function main(){
     assert.match(await img.getAttribute('alt'),/2026-12-15 판매분 · 3줄/);
     const auto=decodeURIComponent(await img.getAttribute('src'));
     assert.match(auto,/가상 미등록 소품/);
-    assert.match(auto,/2번/);
+    assert.match(auto,/바구니 2/);
     assert.doesNotMatch(auto,/안 팔린 상품/);
     assert.equal(await page.locator('[data-checklist-pos-report]').isVisible(),false);
     const sizing=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);assert.ok(sizing[0]<=sizing[1]);

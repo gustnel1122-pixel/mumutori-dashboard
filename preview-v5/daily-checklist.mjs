@@ -80,7 +80,9 @@ export function readPublishedPosClose(value,day,now=Date.now()){
   return {day,closed:true,rows};
 }
 export function previousStoreSales(products,basketData,day,report,{basketOptions,assignedBaskets}){
-  const basketText=n=>n.length?n.map(x=>x+'번').join(' · '):'미정';
+  // People see the place name only; an old unnamed basket reads '바구니 N'.
+  const placeNames=new Map((basketData?.baskets??[]).map(b=>[b.number,(typeof b.name==='string'&&b.name.trim())||'바구니 '+b.number]));
+  const basketText=n=>n.length?n.map(x=>placeNames.get(x)??'바구니 '+x).join(' · '):'미정';
   const codes=new Map(),names=new Map();
   function index(map,key,p,option=null){
     if(!key)return;
@@ -235,11 +237,11 @@ export function mountChecklist({root,view,locate,readLatest,readPublished=null,n
       }
       photo.hidden=false;download.hidden=false;
     } else clearImage();
-    const unique=[...new Set(output.numbers)].sort((a,b)=>a-b);
+    const unique=[...new Set(output.labels??[])];
     const key=JSON.stringify(unique);
     if(key!==choices){
       const make=(label,value)=>{const b=doc.createElement('button');b.type='button';b.className='daily-location-btn';b.dataset.dailyLocation=value;b.textContent=label;return b;};
-      options.replaceChildren(make('전체',''),...unique.map(n=>make(n+'번','바구니 '+n+'번')),make('미정','위치 미정'));
+      options.replaceChildren(make('전체',''),...unique.map(name=>make(name,name)),make('미정','위치 미정'));
       choices=key;
     }
     currentDate=day;latest=snapshot;failedDay='';

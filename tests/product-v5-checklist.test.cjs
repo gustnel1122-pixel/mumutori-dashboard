@@ -47,7 +47,7 @@ test('no stock/sale-status filter, excludes online and returns for actual D-1, p
  assert.equal(partial.reportConfirmed,false);assert.equal(partial.unknownManual,1);
  assert.deepEqual(partial.rows,[{name:'현장 <수기>',basket:'미정'}]);
  const full=previousStoreSales(list,baskets,day,readPosClose(fixture(),day,now),helpers);
- assert.deepEqual(full.rows,[{name:'가상 밤',basket:'2번'},{name:'미매칭 실판매',basket:'미정'},{name:'현장 <수기>',basket:'미정'}]);
+ assert.deepEqual(full.rows,[{name:'가상 밤',basket:'바구니 2'},{name:'미매칭 실판매',basket:'미정'},{name:'현장 <수기>',basket:'미정'}]);
  assert.match(checklistSvg(day,full.rows),/&lt;수기&gt;/);
  assert.doesNotMatch(checklistSvg(day,full.rows),/바코드|008|2026-12-16|안 팔린 품목/);
 });

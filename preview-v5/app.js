@@ -5,7 +5,7 @@ const {createMemoryStore} = await import('./store.js' + buildQuery);
 const {normalizeSale, saleStatus, saleMargin} = await import('./sale-model.js' + buildQuery);
 const {stockHistory} = await import('./stock-history.mjs' + buildQuery);
 
-const {basketNumber, basketOptions, normalizeBaskets, assignedBaskets, productBaskets} = await import('./baskets.mjs' + buildQuery);
+const {basketLabel, findBasketByName, basketOptions, normalizeBaskets, assignedBaskets, productBaskets} = await import('./baskets.mjs' + buildQuery);
 const {previousStoreSales, mountChecklist} = await import('./daily-checklist.mjs' + buildQuery);
 
 // This isolated preview deliberately contains fictional examples only.
@@ -100,9 +100,9 @@ const searchText = value => String(value ?? '').normalize('NFKC').toLowerCase().
 function matching(p){
   const query=searchText(state.productQuery);
   if(query==='위치미정')return matchesSaleFilter(p,'판매 중')&&basketOptions(p).some(o=>!assignedBaskets(basketData,p.id,o.key).length);
-  const number = queryBasketNumber();
-  if(number !== null) return productBaskets(basketData,p).includes(number);
-  if(query && ![p.name,p.sale?.barcode,p.barcode,p.goods?.barcode,...basketOptions(p).map(option=>option.barcode)].some(value=>searchText(value).includes(query)))return false;
+  const basket = queryBasket();
+  if(basket) return productBaskets(basketData,p).includes(basket.number);
+  if(query && ![p.name,p.sale?.barcode,p.barcode,p.goods?.barcode,...basketOptions(p).map(option=>option.barcode),...productBasketNames(p)].some(value=>searchText(value).includes(query)))return false;
   return matchesSaleFilter(p,state.saleFilter)&&groups.every(g=>{const selected=state.filters[g.key];if(!selected.size)return true;if(g.key==='status')return selected.has(p.status)||(p.receipts||[]).some(r=>selected.has(r.status));const value=g.key==='channel'?p.channels:p[g.key];return Array.isArray(value)?value.some(v=>selected.has(v)):selected.has(value);});
 }
 function ordered(list){
@@ -342,19 +342,18 @@ const dailyChecklist = mountChecklist({
   },
   view(snapshot,day,report) {
     const data=normalizeBaskets(snapshot.basketData);
-    return {...previousStoreSales(snapshot.products,data,day,report,{basketOptions,assignedBaskets}),numbers:data.baskets.map(b=>b.number)};
+    return {...previousStoreSales(snapshot.products,data,day,report,{basketOptions,assignedBaskets}),labels:data.baskets.map(basketLabel)};
   },
   readLatest:()=>typeof store.readDailyChecklist==='function'?store.readDailyChecklist():store.load(),
   readPublished:isLive&&typeof store.readPublishedPosClose==='function'?day=>store.readPublishedPosClose(day):null
 });
 function renderProducts(){
   dailyChecklist?.update({products,basketData});
-  const number = queryBasketNumber();
-  $('view-p').toggleAttribute('data-basket-search',number !== null);
+  const basket = queryBasket();
+  $('view-p').toggleAttribute('data-basket-search',Boolean(basket));
   const shown=ordered(products.filter(matching));
   $('sum-p').innerHTML=`<span>상품 <b>${shown.length}</b>개</span><span>${isLive?'새 상품 장부':'금액과 상품은 가상의 예시'}</span>`;
-  const basket = basketData.baskets.find(item=>item.number===number);
-  const emptyMessage = number !== null ? (basket ? '이 바구니에 담긴 상품이 없어요.' : '등록된 바구니 번호를 확인해 주세요.') :
+  const emptyMessage = basket ? '이 바구니에 담긴 상품이 없어요.' :
     searchText(state.productQuery) ? '일치하는 상품이 없어요. 검색어 또는 판매 상태를 바꿔 보세요.' : '조건에 맞는 상품이 없어요. 필터를 바꿔 주세요.';
   $('grid-p').innerHTML=tagBatchBar()+(shown.length?shown.map(card).join(''):`<div class="empty-card">${emptyMessage}</div>`);
   if(state.editReceipt.size)for(const control of $('grid-p').querySelectorAll('[data-sale-decision],[data-sale-store-price],[data-sale-barcode],[data-bundle-price],[data-sale-price],[data-sale-registered],[data-sale-url],[data-sale-detail],[data-photo-product],[data-rename-product],[data-link-quantity],[data-tag-request],[data-tag-qty],[data-tag-pick]'))control.disabled=true;
@@ -369,18 +368,19 @@ let basketView = 'list';
 let basketSelection = null;
 let basketBusy = false;
 
-function queryBasketNumber() {
-  const query = searchText(state.productQuery);
-  const explicit = /^바구니(\d+)번?$/.exec(query);
-  if (explicit) return basketNumber(explicit[1]);
-  const number = basketNumber(query);
-  return basketData.baskets.some(item => item.number === number) ? number : null;
+// A search equal to a basket's place name gathers everything in that basket.
+function queryBasket() {
+  return findBasketByName(basketData,state.productQuery);
+}
+
+function productBasketNames(product) {
+  return productBaskets(basketData,product).map(number=>basketLabel(basketData.baskets.find(item=>item.number===number)));
 }
 
 function basketLabels(product) {
-  const numbers = productBaskets(basketData,product);
-  if (!numbers.length) return dailyChecklist ? '<span class="product-basket-labels"><strong>위치 미정</strong></span>' : '';
-  return '<span class="product-basket-labels">'+numbers.map(number=>`<strong>바구니 ${number}번</strong>`).join('')+'</span>';
+  const names = productBasketNames(product);
+  if (!names.length) return dailyChecklist ? '<span class="product-basket-labels"><strong>위치 미정</strong></span>' : '';
+  return '<span class="product-basket-labels">'+names.map(name=>`<strong>${esc(name)}</strong>`).join('')+'</span>';
 }
 
 function basketMembers(number) {
@@ -396,7 +396,7 @@ function drawBasketDialog() {
     body.innerHTML = `<button type="button" class="btn pri" data-basket-action="new">바구니 추가</button>
       ${basketData.baskets.length ? '<div class="basket-list">'+basketData.baskets.map(basket=>{
         const members = basketMembers(basket.number);
-        return `<section class="basket-entry"><div class="basket-entry-head"><h3>${basket.number}번${basket.name ? ' · '+esc(basket.name) : ''}</h3>
+        return `<section class="basket-entry"><div class="basket-entry-head"><h3>${esc(basketLabel(basket))}</h3>
           <button type="button" class="btn" data-basket-action="edit" data-basket-number="${basket.number}">수정</button></div>
           ${members.length ? '<ul>'+members.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul>' : '<p>담긴 상품 없음</p>'}</section>`;
       }).join('')+'</div>' : '<p>등록된 바구니가 없어요.</p>'}`;
@@ -404,9 +404,8 @@ function drawBasketDialog() {
   }
   if (basketView === 'edit') {
     const basket = basketData.baskets.find(item=>item.number===basketSelection);
-    body.innerHTML = `<form id="basket-editor" class="basket-form">
-      <label>바구니 번호<input name="number" inputmode="numeric" required maxlength="9" value="${basket?.number??''}"></label>
-      <label>이름 (선택)<input name="name" maxlength="60" value="${esc(basket?.name)}"></label>
+    body.innerHTML = `${basket ? `<h3>${esc(basketLabel(basket))}</h3>` : ''}<form id="basket-editor" class="basket-form">
+      <label>바구니 이름 (자리)<input name="name" required maxlength="60" placeholder="예: 1500원존 매대 선반안" autocomplete="off" value="${esc(basket?.name)}"></label>
       <div class="basket-actions"><button class="btn pri" type="submit">저장</button>
       <button class="btn" type="button" data-basket-action="list">목록</button>
       ${basket ? '<button class="btn" type="button" data-basket-action="remove">바구니 삭제</button>' : ''}</div></form>`;
@@ -421,7 +420,7 @@ function drawBasketDialog() {
         const selected = assignedBaskets(basketData,product.id,option.key);
         return `<fieldset><legend>${esc(option.name || '바구니 선택')}</legend><div class="basket-choices">
           ${basketData.baskets.map(basket=>`<label><input type="checkbox" name="option-${index}" value="${basket.number}" ${selected.includes(basket.number)?'checked':''}>
-            <span>${basket.number}번${basket.name?' · '+esc(basket.name):''}</span></label>`).join('')}</div></fieldset>`;
+            <span>${esc(basketLabel(basket))}</span></label>`).join('')}</div></fieldset>`;
       }).join('')}<div class="basket-actions"><button type="submit" class="btn pri">바구니 저장</button></div></form>`
       : '<p>선택할 바구니가 없어요.</p><button type="button" class="btn pri" data-basket-action="new">바구니 추가</button>'}`;
 }
@@ -477,7 +476,8 @@ basketDialog?.addEventListener('click',event=>{
   else if (action === 'new') changeBasketView('edit');
   else if (action === 'edit') changeBasketView('edit',Number(number));
   else if (action === 'remove') {
-    if (window.confirm(`바구니 ${basketSelection}번과 상품 연결을 삭제할까요?`)) {
+    const basket = basketData.baskets.find(item=>item.number===basketSelection);
+    if (window.confirm(`'${basketLabel(basket)}' 바구니와 상품 연결을 삭제할까요?`)) {
       saveBaskets({type:'remove',number:basketSelection});
     }
   }
@@ -488,7 +488,7 @@ basketDialog?.addEventListener('submit',event=>{
   if (basketBusy) return;
   const data = new FormData(event.target);
   if (event.target.id === 'basket-editor') {
-    saveBaskets({type:'save',original:basketSelection,number:data.get('number'),name:data.get('name')});
+    saveBaskets({type:'save',original:basketSelection,name:data.get('name')});
   } else if (event.target.id === 'basket-assigner') {
     const product = byId(basketSelection);
     if (!product) return;
@@ -794,7 +794,7 @@ function updateProductSearch(event){
     return;
   }
   state.productQuery=productSearch.value;
-  if (queryBasketNumber() !== null) state.openProduct = null;
+  if (queryBasket()) state.openProduct = null;
   renderProducts();
 }
 productSearch?.addEventListener('input',updateProductSearch);
