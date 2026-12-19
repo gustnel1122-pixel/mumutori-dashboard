@@ -12,7 +12,7 @@ export function catalogRows(catalog,config={}){
 export function rowMembers(row,includeAll=false){return (row.isGroup?row.members:[row]).filter(p=>includeAll||p.decision==='판매');}
 export function rowMatches(row,query,includeAll=false,extra=''){
  const members=rowMembers(row,includeAll);if(!members.length)return false;const q=norm(query);if(!q)return true;
- return [row.name,extra,...members.flatMap(p=>[p.name,p.productName,p.barcode,p.variantLabel])].some(v=>norm(v).includes(q));
+ return [row.name,extra,...members.flatMap(p=>[p.name,p.productName,p.barcode,p.variantLabel,...(p.aliases||[])])].some(v=>norm(v).includes(q));
 }
 export function groupPrice(row,priceProduct,rules){
  if(!row.isGroup)return priceProduct(row,rules);

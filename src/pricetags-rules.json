@@ -381,7 +381,9 @@
     },
     {
       "name": "식빵 브로치",
-      "aliases": [],
+      "aliases": [
+        "토스트 브로치"
+      ],
       "kind": "card",
       "english": "Bread Loaf Brooch",
       "price": null,
@@ -389,7 +391,9 @@
     },
     {
       "name": "주먹밥 브로치",
-      "aliases": [],
+      "aliases": [
+        "삼각형 브로치"
+      ],
       "kind": "card",
       "english": "Rice Ball Brooch",
       "price": null,
@@ -397,7 +401,9 @@
     },
     {
       "name": "볶음땅콩",
-      "aliases": [],
+      "aliases": [
+        "볶은땅콩"
+      ],
       "kind": "card",
       "english": "Roasted Peanut",
       "price": null,
@@ -544,6 +550,112 @@
       "aliases": [],
       "kind": "card",
       "english": "Pudding Wallet",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "딸기 지갑",
+      "aliases": [
+        "초코 지갑"
+      ],
+      "kind": "card",
+      "english": "Strawberry Wallet",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "멍한 검정 치와와 인형 25cm",
+      "aliases": [],
+      "kind": "card",
+      "english": "Dazed Black Chihuahua Plush 25cm",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "멍한 분홍 강아지 인형 25cm",
+      "aliases": [],
+      "kind": "card",
+      "english": "Dazed Pink Puppy Plush 25cm",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "뚱한 소 인형 (빨간 목도리)",
+      "aliases": [],
+      "kind": "card",
+      "english": "Grumpy Cow Plush (Red Scarf)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "근육 오리 인형",
+      "aliases": [],
+      "kind": "card",
+      "english": "Muscle Duck Plush",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "햄스터 인형 키링 세트",
+      "aliases": [],
+      "kind": "card",
+      "english": "Hamster Plush Keyring Set",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "생강 참 (체인 없음)",
+      "aliases": [],
+      "kind": "card",
+      "english": "Ginger Charm (No Chain)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "고추 참 (체인 없음)",
+      "aliases": [],
+      "kind": "card",
+      "english": "Chili Pepper Charm (No Chain)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "대파 참 (체인 없음)",
+      "aliases": [],
+      "kind": "card",
+      "english": "Scallion Charm (No Chain)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "빨간 딸기 동전지갑",
+      "aliases": [],
+      "kind": "card",
+      "english": "Red Strawberry Coin Purse",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "땅콩 키링 15cm",
+      "aliases": [],
+      "kind": "card",
+      "english": "Peanut Keyring 15cm",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "초록 골덴 파우치 장식 없음",
+      "aliases": [],
+      "kind": "card",
+      "english": "Green Corduroy Pouch (No Decoration)",
+      "price": null,
+      "sub": ""
+    },
+    {
+      "name": "감 구슬체인 키링",
+      "aliases": [],
+      "kind": "card",
+      "english": "Persimmon Ball Chain Keyring",
       "price": null,
       "sub": ""
     }
