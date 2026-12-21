@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {normalizeInsight, readProductInsight, previousInsightDay, nextInspection} from '../src/home-product-insights.mjs';
+import {normalizeInsight, readProductInsight, previousInsightDay, nextInspection, shortAnalyticsBrief} from '../src/home-product-insights.mjs';
 const DAY='2025-05-20';
 function row(day=DAY) {return {
  version:1,status:'verified',dayKey:day,checkedAt:day+'T23:58:10+09:00',
@@ -59,4 +59,20 @@ test('fall back to date-stamped prior valid snapshot without treating blank as z
  const firstDay=new Date('2025-05-22T04:33:00Z');let n=0;
  const r=await readProductInsight({now:firstDay,getUrl:async p=>p,fetchImpl:async()=>resp(200,++n===2?row():null)});
  assert.equal(r.status,'ready');assert.equal(r.stale,true);assert.equal(r.latest,'2025-05-21');assert.equal(r.report.dayKey,DAY);
+});
+
+test('compact copy is private dated data only, validates cohorts and defaults missing to unknown',()=>{
+ const day='2025-05-20', source={version:1,status:'verified',dayKey:day,checkedAt:'2025-05-21T13:00:00+09:00',ga:{viewItemUsers:4}};
+ const all={home:200,reached:40},paidSocial={home:50,reached:5},other={home:150,reached:35};
+ const releaseDay='2025-05-21',pre={start:'2025-05-14',end:'2025-05-20',all,paidSocial,other};
+ let report=normalizeInsight({...source,bannerComparison:{schema:1,releaseDay,pre}},day);
+ assert.equal(report.banner.post,null);
+ assert.match(shortAnalyticsBrief({status:'ready',report,stale:false}).current,/40 \/ 200 · 20.0%/);
+ assert.match(shortAnalyticsBrief({status:'ready',report,stale:true}).current,/최근 확인분 · 05\/20/);
+ for(const invalid of [{...pre,start:'2025-05-13'},{...pre,other:{home:20,reached:2}}]){
+  report=normalizeInsight({...source,bannerComparison:{schema:1,releaseDay,pre:invalid}},day);
+  assert.equal(report.banner,null);
+  assert.match(shortAnalyticsBrief({status:'ready',report}).current,/배너 비교 자료 미확인/);
+ }
+ assert.match(shortAnalyticsBrief({status:'missing'}).current,/자료가 없어요/);
 });

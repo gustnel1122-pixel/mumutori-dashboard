@@ -63,16 +63,17 @@ def check_home(b,w):
  cx,q,log,err,bad=page(b,w,'owner')
  q.goto(BASE+'/index.html',wait_until='domcontentloaded')
  own=q.locator('#home-ad-reports')
- own.locator('.owner-daily-fold > summary').click()
  card=own.locator('.product-insights')
  expect(own.get_by_role('heading',name='자사몰 실제 구매와 상품 개선')).to_be_visible()
- expect(card.get_by_role('heading',name='가상 달 엽서 먼저 보기')).to_be_visible()
+ expect(card.locator('.product-insights-compact')).to_contain_text('가상 달 엽서')
+ expect(card.locator('.product-insights-compact')).to_be_visible()
+ if own.locator('.owner-daily-fold').get_attribute('open') is None:own.locator('.owner-daily-fold > summary').click()
  expect(own.locator('.owner-meta')).to_contain_text('US$2')
  expect(own.locator('.owner-naver')).to_contain_text('940원')
  expect(own.locator('[data-owner-action=naver]')).to_be_visible()
- assert own.locator('.owner-cards + .owner-shop-insights .product-insights').count()==1
+ assert own.locator('.owner-daily-fold + .owner-shop-insights .product-insights').count()==1
  assert ensure(log)==['/mock/hub/productAnalyticsBriefV1/'+DAY+'.json'],log
- assert card.get_by_text('광고 보고의 구매와는 별개예요.',exact=False).is_visible()
+ expect(card.locator('.product-insights-compact')).to_contain_text('다음 확인')
  assert not card.get_by_text('77,290원',exact=False).is_visible()
  card.get_by_text('숫자와 출처 보기',exact=True).click()
  for text in ['147명','미확인','4건 · 77,290원','19건 · 293,230원']:

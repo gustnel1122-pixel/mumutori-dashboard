@@ -353,14 +353,14 @@ export function mountHomeAdReports(host,{bridge=false}={}){
     if(ownerPhase!=='ready')discardShop();
     paintMonth();
     if(ownerPhase==='ready'){
-      dailySummary.textContent=s.performance+' 어제 실적 · 광고와 자사몰 숫자 보기';
-      daily.replaceChildren(dailySummary,hero);owner.replaceChildren(monthHost,daily);
+      dailySummary.textContent=s.performance+' 어제 실적 · 광고 숫자 보기';
+      daily.replaceChildren(dailySummary,hero);owner.replaceChildren(monthHost,daily,shopHost);
     }else{daily.open=false;owner.replaceChildren(monthHost,hero);}
     if(ownerPhase==='ready'){
       const pair=el('div','owner-cards');
       pair.append(ownerChannel('인스타','meta',['meta'],s),ownerChannel('네이버','naver',['naver_powerlink','naver_shopping'],s));
       const guide=el('div','owner-guide');
-      mountAdGuide(guide,{compact:true});daily.append(pair,shopHost,guide);showShop();
+      mountAdGuide(guide,{compact:true});daily.append(pair,guide);showShop();
     }
   }
   function scheduleWake(){

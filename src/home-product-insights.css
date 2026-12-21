@@ -25,3 +25,9 @@
 @media(max-width:520px){.product-insights{padding:10px 11px;margin:10px 0 12px}.product-insights-funnel{grid-template-columns:repeat(2,minmax(0,1fr))}.product-insights-orders{grid-template-columns:1fr}.product-insights-action{padding:8px 9px}}
 
 .owner-shop-insights{min-width:0}.owner-shop-insights .product-insights{margin:0}.owner-shop-insights .product-insights-state{margin-bottom:8px}
+.product-insights-compact{margin:0 0 8px;padding:2px 10px;border:1px solid #e3cb98;border-radius:9px;background:#f7ebcb}
+.product-insights-compact>div{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:start;gap:6px;padding:6px 0}
+.product-insights-compact>div+div{border-top:1px solid #e7d5ab}
+.product-insights-compact dt{color:#614424;font-size:13px;font-weight:800}
+.product-insights-compact dd{color:#462c1a;font-size:13px;font-weight:650;line-height:1.5}
+@media(max-width:520px){.product-insights-compact{padding-inline:8px}.product-insights-compact>div{grid-template-columns:57px minmax(0,1fr);gap:4px}}

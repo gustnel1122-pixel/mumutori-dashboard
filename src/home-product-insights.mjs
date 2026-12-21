@@ -17,10 +17,11 @@ const goodText=name=>typeof name==='string'&&name.trim().length>0&&name.trim().l
 const printableDay=d=>d.slice(5).replace('-','/');
 export function normalizeInsight(row, day){
  if(!validDay(day)||!row||row.version!==1||row.status!=='verified'||row.dayKey!==day||typeof row.checkedAt!=='string'||!/T\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(row.checkedAt)||!Number.isFinite(Date.parse(row.checkedAt))||dateKey(new Date(row.checkedAt))<day)return null;
+ const banner=normalizeBanner(row.bannerComparison,day);
  const ga=Object.fromEntries(sumNames.map(k=>[k,unsigned(row.ga?.[k])]));
  const dayOrders=orderTotals(row.orders?.day);
  const seven=ordered(row.orders?.recent7,day)?{...orderTotals(row.orders.recent7),start:row.orders.recent7.start,end:day}:null;
- if(!Object.values(ga).some(v=>v!==null)&&(!dayOrders||Object.values(dayOrders).every(v=>v===null))&&(!seven||(seven.count===null&&seven.revenueKrw===null)))return null;
+ if(!banner&&!Object.values(ga).some(v=>v!==null)&&(!dayOrders||Object.values(dayOrders).every(v=>v===null))&&(!seven||(seven.count===null&&seven.revenueKrw===null)))return null;
  const period=ordered(row.itemsPeriod,day)?{start:row.itemsPeriod.start,end:day}:null;
  const seen=new Set();
  const items=period&&Array.isArray(row.items)?row.items.slice(0,24).flatMap(it=>{
@@ -28,7 +29,7 @@ export function normalizeInsight(row, day){
     const name=it.name.trim();seen.add(name);
     return [{name,views:it.views,adds:unsigned(it.adds),purchases:unsigned(it.purchases)}];
  }).sort((a,b)=>b.views-a.views||a.name.localeCompare(b.name,'ko')):[];
- return {dayKey:day,checkedAt:row.checkedAt,ga,dayOrders,seven,items,period};
+ return {dayKey:day,checkedAt:row.checkedAt,ga,dayOrders,seven,items,period,banner};
 }
 export function nextInspection(report){
  const eligible=report?.items?.filter(x=>x.views>=15&&x.adds===0)?.[0];
@@ -56,6 +57,51 @@ const node=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefi
 const amount=(n,unit)=>n===null||n===undefined?'미확인':KRW.format(n)+unit;
 function formatOrders(row){return row?amount(row.count,'건')+' · '+amount(row.revenueKrw,'원'):'미확인';}
 function stat(dt,dd){const n=node('div');n.append(node('dt',dt),node('dd',dd));return n;}
+// Optional aggregate comparison from the same private verified brief. No public fallback counts.
+function normalizeBanner(value,day){
+ const pair=x=>{
+  const home=unsigned(x?.home),reached=unsigned(x?.reached);
+  return home===null||reached===null||reached>home?null:{home,reached};
+ };
+ const period=(x,start,end)=>{
+  if(x?.start!==start||x?.end!==end)return null;
+  const all=pair(x.all),paid=pair(x.paidSocial),other=pair(x.other);
+  if(!all||!paid||!other||paid.home+other.home!==all.home||paid.reached+other.reached!==all.reached)return null;
+  return {start,end,all,paid,other};
+ };
+ if(value?.schema!==1||!validDay(value.releaseDay)||value.releaseDay>offset(day,1))return null;
+ const pre=period(value.pre,offset(value.releaseDay,-7),offset(value.releaseDay,-1));
+ if(!pre)return null;
+ const start=offset(value.releaseDay,1),end=offset(value.releaseDay,7);
+ const preliminary=offset(end,1),review=offset(end,4);
+ const post=day>=end&&value.postVerified===true?period(value.post,start,end):null;
+ return {pre,post,start,end,preliminary,review};
+}
+const periodLabel=(a,b)=>printableDay(a)+'~'+printableDay(b);
+const share=p=>p.home ? new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1,minimumFractionDigits:1}).format(p.reached/p.home*100)+'%' : '비율 미확인';
+const cohort=p=>amount(p.reached,'')+' / '+amount(p.home,'')+' · '+share(p);
+export function shortAnalyticsBrief(state){
+ const report=state.report,b=report?.banner;
+ if(state.status!=='ready')return {
+  current:({loading:'GA4 자료를 불러오고 있어요.',missing:'최근 확인된 GA4 자료가 없어요.',denied:'이 계정은 GA4 요약을 볼 수 없어요.',error:'GA4 자료에 연결하지 못했어요.'})[state.status]||'GA4 자료 미확인',
+  action:state.status==='denied'?'승인된 계정에서 다시 확인해 주세요.':'홈에서 소품상점으로 가는 버튼이 보이고 열리는지 확인하세요.',
+  next:state.status==='error'?'연결 복구 뒤 다시 확인':'다음 집계에서 확인'
+ };
+ const prefix=state.stale?'최근 확인분 · '+printableDay(report.dayKey)+' · ':'';
+ if(b)return {current:prefix+(b.post?'비교 집계 확인':'비교 대기')+' · 변경 전 '+cohort(b.pre.all),
+  action:b.post?'유료 소셜과 그 외 유입을 나눠 확인하세요.':'변경 후 '+periodLabel(b.start,b.end)+' 방문을 모아 유입 경로별로 비교해요.',
+  next:printableDay(b.preliminary)+' 잠정 · '+printableDay(b.review)+' 재확인'};
+ const next=nextInspection(report);
+ return {current:prefix+(sumNames.some(k=>report.ga[k]!==null)?'GA4 확인 · 배너 비교 자료 미확인':'GA4 자료 미확인'),
+  action:next.name?next.name+'의 모바일 첫 사진·옵션·배송을 확인하세요.':'홈에서 소품상점으로 가는 버튼이 보이고 열리는지 확인하세요.',
+  next:'다음 집계에서 배너 비교 자료 확인'};
+}
+function compact(state){
+ const copy=shortAnalyticsBrief(state),list=node('dl',undefined,'product-insights-compact');
+ for(const [label,key] of [['현재','current'],['할 일','action'],['다음 확인','next']])list.append(stat(label,copy[key]));
+ list.setAttribute('aria-label','GA4 짧은 요약');
+ return list;
+}
 export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetchImpl=fetch,getNow=()=>new Date()}={}){
  if(!host||!host.isConnected||!isCurrent())return null;
  const section=node('section',undefined,'product-insights');section.setAttribute('aria-labelledby','product-insights-title');
@@ -69,17 +115,25 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
     const {report,stale}=state,next=nextInspection(report);onReport(report);
     const stamp=node('p',(stale?'최근 확인 · ':'실적 기준 · ')+printableDay(report.dayKey),'product-insights-stamp');
     head.append(stamp);section.replaceChildren(head);
-    section.append(node('p','자사몰 행동과 실제 결제예요. 위 광고 보고의 구매와는 별개예요.','product-insights-state'));
+    section.append(compact(state));
     const summary=node('div',undefined,'product-insights-action');
     summary.append(node('span','먼저 할 일','product-insights-action-label'));
     if(next.name)summary.append(node('h3',next.name+' 먼저 보기'));
     summary.append(node('p',next.text));
     if(next.name)summary.append(node('p','최근 7일 조회된 상품 '+amount(next.hits,'개')+' · 담긴 상품 '+amount(next.adds,'개'),'product-insights-reason'));
-    section.append(summary);
+
     const details=node('details');details.append(node('summary','숫자와 출처 보기'));
     details.append(node('p',report.dayKey+' 실적 · '+CHECKED.format(new Date(report.checkedAt))+' 확인 (한국 시간)','product-insights-fresh'));
     if(stale)details.append(node('p','더 최근에 확인된 자료가 없어 마지막 확인분을 표시해요. 자동 집계가 아니에요.','product-insights-note'));
-    details.append(node('h3','GA4 · 자사몰에서 한 행동'));
+    if(report.banner){
+      const {pre,post}=report.banner;
+      details.append(node('h3','홈에서 소품상점에 도달한 방문'));
+      for(const [name,p] of [['변경 전',pre],['변경 후',post]])if(p){
+       details.append(node('p',name+' '+periodLabel(p.start,p.end)+' · 전체 '+cohort(p.all)+' / 유료 소셜 '+cohort(p.paid)+' / 기타 '+cohort(p.other),'product-insights-note'));
+      }
+      details.append(node('p','같은 방문에서 소품상점에 도달한 세션입니다. 배너 클릭률이나 변경으로 발생한 효과라는 뜻은 아니에요.','product-insights-note'));
+    }
+    details.append(node('p','자사몰 행동과 실제 결제예요. 위 광고 보고의 구매와는 별개예요.','product-insights-note'),summary,node('h3','GA4 · 자사몰에서 한 행동'));
     const funnel=node('dl',undefined,'product-insights-funnel');
     for(const [k,label] of [['viewItemUsers','상품 본 사람'],['addToCartUsers','담은 사람'],['beginCheckoutUsers','결제 시작'],['purchaseUsers','구매한 사람']])funnel.append(stat(label,amount(report.ga[k],'명')));
     details.append(funnel,node('p','단계별로 집계한 사람 수예요. 같은 사람이 순서대로 이동했다는 뜻은 아니에요.','product-insights-note'));
@@ -105,7 +159,7 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
     missing:'최근 7일에 확인된 자료가 없어요. 판매가 없었다는 뜻은 아니에요.',
     error:'자료에 연결하지 못했어요. 숫자를 표시하지 않아요.',
   })[state.status]||'확인된 자료가 없어요.','product-insights-state');p.setAttribute('role','status');
-  section.replaceChildren(head,p);
+  section.replaceChildren(head,compact(state),p);
   if(state.status==='error'){
     const button=node('button','다시 확인','btn');button.type='button';button.addEventListener('click',refresh);section.append(button);
   }
