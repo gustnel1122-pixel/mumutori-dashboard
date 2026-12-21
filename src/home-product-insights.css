@@ -31,3 +31,4 @@
 .product-insights-compact dt{color:#614424;font-size:13px;font-weight:800}
 .product-insights-compact dd{color:#462c1a;font-size:13px;font-weight:650;line-height:1.5}
 @media(max-width:520px){.product-insights-compact{padding-inline:8px}.product-insights-compact>div{grid-template-columns:57px minmax(0,1fr);gap:4px}}
+.product-insights-local{border-top:1px solid #e3d3bb;margin-top:7px}.product-insights-local input{font-size:13px;max-width:100%;min-height:44px}.product-insights-local-stamp{display:table;margin:0 0 6px;padding:3px 8px;background:#ede1c9;border-radius:9px;color:#513719;font-size:12px;font-weight:800}.product-insights-local .btn{min-height:44px}

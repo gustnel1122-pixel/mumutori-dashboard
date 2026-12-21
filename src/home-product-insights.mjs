@@ -102,13 +102,73 @@ function compact(state){
  list.setAttribute('aria-label','GA4 짧은 요약');
  return list;
 }
+// Local QA files are read in-memory, never sent or persisted in the browser.
+const localKeys=['action','current','date_kst','next','publication','report_sha256','snapshot_sha256','version'];
+const hash64=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
+const localLine=v=>goodText(v)||typeof v==='string'&&v.length<=175&&v.trim()!==''&&!/[\x00-\x1f\x7f]/.test(v);
+export async function decodeLocalReview(text,now=new Date(),cryptoApi=globalThis.crypto){
+ if(typeof text!=='string'||text.length>4096)return null;
+ try {
+  const x=JSON.parse(text);
+  if(!x||Array.isArray(x)||JSON.stringify(Object.keys(x).sort())!==JSON.stringify(localKeys)
+     ||x.version!==1||x.publication!=='queued'||x.date_kst!==previousInsightDay(now)
+     ||!hash64(x.report_sha256)||!hash64(x.snapshot_sha256)
+     ||['current','action','next'].some(k=>!localLine(x[k])||/@|https?:\/\/|Bearer /i.test(x[k])))return null;
+  const core=Object.fromEntries(localKeys.filter(k=>k!=='report_sha256').map(k=>[k,x[k]]));
+  const digest=await cryptoApi.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(core)));
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')===x.report_sha256?x:null;
+ }catch{return null}
+}
+
 export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetchImpl=fetch,getNow=()=>new Date()}={}){
  if(!host||!host.isConnected||!isCurrent())return null;
  const section=node('section',undefined,'product-insights');section.setAttribute('aria-labelledby','product-insights-title');
  host.replaceChildren(section);
- let request,seq=0,lastAttempt=null,live=true;
+ let request,seq=0,lastAttempt=null,live=true,localReview=null,localMessage="",localSeq=0,lastView=null;
  const allowed=()=>live&&section.isConnected&&isCurrent();
+ function appendLocalControls(state){
+  if(state.status!=='ready'&&state.status!=='missing')return;
+  const panel=node('details',undefined,'product-insights-local');
+  panel.append(node('summary','이 브라우저에서 검수 파일 보기'));
+  panel.append(node('p','로컬 파일을 열어 이 탭에만 표시합니다. 공유 업로드나 자동 반영은 하지 않아요.','product-insights-note'));
+  const file=node('input');file.type='file';file.accept='.json,application/json';file.setAttribute('aria-label','비공개 GA4 검수 파일');
+  const message=node('p',localMessage,'product-insights-note');message.setAttribute('role','status');
+  file.addEventListener('change',async()=>{
+    const candidate=file.files?.[0];if(!candidate)return;
+    const serial=++localSeq;
+    let value=null;
+    try {if(candidate.size<=4096)value=await decodeLocalReview(await candidate.text(),getNow());}catch{}
+    if(!allowed()||serial!==localSeq||!lastView||!['ready','missing'].includes(lastView.status))return;
+    localReview=value;
+    localMessage=value?'':'파일을 읽지 못했어요. 어제 자료의 검수 JSON을 확인해 주세요.';
+    render(lastView);
+    if(localMessage){section.querySelector('.product-insights-local').open=true;section.querySelector('.product-insights-local input').focus();}
+  });
+  panel.append(file,message);
+  if(localReview){
+    const clear=node('button','검수 파일 닫기','btn');clear.type='button';
+    clear.addEventListener('click',()=>{localSeq++;localReview=null;localMessage='';render(lastView);section.querySelector('.product-insights-local summary')?.focus();});
+    panel.append(clear);
+  }
+  section.append(panel);
+ }
+ function applyLocalView(state){
+  if(localReview&&localReview.date_kst!==previousInsightDay(getNow()))localReview=null;
+  if(localReview&&['ready','missing'].includes(state.status)){
+    const panel=section.querySelector('.product-insights-compact');
+    if(panel){
+      const label=node('p','이 브라우저 · 1차 검수 · '+localReview.date_kst,'product-insights-local-stamp');
+      panel.before(label);
+      const stamp=section.querySelector(".product-insights-stamp");if(stamp)stamp.textContent="기존 집계 · "+printableDay(state.report.dayKey);
+      for(const [i,k] of ['current','action','next'].entries())panel.children[i].querySelector('dd').textContent=localReview[k];
+    }
+  }
+  appendLocalControls(state);
+ }
+
  function render(state){
+  lastView=state;
+  if(state.status==="denied"){localSeq++;localReview=null;}
   const h=node('h2','자사몰 실제 구매와 상품 개선');h.id='product-insights-title';
   const head=node('div',undefined,'product-insights-head');head.append(h);
   if(state.status==='ready'){
@@ -150,6 +210,7 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
     }
     details.append(node('p','표본이 작아 이 숫자만으로 원인이나 광고 성과는 판단하지 않아요.','product-insights-note'));
     section.append(details);
+    applyLocalView(state);
     return;
   }
   if(state.status!=='loading')onReport(null);
@@ -160,6 +221,7 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
     error:'자료에 연결하지 못했어요. 숫자를 표시하지 않아요.',
   })[state.status]||'확인된 자료가 없어요.','product-insights-state');p.setAttribute('role','status');
   section.replaceChildren(head,compact(state),p);
+  applyLocalView(state);
   if(state.status==='error'){
     const button=node('button','다시 확인','btn');button.type='button';button.addEventListener('click',refresh);section.append(button);
   }
@@ -183,5 +245,5 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
  // Minute-resolution rollover while the product home remains on-screen.
  const timer=setInterval(awake,45000);
  refresh();
- return {refresh,destroy(){live=false;seq++;request?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',awake);window.removeEventListener('pageshow',awake);section.remove();}};
+ return {refresh,destroy(){live=false;seq++;localSeq++;localReview=null;lastView=null;request?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',awake);window.removeEventListener('pageshow',awake);section.remove();}};
 }

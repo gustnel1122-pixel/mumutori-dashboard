@@ -59,6 +59,19 @@ def page(b,width,sign):
  q.clock.install(time=datetime(2025,5,21,2,2,tzinfo=timezone.utc))
  return cx,q,log,err,bad
 def ensure(log):return [u for u in log if 'productAnalyticsBriefV1' in u]
+def local_card(q,card):
+ import hashlib
+ src={'version':1,'publication':'queued','date_kst':DAY,'snapshot_sha256':'a'*64,
+      'current':'가상 검수 신호','action':'가상 할 일','next':'가상 다음 확인'}
+ src['report_sha256']=hashlib.sha256(json.dumps(src,ensure_ascii=False,separators=(',',':'),sort_keys=True).encode()).hexdigest()
+ card.get_by_text('이 브라우저에서 검수 파일 보기',exact=True).click()
+ # File never reaches a request handler; same authenticated page only.
+ control=card.locator('input[type=file]')
+ control.set_input_files({'name':'private-review.json','mimeType':'application/json','buffer':json.dumps(src,ensure_ascii=False).encode()})
+ expect(card.locator('.product-insights-compact')).to_contain_text('가상 검수 신호')
+ expect(card.locator('.product-insights-local-stamp')).to_contain_text('이 브라우저 · 1차 검수')
+ assert q.evaluate('document.documentElement.scrollWidth <= innerWidth')
+
 def check_home(b,w):
  cx,q,log,err,bad=page(b,w,'owner')
  q.goto(BASE+'/index.html',wait_until='domcontentloaded')
@@ -79,6 +92,9 @@ def check_home(b,w):
  for text in ['147명','미확인','4건 · 77,290원','19건 · 293,230원']:
   expect(card.get_by_text(text,exact=True)).to_be_visible()
  assert q.evaluate('document.documentElement.scrollWidth <= innerWidth')
+ incoming_before=list(log)
+ local_card(q,card)
+ assert log==incoming_before
  if w<500:
   q.clock.set_system_time(datetime(2025,5,22,2,2,tzinfo=timezone.utc))
   q.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
