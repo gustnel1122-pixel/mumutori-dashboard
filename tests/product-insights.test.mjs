@@ -68,11 +68,11 @@ test('compact copy is private dated data only, validates cohorts and defaults mi
  let report=normalizeInsight({...source,bannerComparison:{schema:1,releaseDay,pre}},day);
  assert.equal(report.banner.post,null);
  assert.match(shortAnalyticsBrief({status:'ready',report,stale:false}).current,/40 \/ 200 · 20.0%/);
- assert.match(shortAnalyticsBrief({status:'ready',report,stale:true}).current,/최근 확인분 · 05\/20/);
+ assert.match(shortAnalyticsBrief({status:'ready',report,stale:true}).current,/공유된 최신 분석 없음/);
  for(const invalid of [{...pre,start:'2025-05-13'},{...pre,other:{home:20,reached:2}}]){
   report=normalizeInsight({...source,bannerComparison:{schema:1,releaseDay,pre:invalid}},day);
   assert.equal(report.banner,null);
-  assert.match(shortAnalyticsBrief({status:'ready',report}).current,/배너 비교 자료 미확인/);
+  assert.match(shortAnalyticsBrief({status:'ready',report}).current,/공유된 최신 분석 없음/);
  }
- assert.match(shortAnalyticsBrief({status:'missing'}).current,/자료가 없어요/);
+ assert.match(shortAnalyticsBrief({status:'missing'}).current,/공유된 최신 분석 없음/);
 });

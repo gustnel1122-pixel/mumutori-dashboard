@@ -78,7 +78,8 @@ def check_home(b,w):
  own=q.locator('#home-ad-reports')
  card=own.locator('.product-insights')
  expect(own.get_by_role('heading',name='자사몰 실제 구매와 상품 개선')).to_be_visible()
- expect(card.locator('.product-insights-compact')).to_contain_text('가상 달 엽서')
+ expect(card.locator('.product-insights-compact')).to_contain_text('공유된 최신 분석 없음')
+ assert '가상 달 엽서' not in card.locator('.product-insights-compact').inner_text()
  expect(card.locator('.product-insights-compact')).to_be_visible()
  if own.locator('.owner-daily-fold').get_attribute('open') is None:own.locator('.owner-daily-fold > summary').click()
  expect(own.locator('.owner-meta')).to_contain_text('US$2')
@@ -86,9 +87,9 @@ def check_home(b,w):
  expect(own.locator('[data-owner-action=naver]')).to_be_visible()
  assert own.locator('.owner-daily-fold + .owner-shop-insights .product-insights').count()==1
  assert ensure(log)==['/mock/hub/productAnalyticsBriefV1/'+DAY+'.json'],log
- expect(card.locator('.product-insights-compact')).to_contain_text('다음 확인')
+ assert '다음 확인' not in card.locator('.product-insights-compact').inner_text()
  assert not card.get_by_text('77,290원',exact=False).is_visible()
- card.get_by_text('숫자와 출처 보기',exact=True).click()
+ card.get_by_text('이전 상품 분석 · 05/20',exact=True).click()
  for text in ['147명','미확인','4건 · 77,290원','19건 · 293,230원']:
   expect(card.get_by_text(text,exact=True)).to_be_visible()
  assert q.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -98,10 +99,10 @@ def check_home(b,w):
  if w<500:
   q.clock.set_system_time(datetime(2025,5,22,2,2,tzinfo=timezone.utc))
   q.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-  expect(card.get_by_text('최근 확인 · 05/20',exact=True)).to_be_attached()
+  expect(card.get_by_text('이전 상품 분석 · 05/20',exact=True)).to_be_attached()
   fold=own.locator('.owner-daily-fold')
   if fold.get_attribute('open') is None:fold.locator('summary').first.click()
-  expect(card.get_by_text('최근 확인 · 05/20',exact=True)).to_be_visible()
+  expect(card.get_by_text('이전 상품 분석 · 05/20',exact=True)).to_be_visible()
   seen=ensure(log);assert any(x.endswith('2025-05-21.json') for x in seen)
  account_reads=len(ensure(log))
  q.evaluate("window.testUser('not-an-admin')")

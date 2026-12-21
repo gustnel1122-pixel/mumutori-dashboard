@@ -82,26 +82,23 @@ const share=p=>p.home ? new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1,m
 const cohort=p=>amount(p.reached,'')+' / '+amount(p.home,'')+' · '+share(p);
 export function shortAnalyticsBrief(state){
  const report=state.report,b=report?.banner;
- if(state.status!=='ready')return {
-  current:({loading:'GA4 자료를 불러오고 있어요.',missing:'최근 확인된 GA4 자료가 없어요.',denied:'이 계정은 GA4 요약을 볼 수 없어요.',error:'GA4 자료에 연결하지 못했어요.'})[state.status]||'GA4 자료 미확인',
-  action:state.status==='denied'?'승인된 계정에서 다시 확인해 주세요.':'홈에서 소품상점으로 가는 버튼이 보이고 열리는지 확인하세요.',
-  next:state.status==='error'?'연결 복구 뒤 다시 확인':'다음 집계에서 확인'
- };
- const prefix=state.stale?'최근 확인분 · '+printableDay(report.dayKey)+' · ':'';
- if(b)return {current:prefix+(b.post?'비교 집계 확인':'비교 대기')+' · 변경 전 '+cohort(b.pre.all),
+ if(state.status==='ready'&&!state.stale&&b)return {current:(b.post?'비교 집계 확인':'비교 대기')+' · 변경 전 '+cohort(b.pre.all),
   action:b.post?'유료 소셜과 그 외 유입을 나눠 확인하세요.':'변경 후 '+periodLabel(b.start,b.end)+' 방문을 모아 유입 경로별로 비교해요.',
-  next:printableDay(b.preliminary)+' 잠정 · '+printableDay(b.review)+' 재확인'};
- const next=nextInspection(report);
- return {current:prefix+(sumNames.some(k=>report.ga[k]!==null)?'GA4 확인 · 배너 비교 자료 미확인':'GA4 자료 미확인'),
-  action:next.name?next.name+'의 모바일 첫 사진·옵션·배송을 확인하세요.':'홈에서 소품상점으로 가는 버튼이 보이고 열리는지 확인하세요.',
-  next:'다음 집계에서 배너 비교 자료 확인'};
+  next:'확인 예정 · '+printableDay(b.review)};
+ if(state.status==='ready'||state.status==='missing')return {
+   current:'공유된 최신 분석 없음',
+   action:'저장된 1차 분석 파일을 불러오면 이 화면에서 볼 수 있어요.'
+ };
+ return {current:({loading:'GA4 자료를 불러오고 있어요.',denied:'이 계정은 GA4 요약을 볼 수 없어요.',error:'GA4 자료에 연결하지 못했어요.'})[state.status]||'공유된 최신 분석 없음',
+  action:state.status==='denied'?'승인된 계정에서 다시 확인해 주세요.':undefined};
 }
-function compact(state){
- const copy=shortAnalyticsBrief(state),list=node('dl',undefined,'product-insights-compact');
- for(const [label,key] of [['현재','current'],['할 일','action'],['다음 확인','next']])list.append(stat(label,copy[key]));
+function compact(state,localReview=null){
+ const copy=localReview||shortAnalyticsBrief(state),list=node('dl',undefined,'product-insights-compact');
+ for(const [label,key] of [['현재','current'],['할 일','action'],['다음 확인','next']])if(copy[key])list.append(stat(label,copy[key]));
  list.setAttribute('aria-label','GA4 짧은 요약');
  return list;
 }
+
 // Local QA files are read in-memory, never sent or persisted in the browser.
 const localKeys=['action','current','date_kst','next','publication','report_sha256','snapshot_sha256','version'];
 const hash64=v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
@@ -158,9 +155,9 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
     const panel=section.querySelector('.product-insights-compact');
     if(panel){
       const label=node('p','이 브라우저 · 1차 검수 · '+localReview.date_kst,'product-insights-local-stamp');
+      section.querySelector(".product-insights-stamp")?.remove();
       panel.before(label);
-      const stamp=section.querySelector(".product-insights-stamp");if(stamp)stamp.textContent="기존 집계 · "+printableDay(state.report.dayKey);
-      for(const [i,k] of ['current','action','next'].entries())panel.children[i].querySelector('dd').textContent=localReview[k];
+      panel.replaceWith(compact(state,localReview));
     }
   }
   appendLocalControls(state);
@@ -173,8 +170,8 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
   const head=node('div',undefined,'product-insights-head');head.append(h);
   if(state.status==='ready'){
     const {report,stale}=state,next=nextInspection(report);onReport(report);
-    const stamp=node('p',(stale?'최근 확인 · ':'실적 기준 · ')+printableDay(report.dayKey),'product-insights-stamp');
-    head.append(stamp);section.replaceChildren(head);
+    const stamp=!stale&&report.banner?node('p','실적 기준 · '+printableDay(report.dayKey),'product-insights-stamp'):null;
+    if(stamp)head.append(stamp);section.replaceChildren(head);
     section.append(compact(state));
     const summary=node('div',undefined,'product-insights-action');
     summary.append(node('span','먼저 할 일','product-insights-action-label'));
@@ -182,7 +179,7 @@ export function mountProductInsight({host,isCurrent,getUrl,onReport=()=>{},fetch
     summary.append(node('p',next.text));
     if(next.name)summary.append(node('p','최근 7일 조회된 상품 '+amount(next.hits,'개')+' · 담긴 상품 '+amount(next.adds,'개'),'product-insights-reason'));
 
-    const details=node('details');details.append(node('summary','숫자와 출처 보기'));
+    const details=node('details');details.append(node('summary',!stale&&report.banner?'숫자와 출처 보기':'이전 상품 분석 · '+printableDay(report.dayKey)));
     details.append(node('p',report.dayKey+' 실적 · '+CHECKED.format(new Date(report.checkedAt))+' 확인 (한국 시간)','product-insights-fresh'));
     if(stale)details.append(node('p','더 최근에 확인된 자료가 없어 마지막 확인분을 표시해요. 자동 집계가 아니에요.','product-insights-note'));
     if(report.banner){
