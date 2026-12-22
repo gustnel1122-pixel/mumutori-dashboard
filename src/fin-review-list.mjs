@@ -31,8 +31,9 @@ function details(key,rows){
 function draw(){
  if(!host)return;
  if(!book||!session.allowed){closeDialog();host.innerHTML='<h2>장부 확인 목록</h2><p role="status">'+(sign==='loading'?'승인된 장부를 읽는 중이에요.':'승인된 운영 계정으로 로그인해야 장부를 볼 수 있어요.')+'</p>';return;}
- const vatReviewRows=Object.values(book.entries||{}).filter(e=>e?.status!=='void'&&F.isBusinessExpense(e)&&e.vatTreatment==='review');
- const importRows=Object.values(book.entries||{}).filter(e=>e.status!=='void'&&F.importChargeParts(e));
+ const held=F.pendingTransferIds(book);
+ const vatReviewRows=Object.values(book.entries||{}).filter(e=>e?.status!=='void'&&!held.has(e.id)&&F.isBusinessExpense(e)&&e.vatTreatment==='review');
+ const importRows=Object.values(book.entries||{}).filter(e=>e.status!=='void'&&!held.has(e.id)&&F.importChargeParts(e));
  const keep=new Map([...host.querySelectorAll('[data-group]')].map(d=>[d.dataset.group,d.open]));
  const b=F.reviewCounts(book),r={expense:[],income:[],other:[],tax:[],assigned:[]};
  Object.values(book.entries||{}).sort(dateOrder).forEach(e=>{const g=F.reviewGroup(e);if(g)r[g].push(e);});
