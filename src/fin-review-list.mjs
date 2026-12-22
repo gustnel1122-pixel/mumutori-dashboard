@@ -7,7 +7,7 @@ const F=window.FinCore;
 const esc=s=>String(s??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[c]);
 const won=n=>(Number(n)||0).toLocaleString('ko-KR')+'원';
 const isId=s=>/^[A-Za-z0-9_-]{1,100}$/.test(s||'');
-const labels={expense:'미분류 지출',income:'입금 용도 확인',other:'기타 확인',tax:'별도 세무 확인',assigned:'분류 입력됨 · 기존 확인 상태'};
+const labels={expense:'미분류 지출',income:'입금 용도 확인',other:'기타 확인',tax:'AI가 별도로 남긴 세무 확인',assigned:'분류 입력됨 · 기존 확인 상태'};
 let host=null,book=null,store=null,epoch=0,lastMsg='',sign='loading',selected=null;
 const dateOrder=(a,b)=>(String(b.date)+String(b.time||'')).localeCompare(String(a.date)+String(a.time||''));
 const open=callbacks=>{const s=openFinStore(callbacks);return {
@@ -29,13 +29,14 @@ function details(key,rows){
 function draw(){
  if(!host)return;
  if(!book||!session.allowed){closeDialog();host.innerHTML='<h2>장부 확인 목록</h2><p role="status">'+(sign==='loading'?'승인된 장부를 읽는 중이에요.':'승인된 운영 계정으로 로그인해야 장부를 볼 수 있어요.')+'</p>';return;}
+ const vatReviewRows=Object.values(book.entries||{}).filter(e=>e?.status!=='void'&&F.isBusinessExpense(e)&&e.vatTreatment==='review');
  const keep=new Map([...host.querySelectorAll('[data-group]')].map(d=>[d.dataset.group,d.open]));
  const b=F.reviewCounts(book),r={expense:[],income:[],other:[],tax:[],assigned:[]};
  Object.values(book.entries||{}).sort(dateOrder).forEach(e=>{const g=F.reviewGroup(e);if(g)r[g].push(e);});
  host.innerHTML='<div class="panelhead"><h2>장부 확인 목록</h2><span class="section-en">확인 전용 · 자동수집 안 함</span></div><div class="panelbody"><h3>원장 확인 '+b.action+'건</h3>'+
  '<p data-review-breakdown>미분류 지출 '+b.expense+'건 · 입금 용도 확인 '+b.income+'건 · 기타 확인 '+b.other+'건</p><p>입금은 용도를 확인하기 전 매출로 정하지 않아요. 이미 분류된 줄과 카드대금은 다시 분류하지 않아요.</p>'+
  '<p data-review-separate>원장 밖 검토: 은행 알림 '+b.bank+'건 · 다른 자료 '+b.extra+'건. 이 화면에서는 수집하거나 장부에 추가하지 않아요.</p>'+
- '<p role="status" aria-live="polite">'+esc(lastMsg)+'</p>'+Object.keys(r).map(k=>details(k,r[k])).join('')+
+ '<details data-group="vat-all"><summary>지출에 명시된 부가세 검토 '+vatReviewRows.length+'건 (목적 분류와 별도)</summary><p>공제 확정이 아닙니다. 같은 거래가 용도 목록에도 있을 수 있어 합산하지 않아요.</p>'+vatReviewRows.sort(dateOrder).map(e=>'<div class="q-line"><div>'+esc([e.date,e.method,e.category||'분류 전'].filter(Boolean).join(' · '))+'</div><strong>'+esc(won(e.amount))+'</strong></div>').join('')+'</details><p role="status" aria-live="polite">'+esc(lastMsg)+'</p>'+Object.keys(r).map(k=>details(k,r[k])).join('')+
  '<p>분류 입력됨·세무 확인은 위 원장 확인 합계와 별도예요. 아래 버튼은 화면만 다시 읽습니다.</p><button type="button" data-review-refresh>목록 새로 읽기</button></div>';
  host.querySelectorAll('[data-group]').forEach(d=>{if(keep.has(d.dataset.group))d.open=keep.get(d.dataset.group);});
 }

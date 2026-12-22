@@ -188,7 +188,7 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
   const rc=F_.reviewCounts(book);
   const reviewLead='<p class="q-msg">원장 확인 '+rc.action+'건: 미분류 지출 '+rc.expense+' · 입금 용도 '+rc.income+' · 기타 '+rc.other+
     ' / 별도 은행 알림 '+rc.bank+' · 다른 자료 검토 '+rc.extra+'</p><a class="inline-link" href="finance.html?review=1#fin-needs">확인 목록만 열기 (자동수집 없음)</a>';
-  const advice=info.length?'<details><summary>이미 분류된 기록 '+rc.assigned+' · 별도 세무 확인 '+rc.tax+' (원장 확인 건수 제외)</summary>'+info.map(e=>entryRow(e,'')).join('')+'</details>':'';
+  const advice=info.length?'<details><summary>이미 분류된 기록 '+rc.assigned+' · AI 세무 확인 '+rc.tax+' (원장 확인 건수 제외)</summary>'+info.map(e=>entryRow(e,'')).join('')+'</details>':'';
   const cardTools=e=>{
     const action=cardPayments&&F_.cardPaymentAction(e,book);
     if(!action)return '';
