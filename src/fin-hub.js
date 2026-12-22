@@ -311,6 +311,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
       if (!tag) throw Error('충돌 확인을 할 수 없어 저장하지 않았습니다.');
     }
     if (!before) throw Error('거래를 찾지 못했습니다.');
+    if(globalThis.window?.FinCore?.isCardPayment?.(before))throw Error('카드대금 분류를 먼저 되돌려 주세요.');
     const next = transform(before, new Date().toISOString());
     if (test) await req('PUT', path, next);
     else {
@@ -329,6 +330,19 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
     if(purposeConfirmed!==true || typeof id!=='string' || id!==shown?.id ||
        !F.OUT_CATEGORIES.includes(category) || category===F.OWNER_OUT ||
        !canSetOnlyExpenseCategory(shown,book,F)) throw Error('용도가 확인된 미분류 지출만 저장할 수 있어요.');
+    return saveOneChecked(id,shown,original=>{
+      if(!canSetOnlyExpenseCategory(original,book,F))throw Error('거래가 바뀌었어요. 목록을 새로 열어 확인해 주세요.');
+      return {...original,category};
+    });
+  }
+  async function setCardPayment(shown,action,confirmed) {
+    ensureActive();const F=window.FinCore;
+    if(confirmed!==true || !shown || !['mark','undo'].includes(action) || F.cardPaymentAction(shown,book)!==action)
+      throw Error('통장의 실제 카드대금 납부 건을 확인한 뒤 선택해 주세요.');
+    return saveOneChecked(shown.id,shown,original=>F.changeCardPayment(original,book,action));
+  }
+  // Compare the full displayed row, conditionally write one row and verify by readback.
+  async function saveOneChecked(id,shown,transform){
     const path=`${PATHS.entries}/${id}`;
     let original, tag, url;
     if(test) original=await req('GET',path);
@@ -340,9 +354,9 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
       if(!tag || /^W\//i.test(tag) || tag==='*') throw Error('동시 수정 확인을 할 수 없어 저장하지 않았어요.');
     }
     ensureActive();
-    if(!sameFullRow(original,shown) || !canSetOnlyExpenseCategory(original,book,F))
+    if(!sameFullRow(original,shown))
       throw Error('거래가 바뀌었어요. 목록을 새로 열어 확인해 주세요.');
-    const next={...original,category};
+    const next=transform(original);
     if(test) {
       if(!sameFullRow(await req('GET',path),original)) throw Error('거래가 바뀌었어요. 목록을 새로 열어 확인해 주세요.');
       ensureActive();await req('PUT',path,next);
@@ -362,7 +376,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
 
   const api = {
     load,
-    saveOnlyExpenseCategory,
+    saveOnlyExpenseCategory,setCardPayment,
     requestAi(id, note) { return changeEntry(id, (e,now) => requestAi(e,note,'req_'+(globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)),now)); },
     setCategory(id, category) { return changeEntry(id,(e,now) => manualCategory(e,category,now)); },
     undoAi(id) { return changeEntry(id,(e,now) => undoAi(e,now)); },

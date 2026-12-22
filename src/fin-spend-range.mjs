@@ -30,7 +30,7 @@ export function mountSpendingRange(root,{core,getBook,isAllowed}){
   const r=bookSpendingForRange(core,getBook(),request.start,request.end);
   if(!r){output.textContent='기간을 확인해 주세요.';note.textContent='같은 달에서 오늘 이전까지 선택해 주세요.';return;}
   output.textContent=number.format(r.amountKrw)+'원';
-  note.textContent=r.start+'~'+r.end+' (한국시간). 기존 공용 장부 지출 기준 · 사장님 인출·계좌 이동 제외 · 받은 환불 차감. '
+  note.textContent=r.start+'~'+r.end+' (한국시간). 기존 공용 장부 지출 기준 · 사장님 인출·카드대금·계좌 이동 제외 · 받은 환불 차감. '
    +(r.hasAdEntry?'광고비로 분류한 장부 결제 포함. ':'광고비 포함 여부는 미확인. ')
    +(r.ownerMealKrw?'장부상 본인 식비 포함(세무 신고 비용과 다름).':'세무 신고 비용과는 달라요.');
  }

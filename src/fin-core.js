@@ -17,6 +17,36 @@
   const IN_CATEGORIES = ['매출', OWNER_IN, '환불 받음', '기타 수입'];
   const MOVE_CATEGORY = '내 계좌 이동';   // kind 'move': 내 계좌 사이 이동 — 손익 · 돈 흐름 · 확인 필요에서 빼고 계좌별 잔액에만
   const NOT_EXPENSE = new Set([OWNER_OUT]);
+  // A card bill is a real bank debit, not a second purchase. Only a user's
+  // per-entry confirmation creates this marker; vendor names are never rules.
+  const CARD_PAYMENT='카드대금';
+  const bankPaymentRail=e=>e?.kind==='out' && ['토스이체','카뱅이체','하나이체'].includes(e.method) &&
+    accountType(accountOf(e))==='bank' && (!e.account || e.account===METHOD_ACCOUNT[e.method]) &&
+    (!e.bankDirection || e.bankDirection==='출금') && !e.from && !e.to && !e.transferId && !e.refundOf && !e.duplicateOf;
+  function isCardPayment(e){
+    const m=e?.cardSettlement;
+    return bankPaymentRail(e) && e.category===CARD_PAYMENT && m?.version===1 &&
+      typeof m.hadCategory==='boolean' && typeof m.previous==='string' &&
+      (!m.previous || (m.hadCategory && OUT_CATEGORIES.includes(m.previous)));
+  }
+  const isBusinessExpense=e=>e?.kind==='out' && !NOT_EXPENSE.has(e.category) && !isCardPayment(e);
+  function cardPaymentAction(e,book){
+    if(!bankPaymentRail(e) || !/^[A-Za-z0-9_-]{1,100}$/.test(e.id||'') ||
+      !['ok',NEEDS].includes(e.status) || !Number.isSafeInteger(e.amount) || e.amount<=0 ||
+      !validDate(e.date) || pendingTransferIds(book).has(e.id) || e.ai?.status==='pending' ||
+      e.check || e.bankDirection==='입금' || e.source==='sale' ||
+      (e.bankSource && !((e.method==='토스이체'&&e.bankSource==='tossbank')||(e.method==='카뱅이체'&&e.bankSource==='kakaobank'))))return '';
+    if(isCardPayment(e))return 'undo';
+    if(e.cardSettlement!==undefined || (e.category!==undefined && typeof e.category!=='string') ||
+      (e.category && !OUT_CATEGORIES.includes(e.category)))return '';
+    return 'mark';
+  }
+  function changeCardPayment(e,book,action){
+    if(!['mark','undo'].includes(action) || cardPaymentAction(e,book)!==action)throw Error('이 거래는 카드대금으로 변경할 수 없어요.');
+    if(action==='mark')return {...e,category:CARD_PAYMENT,cardSettlement:{version:1,hadCategory:Object.hasOwn(e,'category'),previous:e.category||''}};
+    const next={...e};if(e.cardSettlement.hadCategory)next.category=e.cardSettlement.previous;else delete next.category;
+    delete next.cardSettlement;return next;
+  }
   const EVIDENCE = ['카드', '세금계산서', '현금영수증', '간이영수증', '없음'];
   // 부가세 공제를 셀 수 있는 증빙(일반과세자). 해외 결제 · 간이영수증 · 증빙 없음은 빼고 센다 — 참고용, 신고는 세무 확인.
   const DEDUCTIBLE = new Set(['카드', '세금계산서', '현금영수증']);
@@ -87,7 +117,7 @@
     if (!validDate(x.date)) throw Error('날짜가 이상합니다.');
     if (x.method && !ALL_METHODS.includes(x.method)) throw Error('결제 수단이 목록에 없습니다.');
     const cats = x.kind === 'in' ? IN_CATEGORIES : x.kind === 'move' ? [MOVE_CATEGORY] : OUT_CATEGORIES;
-    if (x.category && !cats.includes(x.category)) throw Error('분류가 목록에 없습니다.');
+    if (x.category && !cats.includes(x.category) && !isCardPayment(x)) throw Error('분류가 목록에 없습니다.');
     if (!EVIDENCE.includes(x.evidence)) throw Error('증빙이 목록에 없습니다.');
     return x;
   }
@@ -119,7 +149,7 @@
   function checkReasons(e) {
     if (!e || e.status === 'void') return [];
     const r = [];
-    if (e.kind !== 'move' && (e.status === NEEDS || !e.category)) r.push('분류');
+    if (!isCardPayment(e) && e.kind !== 'move' && (e.status === NEEDS || !e.category)) r.push('분류');
     if (e.kind === 'out' && !e.method) r.push('수단');
     if (e.ai?.status === 'pending') r.push('AI 대기');
     // A confirmed capital inflow is not a taxable sale or an input-VAT item.
@@ -155,7 +185,7 @@
     const held=pendingTransferIds(book),entries = live(Object.values(book?.entries || {}).filter(e=>!held.has(e?.id)));
     const rows = entries.filter(e => inPeriod(e.date, period, now));
     const outAll = rows.filter(e => e.kind === 'out');
-    const outRows = outAll.filter(e => !NOT_EXPENSE.has(e.category));   // 지출(비용) — 분류 필요 줄도 나간 돈이므로 센다. 사장님 인출은 비용 아님
+    const outRows = outAll.filter(isBusinessExpense);   // 지출(비용) — 분류 필요 줄도 나간 돈이므로 센다. 사장님 인출은 비용 아님
     const s = salesIn(book?.sales, period, now);
     const manualSales = rows.filter(e => e.kind === 'in' && e.category === '매출');
     const salesGross = s.gross + sum(manualSales);
@@ -187,7 +217,7 @@
     const outside = sum(manualSales.filter(e => e.tag === '외주 매출' && !incomeGroupOf(book?.meta, e)));
     return {
       period, sales: ownSales, groups, apartSales, posCash, salesFromChannels: s.gross, orders: s.orders, salesConnected: s.connected,
-      inflow, cashFlow: inflow - outReal, offset, otherIn, ownerOut, outReal,
+      inflow, cashFlow: inflow - outReal, offset, otherIn, ownerOut, outReal, cardPayment:sum(outAll.filter(isCardPayment)),
       // 쿠팡 정산에 남은 돈(이 기간 월렛 매출 − 월렛 차감 − 통장으로 온 돈). 음수면 차감이 이 기간 기록된 월렛 매출보다 큼(통장으로 안 나간 비용)
       walletNet: walletSales + sum(rows.filter(e => isWallet(e) && isRefund(e))) - walletOut - fromWallet,
       ownerIn: sum(rows.filter(e => e.kind === 'in' && e.category === OWNER_IN)),
@@ -210,6 +240,7 @@
       s.posCash ? ` − 포스에 찍은 현금 ${won(s.posCash)}원(통장 밖)` : '',
       s.otherIn ? ` + 매출 외 입금 ${won(s.otherIn)}원` : '',
       s.walletNet < 0 ? ` + 쿠팡 정산 차감 ${won(-s.walletNet)}원(통장으로 안 나감)` : s.walletNet > 0 ? ` − 쿠팡 정산에 남은 돈 ${won(s.walletNet)}원(아직 통장으로 안 옴)` : '',
+      s.cardPayment ? ` − 카드대금 ${won(s.cardPayment)}원(비용 아님)` : '',
       s.ownerOut ? ` − 사장님 인출 ${won(s.ownerOut)}원(지출 아님)` : ''
     ];
     return '매출 − 지출' + parts.join('');
@@ -289,7 +320,7 @@
   // 가맹점 규칙표: [{match:'아이템스카우트', category:'매입 부대비'}] — 글자가 들어 있으면 그 분류. 없으면 ''(분류 필요)
   function classify(vendor, rules) {
     const v = String(vendor || '');
-    for (const r of rules || []) if (r && r.match && v.includes(r.match) && (!r.and || v.includes(r.and))) return r.category;
+    for (const r of rules || []) if (r && r.category!==CARD_PAYMENT && r.match && v.includes(r.match) && (!r.and || v.includes(r.and))) return r.category;
     return '';
   }
 
@@ -512,7 +543,7 @@
     return !!a.time && !!b.time && a.time === b.time;
   }
 
-  const api = { matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
+  const api = { CARD_PAYMENT,isCardPayment,isBusinessExpense,cardPaymentAction,changeCardPayment,matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
     ACCOUNTS, METHOD_ACCOUNT, accountOf, accountType, accountTotals, accountCheck, moneyGlance, ownerMoney, kstDate, uid, toWon, maskCard, validDate, normEntry, validateEntry, summarize, flowNote, checkReasons, defaultEvidence, classify, parseCSV, fromLedgerCSV, inPeriod, draftFromAlert, sameMoment, bankOriginal, bankTransferPairs, bankReview, confirmedBankReview, bankReviewCandidates, transferRowStamp, pendingTransferIds, PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FinCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

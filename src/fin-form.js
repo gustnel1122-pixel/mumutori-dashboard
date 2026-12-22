@@ -2,8 +2,8 @@
 // 칸: 날짜 · 금액 · 수단 · 분류 · 거래처 · 메모 · 부가세 · 증빙 · 영수증 사진(+ 들어온 돈). 저장하면 hub/financeV1/entries 한 줄.
 // '확인 필요' 목록: 분류가 비어 있는 줄(휴대폰 결제 알림이 채운 초안 · AI 기록 포함) — 분류 버튼 한 번으로 저장.
 // 입력 경로(수기 · 알림 · AI)가 달라도 줄 모양은 하나이고 '출처(source)' 칸만 다르다.
-import { shrinkPhoto, canSetOnlyExpenseCategory } from './fin-hub.js?v=manual-category-only-review-20261218';
-import { chooseCategory } from './fin-picker.js?v=manual-category-only-review-20261218';
+import { shrinkPhoto, canSetOnlyExpenseCategory } from './fin-hub.js?v=card-payment-20261222';
+import { chooseCategory, confirmCardPayment } from './fin-picker.js?v=card-payment-20261222';
 import { AI_LABEL, VAT_LABEL } from './fin-classify.js';
 
 const F = () => window.FinCore;
@@ -26,7 +26,7 @@ export function entryRow(e, actions = '') {
   const src = SOURCE(e.source), acct = F().accountOf(e), move = e.kind === 'move';
   const title = move ? `${e.from || acct || '?'} → ${e.to || '받는 통장 확인'}` : (e.vendor || e.category || '분류 필요');
   const where = (acct || e.method || '수단 미기록') + (e.card ? ` · 카드 상품 ${e.card}` : '');
-  const cat = move ? '내 계좌 이동' : (e.category || '분류 필요') + (e.tag ? ' · ' + e.tag : '');
+  const cat = move ? '내 계좌 이동' : F().isCardPayment(e)?'카드대금 · 비용 제외 · 통장 출금 유지':(e.category || '분류 필요') + (e.tag ? ' · ' + e.tag : '');
   return `<div class="q-line${e.status === 'void' ? ' void' : ''}${move ? ' move' : ''}" data-id="${esc(e.id)}"><div><b>${esc(title)}</b><small>${esc(e.date)}${e.time ? ' ' + esc(e.time) : ''} · ${esc(where)} · ${esc(cat)}${src ? ' · ' + esc(src) : ''}</small></div><strong class="amt ${e.kind === 'in' ? 'plus' : move ? 'move' : ''}">${e.kind === 'in' ? '+' : move ? '↔' : '−'}${won(e.amount)}</strong>${actions}</div>`;
 }
 
@@ -169,7 +169,7 @@ function bankReviewRow(review) {
 
 // '확인 필요' 목록 + 장부(최근 기록). needsRoot · recentRoot 중 하나는 비워도 된다.
 // filter: {account, method} — 장부 목록만 거른다(계좌별 '이 계좌 줄 보기'). 반환: 확인 필요 건수.
-export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, filter = {}, chatBox = false, categoryOnly = false }) {
+export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, filter = {}, chatBox = false, categoryOnly = false, cardPayments = categoryOnly }) {
   const F_ = F();
   aiChatOn = chatBox && book?.meta?.aiChat?.on === true;   // 위 채팅창이 있는 화면(PC 재무)에서 켜졌으면 줄마다 'AI에게 물어보기'는 숨김 · 폰 빠른 장부는 그대로
   [needsRoot,recentRoot].forEach(r=>r?.querySelectorAll?.('details.q-ai-editor[data-ai-open]').forEach(d=>{if(d.open)aiOpen.add(d.dataset.aiOpen);else aiOpen.delete(d.dataset.aiOpen);}));   // 지금 화면의 열림 상태를 먼저 기억(확인 필요 n: · 최근 r: 따로)
@@ -184,6 +184,11 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
   const shown = all.filter(e => (!filter.account || (F_.accountOf(e) || '계좌 모름') === filter.account || e.from === filter.account || e.to === filter.account) && (!filter.method || e.method === filter.method));
   // 확인 필요 = 분류 없음 또는 나간 돈의 수단 없음(fin-core checkReasons). 이유마다 고르는 버튼을 단다.
   const needs = all.filter(e => F_.checkReasons(e).length);
+  const cardTools=e=>{
+    const action=cardPayments&&F_.cardPaymentAction(e,book);
+    if(!action)return '';
+    return '<button type="button" class="q-link" data-card-settlement="'+esc(e.id)+'" data-action="'+action+'" aria-haspopup="dialog">'+(action==='mark'?'카드대금으로 분류':'카드대금 분류 되돌리기')+'</button>';
+  };
   if (needsRoot) {
     needsRoot.hidden = !(needs.length + bankReviews.length);
     const rows = needsRoot.querySelector('.f-needs-rows') || needsRoot;
@@ -197,14 +202,14 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
         `<div class="q-fix"><button type="button" class="q-category" data-category-only="${esc(e.id)}" aria-haspopup="dialog">이 거래의 분류만 저장</button></div>` : '';
       const kept = categoryOnly && e.category && e.status===F_.NEEDS ?
         '<small class="q-why">분류는 입력됨 · 기존 확인 상태는 유지 중</small>' : '';
-      return entryRow(e, cat + one + kept + met + chk + aiControl(e,'n:'));
+      return entryRow(e, F_.isCardPayment(e)?cardTools(e):cat + one + kept + met + chk + cardTools(e) + aiControl(e,'n:'));
     }).join('') + bankReviews.map(bankReviewRow).join('');
   }
   if (recentRoot) {
     const toggle = voids ? `<button type="button" class="q-link q-void-toggle" data-togglevoid="1" aria-pressed="${showVoid}">${showVoid ? '취소된 줄 숨기기' : `취소 포함 보기 (${voids})`}</button>` : '';
     const more = shown.length > recentCount ? `<p class="q-more-line">${won(shown.length)}줄 중 ${won(recentCount)}줄 <button type="button" class="q-link" data-more="1">더 보기</button></p>` : '';
     const testNote = book.inboxTestCount ? `<p class="q-msg ok" role="status">알림 연결 시험 ${won(book.inboxTestCount)}건 수신 · 장부 합계에서 제외</p>` : '';
-    recentRoot.innerHTML = (target ? '<p class="q-msg">알림에서 연 기록</p>'+entryRow(target,aiControl(target,'r:')) : targetId?'<p class="q-msg">알림의 기록을 찾지 못했어요. 삭제 여부와 접근 권한을 확인해 주세요.</p>':'') + testNote + (shown.filter(e=>e.id!==targetId).slice(0, recentCount).map(e => entryRow(e, e.status === 'void' ? '<span class="q-void">취소됨</span>' : `${e.kind==='move'?'':`<button type="button" class="q-link" data-pick="${esc(e.id)}" aria-haspopup="dialog">분류 고르기</button>`}<button type="button" class="q-link" data-void="${esc(e.id)}">취소</button>${aiControl(e,'r:')}`)).join('') || `<p class="q-empty">${filter.account || filter.method ? '고른 계좌 · 수단의 줄이 없어요.' : '아직 기록이 없어요. 위에서 첫 줄을 넣어 보세요.'}</p>`) + more + toggle;
+    recentRoot.innerHTML = (target ? '<p class="q-msg">알림에서 연 기록</p>'+entryRow(target,cardTools(target)+(F_.isCardPayment(target)?'':aiControl(target,'r:'))) : targetId?'<p class="q-msg">알림의 기록을 찾지 못했어요. 삭제 여부와 접근 권한을 확인해 주세요.</p>':'') + testNote + (shown.filter(e=>e.id!==targetId).slice(0, recentCount).map(e => entryRow(e, e.status === 'void' ? '<span class="q-void">취소됨</span>' : F_.isCardPayment(e)?cardTools(e):`${cardTools(e)}${e.kind==='move'?'':`<button type="button" class="q-link" data-pick="${esc(e.id)}" aria-haspopup="dialog">분류 고르기</button>`}<button type="button" class="q-link" data-void="${esc(e.id)}">취소</button>${aiControl(e,'r:')}`)).join('') || `<p class="q-empty">${filter.account || filter.method ? '고른 계좌 · 수단의 줄이 없어요.' : '아직 기록이 없어요. 위에서 첫 줄을 넣어 보세요.'}</p>`) + more + toggle;
   }
   if(target&&recentRoot){const row=Array.from(recentRoot.querySelectorAll('[data-id]')).find(n=>n.dataset.id===targetId);if(row){row.classList.add('mmt-notice-target');if(!recentRoot.dataset.focusedNotice){recentRoot.dataset.focusedNotice=targetId;row.tabIndex=-1;requestAnimationFrame(()=>{row.focus({preventScroll:true});row.scrollIntoView({block:'center'});});}}}
   return needs.length + bankReviews.length;
@@ -307,12 +312,21 @@ export function glanceView(book, now = new Date()) {
 }
 
 // 목록 버튼(분류 정하기 · 취소 · 취소 포함 보기 · 확인함 · 더 보기)을 한 곳에서 처리. onError(msg), onRedraw() — 목록을 다시 그리는 화면 함수, onMore() — 더 보기
-export function bindListActions(root, { store, book, onError, onRedraw, onMore, canCategoryOnly }) {
+export function bindListActions(root, { store, book, onError, onRedraw, onMore, canCategoryOnly, canCardPayment=canCategoryOnly }) {
   root.addEventListener('input', ev=>{if(ev.target.dataset.aiNote) aiDrafts.set(ev.target.dataset.aiNote,ev.target.value);});
   root.addEventListener('toggle', ev=>{const d=ev.target;if(!d?.matches?.('details.q-ai-editor'))return;const id=d.dataset.aiOpen;if(!id)return;if(d.open)aiOpen.add(id);else aiOpen.delete(id);}, true);
   root.addEventListener('click', async ev => {
     const t = ev.target.closest('button'); if (!t) return;
     try {
+      if(t.dataset.cardSettlement){
+        const id=t.dataset.cardSettlement,action=t.dataset.action,s=store(),row=book().entries[id];
+        if(!s || !canCardPayment?.() || F().cardPaymentAction(row,book())!==action)throw Error('거래가 바뀌었어요. 다시 확인해 주세요.');
+        const shown=JSON.parse(JSON.stringify(row));
+        confirmCardPayment({row:shown,action,onSave:async()=>{
+          if(s!==store() || !canCardPayment())throw Error('계정이 바뀌어 저장하지 않았어요.');
+          await s.setCardPayment(shown,action,true);onRedraw?.();
+        }});return;
+      }
       if (t.dataset.categoryOnly) {
         const currentStore=store(), id=t.dataset.categoryOnly, row=book().entries[id];
         if(!canCategoryOnly?.() || !currentStore || !canSetOnlyExpenseCategory(row,book(),F()))

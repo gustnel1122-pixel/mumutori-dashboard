@@ -1,4 +1,4 @@
-import {bookSpendingForRange} from './fin-spend-range.mjs?v=period-read-20261217';
+import {bookSpendingForRange} from './fin-spend-range.mjs?v=card-payment-20261222';
 const won=new Intl.NumberFormat('ko-KR');
 const pct=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1});
 const CHECK=['분류 미확인','개인성 확인','그 밖에 확인 필요'];
@@ -42,6 +42,7 @@ export function spendingBreakdown(core,book,start,end,now=new Date(),{includePay
   considered++;
   if(row.kind==='move'){excluded.moves++;continue;}
   if(row.kind==='out'&&row.category===core.OWNER_OUT){excluded.owner++;continue;}
+  if(core.isCardPayment(row)){excluded.cardPayment=(excluded.cardPayment||0)+1;continue;}
   const value=Number(row.amount)||0;
   if(row.kind==='in'&&row.category==='환불 받음'){refund.amount+=value;refund.count++;continue;}
   if(row.kind!=='out')continue;
@@ -199,7 +200,7 @@ function createSpendingView(container,readOnly,isAllowed){
 
  const math=$('dl','fin-structure-math'),pending=$('p','fin-structure-quiet');
  const disclosure=$('details','fin-structure-details fin-structure-proof',$('summary','','순지출 계산 보기'),math,
-  $('p','fin-structure-quiet','사장님 인출·계좌 이동·확인 전 이체는 제외. 받은 환불은 받은 기간에서 뺐고 임의로 항목에 배분하지 않았어요. 신고용 비용과 다릅니다.'),pending);
+  $('p','fin-structure-quiet','사장님 인출·카드대금·계좌 이동·확인 전 이체는 제외. 받은 환불은 받은 기간에서 뺐고 임의로 항목에 배분하지 않았어요. 신고용 비용과 다릅니다.'),pending);
 
  function scrub(){
   unclassifiedRows=[];unclassifiedCount=0;

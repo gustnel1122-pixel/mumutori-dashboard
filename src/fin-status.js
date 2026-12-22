@@ -16,7 +16,7 @@
     const held = F.pendingTransferIds(book);
     return Object.values(book?.entries || {}).filter(e => e && e.status !== 'void' && !held.has(e.id));
   }
-  const isCost = e => e.kind === 'out' && e.category !== F.OWNER_OUT;
+  const isCost = F.isBusinessExpense;
 
   // 결제 취소 · 환불 입금: 지출에서 빼는 셈은 요약(summarize)에서, 여기서는 부가세 '환불 받음 ÷ 11'에만 쓴다.
   const isRefund = e => e.kind === 'in' && e.category === '환불 받음';
@@ -127,7 +127,7 @@
       + (names.length ? table('', names.map(n => `<tr><th scope="row">올해 ${esc(n)} 수입<small>위 누적 매출과 따로</small></th>${cell(y.groups[n] || 0)}</tr>`).join(''), 'fs-vat') : '');
     const missing = s.missing.length ? `<div class="fs-missing"><b>아직 빠진 자료 ${s.missing.length}개</b><ul>${s.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
     return `<section class="fin-status-box" aria-label="재무 현황"><h3>재무 현황 <small>${esc(s.asOf)} 장부 기준 · 내 계좌 이동은 뺌</small></h3>${months}`
-      + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이고, 매장 현금(포스에 찍은 것 · 안 찍은 것)도 더했어요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사업 지출은 환불 받음을 받은 달에서 뺀 값이고, 지출 위 5개는 빼기 전이에요. 사장님 인출은 지출이 아니에요.${names.length ? ` ${names.map(n => `${esc(n)} 수입`).join(' · ')}은 매출 · 남은 돈에 넣지 않고 따로 보여요(부가세 미리 보기에는 들어 있어요).` : ''}</small>${tops}`
+      + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이고, 매장 현금(포스에 찍은 것 · 안 찍은 것)도 더했어요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사업 지출은 환불 받음을 받은 달에서 뺀 값이고, 지출 위 5개는 빼기 전이에요. 사장님 인출과 카드대금 납부는 사업 지출에서 제외해요.${names.length ? ` ${names.map(n => `${esc(n)} 수입`).join(' · ')}은 매출 · 남은 돈에 넣지 않고 따로 보여요(부가세 미리 보기에는 들어 있어요).` : ''}</small>${tops}`
       + `<h4>부가세 미리 보기 <small>일반과세자 ${v.name}(${Number(v.from.slice(5, 7))}~${Number(v.to.slice(5, 7))}월)${s.inputsAsOf ? ` · 판매 총액 ${esc(s.inputsAsOf)} 기준` : ''}</small></h4>${vat}`
       + `<h4>소득 현황 <small>${y.year}년 · 종합소득 참고용${y.first ? ` · ${mm(y.first)}부터 장부에 있는 것` : ''}${y.outsideSales ? ` · 외주 ${won(y.outsideSales)} 포함` : ''}</small></h4>${income}${missing}</section>`;
   }

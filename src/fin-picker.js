@@ -25,3 +25,21 @@ export function chooseCategory({categories,value='',vendor='',onSelect,categoryO
   document.body.append(d);d.showModal();d.querySelector(`[aria-pressed="true"]`)?.focus();
   return d;
 }
+
+// Purpose-specific modal: no automatic merchant rules and no other editable fields.
+export function confirmCardPayment({row,action,onSave}) {
+  const undo=action==='undo', d=document.createElement('dialog'), from=document.activeElement;
+  d.className='fin-category-sheet fin-scope';d.setAttribute('aria-labelledby','settlement-title');
+  const title=undo?'카드대금 분류 되돌리기':'카드대금 납부 확인';
+  const when=[row.date,row.time,row.method,row.vendor].filter(Boolean).join(' · ');
+  d.innerHTML=`<header><div><h2 id="settlement-title">${title}</h2><p>${undo?'이전 분류로 복원하고 그 기준으로 합계를 다시 계산해요.':'이미 기록된 카드 구매와 중복되지 않도록 사업 지출과 부가세 계산에서 제외해요.'}</p></div></header>
+    <p>${esc(when)} · <strong>${esc(Number(row.amount).toLocaleString('ko-KR'))}원</strong></p>
+    <p>실제 통장 출금과 카드 구매 내역은 그대로 남아요.</p>
+    <div class="fin-category-options"><button type="button" data-no>취소</button><button type="button" data-yes>${undo?'이전 분류로 복원':'카드대금이 맞아요 · 저장'}</button></div><p role="alert"></p>`;
+  d.addEventListener('close',()=>{d.remove();if(from?.isConnected)from.focus();});
+  const no=d.querySelector('[data-no]'),yes=d.querySelector('[data-yes]');
+  no.onclick=()=>d.close();yes.onclick=async()=>{yes.disabled=no.disabled=true;
+    try{await onSave();d.close();}catch(e){d.querySelector('[role=alert]').textContent=e.message;no.disabled=false;}
+  };
+  document.body.append(d);d.showModal();no.focus();
+}
