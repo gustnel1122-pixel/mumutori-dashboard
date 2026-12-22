@@ -311,6 +311,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
       if (!tag) throw Error('충돌 확인을 할 수 없어 저장하지 않았습니다.');
     }
     if (!before) throw Error('거래를 찾지 못했습니다.');
+    if(before.importCharges!==undefined)throw Error('통관 명세를 먼저 되돌려 주세요.');
     if(globalThis.window?.FinCore?.isCardPayment?.(before))throw Error('카드대금 분류를 먼저 되돌려 주세요.');
     const next = transform(before, new Date().toISOString());
     if (test) await req('PUT', path, next);
@@ -338,9 +339,14 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
   function canReviewPurpose(e){
     const F=window.FinCore;
     return e && /^[A-Za-z0-9_-]{1,100}$/.test(e.id||'') && ['expense','income'].includes(F.reviewGroup(e)) &&
-      ['ok',F.NEEDS].includes(e.status) && !e.category && !e.check && !e.ai && !e.cardSettlement && !e.transferId && !e.from && !e.to &&
+      ['ok',F.NEEDS].includes(e.status) && !e.category && !e.check && !e.ai && e.importCharges===undefined && !e.cardSettlement && !e.transferId && !e.from && !e.to &&
       !e.duplicateOf && !e.refundOf && !e.receiptVerified && !e.vatAmount && !F.pendingTransferIds(book).has(e.id) &&
       (!e.vatTreatment||e.vatTreatment==='review') && Number.isSafeInteger(e.amount) && e.amount>0 && F.validDate(e.date);
+  }
+  async function setImportCharges(shown,action,parts,confirmed){
+    ensureActive();const F=window.FinCore;
+    if(confirmed!==true || !F.importChargeAction(shown,book))throw Error('증빙과 원본 출금을 대조해 주세요.');
+    return saveOneChecked(shown.id,shown,e=>F.changeImportCharges(e,book,action,parts));
   }
   async function setReviewedPurpose(shown,category,confirmed){
     ensureActive();const F=window.FinCore,allowed=shown?.kind==='in'?F.IN_CATEGORIES:F.OUT_CATEGORIES;
@@ -393,7 +399,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
 
   const api = {
     load,
-    saveOnlyExpenseCategory,setCardPayment,canReviewPurpose,setReviewedPurpose,
+    saveOnlyExpenseCategory,setCardPayment,canReviewPurpose,setReviewedPurpose,setImportCharges,
     requestAi(id, note) { return changeEntry(id, (e,now) => requestAi(e,note,'req_'+(globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)),now)); },
     setCategory(id, category) { return changeEntry(id,(e,now) => manualCategory(e,category,now)); },
     undoAi(id) { return changeEntry(id,(e,now) => undoAi(e,now)); },
@@ -657,6 +663,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
       if(test)before=await req('GET',path);
       else{url=await dbUrl(`${root}/${path}`);const r=await fetch(url,{cache:'no-store',headers:{'X-Firebase-ETag':'true'}});if(!r.ok)throw Error('거래를 다시 읽지 못했습니다.');tag=r.headers.get('ETag');if(!tag)throw Error('동시 수정 확인이 필요합니다.');before=await r.json();}
       if(!before)throw Error('거래를 찾지 못했습니다.');
+      if(before.importCharges!==undefined)throw Error('통관 명세를 먼저 되돌려 주세요.');
       if(before.status==='void'){
         if(fields?.status==='void'&&Object.keys(fields).length===1){book.entries[id]=before;emit();return before;}
         throw Error('취소된 기록은 수정할 수 없습니다.');

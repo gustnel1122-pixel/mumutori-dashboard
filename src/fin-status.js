@@ -77,14 +77,14 @@
 
     const extra = Object.values(input.extraInputVat || {}).filter(x => x && inside(x.date));
     const skip = new Set(extra.flatMap(x => x.entryIds || []));
-    const proof = rows.filter(e => isCost(e) && PROOF.has(e.evidence) && !NOT_DEDUCTIBLE_CATEGORY.has(e.category)
+    const proof = rows.filter(e => isCost(e) && !F.importChargeParts(e) && PROOF.has(e.evidence) && !NOT_DEDUCTIBLE_CATEGORY.has(e.category)
       && e.vatTreatment !== 'nondeductible' && !skip.has(e.id));
     const buys = [{ label: '카드 · 세금계산서 · 현금영수증 지출 ÷ 11', vat: vatOf(sum(proof)), from: `장부 ${proof.length}건` },
       ...extra.map(x => ({ label: x.label, vat: Number(x.vat) || 0, from: '따로 확인한 세액' }))];
     const refunds = rows.filter(isRefund);
     if (refunds.length) buys.push({ label: '환불 받음 ÷ 11 (빼기)', vat: -vatOf(sum(refunds)), from: `장부 ${refunds.length}건` });
     const inVat = sum(buys, x => x.vat);
-    return { ...p, connected: !!input.gross, sales, salesGross: sum(sales, x => x.gross), salesVat: outSalesVat, buys, buyVat: inVat, due_amount: outSalesVat - inVat };
+    return { ...p, connected: !!input.gross, importVatReview:sum(rows.filter(e=>isCost(e)),e=>F.importChargeParts(e)?.importVat||0), sales, salesGross: sum(sales, x => x.gross), salesVat: outSalesVat, buys, buyVat: inVat, due_amount: outSalesVat - inVat };
   }
   function yearIncome(book, now) {
     const year = F.kstDate(now).slice(0, 4);
@@ -128,7 +128,7 @@
     const missing = s.missing.length ? `<div class="fs-missing"><b>아직 빠진 자료 ${s.missing.length}개</b><ul>${s.missing.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
     return `<section class="fin-status-box" aria-label="재무 현황"><h3>재무 현황 <small>${esc(s.asOf)} 장부 기준 · 내 계좌 이동은 뺌</small></h3>${months}`
       + `<small>달 매출은 통장에 들어온 돈(수수료 뺀 금액)과 들어온 날 기준이고, 매장 현금(포스에 찍은 것 · 안 찍은 것)도 더했어요. 남은 돈 = 매출 − 사업 지출(상품 매입 포함). 사업 지출은 환불 받음을 받은 달에서 뺀 값이고, 지출 위 5개는 빼기 전이에요. 사장님 인출과 카드대금 납부는 사업 지출에서 제외해요.${names.length ? ` ${names.map(n => `${esc(n)} 수입`).join(' · ')}은 매출 · 남은 돈에 넣지 않고 따로 보여요(부가세 미리 보기에는 들어 있어요).` : ''}</small>${tops}`
-      + `<h4>부가세 미리 보기 <small>일반과세자 ${v.name}(${Number(v.from.slice(5, 7))}~${Number(v.to.slice(5, 7))}월)${s.inputsAsOf ? ` · 판매 총액 ${esc(s.inputsAsOf)} 기준` : ''}</small></h4>${vat}`
+      + `<h4>부가세 미리 보기 <small>일반과세자 ${v.name}(${Number(v.from.slice(5, 7))}~${Number(v.to.slice(5, 7))}월)${s.inputsAsOf ? ` · 판매 총액 ${esc(s.inputsAsOf)} 기준` : ''}</small></h4>${vat}${v.importVatReview?`<p>수입부가세 별도 검토 ${won(v.importVatReview)} · 위 매입세액에 포함하지 않았어요. 수입세금계산서 확인 전 공제 미확정입니다.</p>`:''}`
       + `<h4>소득 현황 <small>${y.year}년 · 종합소득 참고용${y.first ? ` · ${mm(y.first)}부터 장부에 있는 것` : ''}${y.outsideSales ? ` · 외주 ${won(y.outsideSales)} 포함` : ''}</small></h4>${income}${missing}</section>`;
   }
 

@@ -43,7 +43,7 @@ export function spendingBreakdown(core,book,start,end,now=new Date(),{includePay
   if(row.kind==='move'){excluded.moves++;continue;}
   if(row.kind==='out'&&row.category===core.OWNER_OUT){excluded.owner++;continue;}
   if(core.isCardPayment(row)){excluded.cardPayment=(excluded.cardPayment||0)+1;continue;}
-  const value=Number(row.amount)||0;
+  const value=Number(row.kind==='out'?core.expenseAmount(row):row.amount)||0;
   if(row.kind==='in'&&row.category==='환불 받음'){refund.amount+=value;refund.count++;continue;}
   if(row.kind!=='out')continue;
   const categoryReason=!row.category?'missing':!known.has(row.category)?'unrecognized':null;

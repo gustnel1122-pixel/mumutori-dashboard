@@ -29,6 +29,40 @@
       typeof m.hadCategory==='boolean' && typeof m.previous==='string' &&
       (!m.previous || (m.hadCategory && OUT_CATEGORIES.includes(m.previous)));
   }
+  // An import payment is a single cash movement. Separate its reviewed, unclaimed
+  // import VAT from management cost without editing the bank amount or tax evidence.
+  const importNumbers=(m,total)=>m && [m.duty,m.warehouse,m.importVat,total].every(n=>Number.isSafeInteger(n)&&n>=0) &&
+    m.duty+m.warehouse>0 && m.importVat>0 && m.duty+m.warehouse+m.importVat===total;
+  function importChargeParts(e){
+    const m=e?.importCharges;
+    if(!bankPaymentRail(e)||!(/^[A-Za-z0-9_-]{1,100}$/).test(e.id||'')||!validDate(e.date)||
+      !(e.bankSource==='tossbank'&&e.method==='토스이체'||e.bankSource==='kakaobank'&&e.method==='카뱅이체')||
+      e.cardSettlement!==undefined||e.category!=='매입 부대비'||m?.version!==1||
+      typeof m.hadCategory!=='boolean'||m.previous!==''||m.taxState!=='unverified'||
+      !importNumbers(m,e.amount))return null;
+    return {duty:m.duty,warehouse:m.warehouse,importVat:m.importVat,cost:m.duty+m.warehouse};
+  }
+  const expenseAmount=e=>importChargeParts(e)?.cost??e.amount;
+  function importChargeAction(e,book){
+    if(!bankPaymentRail(e)||!['tossbank','kakaobank'].includes(e.bankSource)||!e.id||!['ok',NEEDS].includes(e.status)||
+      !validDate(e.date)||!Number.isSafeInteger(e.amount)||e.amount<=0||e.cardSettlement!==undefined||e.check||e.ai||
+      e.vatAmount||e.receiptVerified||e.vatTreatment&&e.vatTreatment!=='review'||pendingTransferIds(book).has(e.id))return '';
+    if(!/^[A-Za-z0-9_-]{1,100}$/.test(e.id) || !(e.method==='토스이체'&&e.bankSource==='tossbank'||e.method==='카뱅이체'&&e.bankSource==='kakaobank'))return '';
+    if(importChargeParts(e))return 'edit';
+    if(e.importCharges!==undefined || (e.category!==undefined&&e.category!=='') || e.status!==NEEDS)return '';
+    return 'set';
+  }
+  function changeImportCharges(e,book,action,parts){
+    const allowed=importChargeAction(e,book);
+    if(!allowed||!(allowed===action||allowed==='edit'&&action==='undo'))throw Error('이 출금에 통관 명세를 적용할 수 없어요.');
+    if(action==='undo'){
+      const next={...e};if(e.importCharges.hadCategory)next.category=e.importCharges.previous;else delete next.category;
+      delete next.importCharges;return next;
+    }
+    if(!importNumbers(parts,e.amount))throw Error('관세·창고료·수입부가세를 원 단위로 입력하고 원본 출금과 맞춰 주세요.');
+    return {...e,category:'매입 부대비',importCharges:{version:1,hadCategory:action==='edit'?e.importCharges.hadCategory:Object.hasOwn(e,'category'),
+      previous:'',duty:parts.duty,warehouse:parts.warehouse,importVat:parts.importVat,taxState:'unverified'}};
+  }
   // One primary action per original row; advisory workflow state is not a missing purpose.
   function reviewGroup(e) {
     if(!e || e.status==='void' || e.kind==='move' || isCardPayment(e))return '';
@@ -48,7 +82,7 @@
   }
   const isBusinessExpense=e=>e?.kind==='out' && !NOT_EXPENSE.has(e.category) && !isCardPayment(e);
   function cardPaymentAction(e,book){
-    if(!bankPaymentRail(e) || !/^[A-Za-z0-9_-]{1,100}$/.test(e.id||'') ||
+    if(e?.importCharges!==undefined || !bankPaymentRail(e) || !/^[A-Za-z0-9_-]{1,100}$/.test(e.id||'') ||
       !['ok',NEEDS].includes(e.status) || !Number.isSafeInteger(e.amount) || e.amount<=0 ||
       !validDate(e.date) || pendingTransferIds(book).has(e.id) || e.ai?.status==='pending' ||
       e.check || e.bankDirection==='입금' || e.source==='sale' ||
@@ -209,7 +243,8 @@
     // 결제 취소 · 환불 받은 돈은 받은 기간의 지출에서 뺀다(사장님 12/8 · 12/9) — 맨 위 · 홈 · 빠른 기록 · 재무 현황이 모두 이 값.
     const isRefund = e => e.kind === 'in' && e.category === '환불 받음';
     const refund = sum(rows.filter(isRefund));
-    const spend = sum(outRows) - refund;
+    const importVatReview=sum(outRows,e=>importChargeParts(e)?.importVat||0);
+    const spend = sum(outRows,expenseAmount) - refund;
     const apart = manualSales.map(e => [incomeGroupOf(book?.meta, e), e]).filter(([g]) => g);
     const groups = apart.reduce((acc, [g, e]) => ({ ...acc, [g]: (acc[g] || 0) + (Number(e.amount) || 0) }), {});
     const apartSales = sum(apart.map(([, e]) => e));
@@ -217,7 +252,7 @@
     const posCash = period === 'month' ? Number(book?.meta?.statusInputs?.posCash?.[kstDate(now).slice(0, 7)]) || 0 : 0;
     const ownSales = salesGross - apartSales + posCash;
     // Only verified tax amounts count. Card notifications alone do not establish VAT deductibility.
-    const deductibleVat = sum(outRows.filter(e => e.vatTreatment === 'deductible' && e.receiptVerified === true && DEDUCTIBLE.has(e.evidence) && ![OWNER_MEAL, OWNER_OUT, '접대(업무추진비)'].includes(e.category) && Number.isFinite(e.vatAmount) && e.vatAmount > 0 && e.vatAmount <= e.amount / 10), e => e.vatAmount);
+    const deductibleVat = sum(outRows.filter(e => !importChargeParts(e) && e.vatTreatment === 'deductible' && e.receiptVerified === true && DEDUCTIBLE.has(e.evidence) && ![OWNER_MEAL, OWNER_OUT, '접대(업무추진비)'].includes(e.category) && Number.isFinite(e.vatAmount) && e.vatAmount > 0 && e.vatAmount <= e.amount / 10), e => e.vatAmount);
     const vatReview = outRows.filter(e => !e.vatTreatment || e.vatTreatment === 'review').length;
     const vat = Math.round(salesGross / 11) - deductibleVat;
     // 돈 흐름은 실제 통장 · 카드 · 현금 기준: 쿠팡 정산(월렛) 안의 매출 · 차감은 빼고, 월렛에서 통장으로 온 돈(이동)만 들어온 돈에 넣는다.
@@ -240,11 +275,11 @@
       ownerIn: sum(rows.filter(e => e.kind === 'in' && e.category === OWNER_IN)),
       outsideSales: outside,   // 매출 중 외주 매출(무무토리 상품 손익과 따로 · 세무 확인)
       stockBuy: sum(outRows.filter(e => e.category === '매입')),   // 상품 매입(재고로 남는 돈)
-      spend, refund, fee: s.fee, feeKnown: s.feeKnown,
+      spend, refund, importVatReview, fee: s.fee, feeKnown: s.feeKnown,
       net: ownSales - s.fee - spend,            // 남는 돈(추정): 매출 − 채널 수수료(알려진 만큼) − 지출
       vat, vatSales: Math.round(salesGross / 11), vatDeductible: deductibleVat, vatReview,
       needs: reviewCounts(book).action,
-      byCategory: OUT_CATEGORIES.filter(c => !NOT_EXPENSE.has(c)).map(c => ({ category: c, amount: sum(outRows.filter(e => e.category === c)) })).filter(r => r.amount),
+      byCategory: OUT_CATEGORIES.filter(c => !NOT_EXPENSE.has(c)).map(c => ({ category: c, amount: sum(outRows.filter(e => e.category === c),expenseAmount) })).filter(r => r.amount),
       ownerMeal: sum(outRows.filter(e => e.category === OWNER_MEAL)),   // 지출에 들어 있음 — 신고 때 거를 후보(세무 확인)
       count: rows.length
     };
@@ -257,6 +292,7 @@
       s.posCash ? ` − 포스에 찍은 현금 ${won(s.posCash)}원(통장 밖)` : '',
       s.otherIn ? ` + 매출 외 입금 ${won(s.otherIn)}원` : '',
       s.walletNet < 0 ? ` + 쿠팡 정산 차감 ${won(-s.walletNet)}원(통장으로 안 나감)` : s.walletNet > 0 ? ` − 쿠팡 정산에 남은 돈 ${won(s.walletNet)}원(아직 통장으로 안 옴)` : '',
+      s.importVatReview ? ` − 수입부가세 증빙 검토 ${won(s.importVatReview)}원(비용과 별도)` : '',
       s.cardPayment ? ` − 카드대금 ${won(s.cardPayment)}원(비용 아님)` : '',
       s.ownerOut ? ` − 사장님 인출 ${won(s.ownerOut)}원(지출 아님)` : ''
     ];
@@ -560,7 +596,7 @@
     return !!a.time && !!b.time && a.time === b.time;
   }
 
-  const api = { reviewGroup,reviewCounts,CARD_PAYMENT,isCardPayment,isBusinessExpense,cardPaymentAction,changeCardPayment,matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
+  const api = { importChargeParts,expenseAmount,importChargeAction,changeImportCharges,reviewGroup,reviewCounts,CARD_PAYMENT,isCardPayment,isBusinessExpense,cardPaymentAction,changeCardPayment,matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
     ACCOUNTS, METHOD_ACCOUNT, accountOf, accountType, accountTotals, accountCheck, moneyGlance, ownerMoney, kstDate, uid, toWon, maskCard, validDate, normEntry, validateEntry, summarize, flowNote, checkReasons, defaultEvidence, classify, parseCSV, fromLedgerCSV, inPeriod, draftFromAlert, sameMoment, bankOriginal, bankTransferPairs, bankReview, confirmedBankReview, bankReviewCandidates, transferRowStamp, pendingTransferIds, PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FinCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

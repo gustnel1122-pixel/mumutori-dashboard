@@ -1,12 +1,12 @@
-import {mountSpendingStructure} from './fin-spend-structure.mjs?v=review-queue-20261222';
-import {mountSpendingRange} from './fin-spend-range.mjs?v=review-queue-20261222';
+import {mountSpendingStructure} from './fin-spend-structure.mjs?v=import-parts-20261222';
+import {mountSpendingRange} from './fin-spend-range.mjs?v=import-parts-20261222';
 import {createFinSession} from './fin-session.js?v=access20261028';
 import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // PC 재무 화면(finance.html) 맨 위 '수기 입력 · 확인 필요' 패널 — 휴대폰 화면(quick.html)과 같은 부품(fin-form) · 같은 공용 장부(hub/financeV1).
 // ERP 화면은 이 PC 저장(localStorage)으로 그려지고 자주 다시 그려지므로, 패널 자리(#fin-hub-panel)가 새로 생길 때마다 다시 붙인다(장부 연결은 하나로 유지).
 import { onAuth, signIn } from './fbauth.js?v=access20261028';
-import { openFinStore } from './fin-hub.js?v=review-queue-20261222';
-import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=review-queue-20261222';
+import { openFinStore } from './fin-hub.js?v=import-parts-20261222';
+import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=import-parts-20261222';
 
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
 let activeUid='',reviewUI=null,spendingRange=null,spendingStructure=null;
@@ -73,6 +73,7 @@ function drawSummary(needs) {
       + Object.entries(s.groups).map(([name, v]) => ` · ${name} 수입 ${won(v)}원 따로(매출에 안 넣음)`).join('')) +
     metric('이번 달 지출', s.spend, (s.byCategory.slice(0, 3).map(r => r.category).join(' · ') || '기록 없음')
       + (s.refund ? ` · 환불 받음 ${won(s.refund)}원 뺌` : '')
+      + (s.importVatReview ? ` · 수입부가세 ${won(s.importVatReview)}원 별도(공제 미확정)` : '')
       + (s.cardPayment ? ` · 카드대금 ${won(s.cardPayment)}원 비용 제외` : '')
       + (s.ownerMeal ? ` · 식비(본인) ${won(s.ownerMeal)}원 포함 — 신고 때 세무 확인` : '')) +   // 대표 본인 식사는 경비 인정이 안 될 수 있어 따로 보인다
     moneyCard(s) +

@@ -2,8 +2,8 @@
 // 칸: 날짜 · 금액 · 수단 · 분류 · 거래처 · 메모 · 부가세 · 증빙 · 영수증 사진(+ 들어온 돈). 저장하면 hub/financeV1/entries 한 줄.
 // '확인 필요' 목록: 분류가 비어 있는 줄(휴대폰 결제 알림이 채운 초안 · AI 기록 포함) — 분류 버튼 한 번으로 저장.
 // 입력 경로(수기 · 알림 · AI)가 달라도 줄 모양은 하나이고 '출처(source)' 칸만 다르다.
-import { shrinkPhoto, canSetOnlyExpenseCategory } from './fin-hub.js?v=review-queue-20261222';
-import { chooseCategory, confirmCardPayment } from './fin-picker.js?v=review-queue-20261222';
+import { shrinkPhoto, canSetOnlyExpenseCategory } from './fin-hub.js?v=import-parts-20261222';
+import { chooseCategory, confirmCardPayment } from './fin-picker.js?v=import-parts-20261222';
 import { AI_LABEL, VAT_LABEL } from './fin-classify.js';
 
 const F = () => window.FinCore;
@@ -26,7 +26,8 @@ export function entryRow(e, actions = '') {
   const src = SOURCE(e.source), acct = F().accountOf(e), move = e.kind === 'move';
   const title = move ? `${e.from || acct || '?'} → ${e.to || '받는 통장 확인'}` : (e.vendor || e.category || '분류 필요');
   const where = (acct || e.method || '수단 미기록') + (e.card ? ` · 카드 상품 ${e.card}` : '');
-  const cat = move ? '내 계좌 이동' : F().isCardPayment(e)?'카드대금 · 비용 제외 · 통장 출금 유지':(e.category || '분류 필요') + (e.tag ? ' · ' + e.tag : '');
+  const parts=F().importChargeParts(e);
+  const cat = parts?'매입 부대비: 관세 '+won(parts.duty)+'원 + 창고료 '+won(parts.warehouse)+'원 · 수입부가세 '+won(parts.importVat)+'원 별도(공제 미확정)':move ? '내 계좌 이동' : F().isCardPayment(e)?'카드대금 · 비용 제외 · 통장 출금 유지':(e.category || '분류 필요') + (e.tag ? ' · ' + e.tag : '');
   return `<div class="q-line${e.status === 'void' ? ' void' : ''}${move ? ' move' : ''}" data-id="${esc(e.id)}"><div><b>${esc(title)}</b><small>${esc(e.date)}${e.time ? ' ' + esc(e.time) : ''} · ${esc(where)} · ${esc(cat)}${src ? ' · ' + esc(src) : ''}</small></div><strong class="amt ${e.kind === 'in' ? 'plus' : move ? 'move' : ''}">${e.kind === 'in' ? '+' : move ? '↔' : '−'}${won(e.amount)}</strong>${actions}</div>`;
 }
 
@@ -214,7 +215,7 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
     const toggle = voids ? `<button type="button" class="q-link q-void-toggle" data-togglevoid="1" aria-pressed="${showVoid}">${showVoid ? '취소된 줄 숨기기' : `취소 포함 보기 (${voids})`}</button>` : '';
     const more = shown.length > recentCount ? `<p class="q-more-line">${won(shown.length)}줄 중 ${won(recentCount)}줄 <button type="button" class="q-link" data-more="1">더 보기</button></p>` : '';
     const testNote = book.inboxTestCount ? `<p class="q-msg ok" role="status">알림 연결 시험 ${won(book.inboxTestCount)}건 수신 · 장부 합계에서 제외</p>` : '';
-    recentRoot.innerHTML = (target ? '<p class="q-msg">알림에서 연 기록</p>'+entryRow(target,cardTools(target)+(F_.isCardPayment(target)?'':aiControl(target,'r:'))) : targetId?'<p class="q-msg">알림의 기록을 찾지 못했어요. 삭제 여부와 접근 권한을 확인해 주세요.</p>':'') + testNote + (shown.filter(e=>e.id!==targetId).slice(0, recentCount).map(e => entryRow(e, e.status === 'void' ? '<span class="q-void">취소됨</span>' : F_.isCardPayment(e)?cardTools(e):`${cardTools(e)}${e.kind==='move'?'':`<button type="button" class="q-link" data-pick="${esc(e.id)}" aria-haspopup="dialog">분류 고르기</button>`}<button type="button" class="q-link" data-void="${esc(e.id)}">취소</button>${aiControl(e,'r:')}`)).join('') || `<p class="q-empty">${filter.account || filter.method ? '고른 계좌 · 수단의 줄이 없어요.' : '아직 기록이 없어요. 위에서 첫 줄을 넣어 보세요.'}</p>`) + more + toggle;
+    recentRoot.innerHTML = (target ? '<p class="q-msg">알림에서 연 기록</p>'+entryRow(target,F_.importChargeParts(target)?'<a class="q-link" href="finance.html?review=1#fin-needs">통관 명세 보기·수정</a>':cardTools(target)+(F_.isCardPayment(target)?'':aiControl(target,'r:'))) : targetId?'<p class="q-msg">알림의 기록을 찾지 못했어요. 삭제 여부와 접근 권한을 확인해 주세요.</p>':'') + testNote + (shown.filter(e=>e.id!==targetId).slice(0, recentCount).map(e => entryRow(e, F_.importChargeParts(e)?'<a class="q-link" href="finance.html?review=1#fin-needs">통관 명세 보기·수정</a>':e.status === 'void' ? '<span class="q-void">취소됨</span>' : F_.isCardPayment(e)?cardTools(e):`${cardTools(e)}${e.kind==='move'?'':`<button type="button" class="q-link" data-pick="${esc(e.id)}" aria-haspopup="dialog">분류 고르기</button>`}<button type="button" class="q-link" data-void="${esc(e.id)}">취소</button>${aiControl(e,'r:')}`)).join('') || `<p class="q-empty">${filter.account || filter.method ? '고른 계좌 · 수단의 줄이 없어요.' : '아직 기록이 없어요. 위에서 첫 줄을 넣어 보세요.'}</p>`) + more + toggle;
   }
   if(target&&recentRoot){const row=Array.from(recentRoot.querySelectorAll('[data-id]')).find(n=>n.dataset.id===targetId);if(row){row.classList.add('mmt-notice-target');if(!recentRoot.dataset.focusedNotice){recentRoot.dataset.focusedNotice=targetId;row.tabIndex=-1;requestAnimationFrame(()=>{row.focus({preventScroll:true});row.scrollIntoView({block:'center'});});}}}
   return needs.length + bankReviews.length;
