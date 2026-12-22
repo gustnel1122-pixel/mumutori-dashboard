@@ -29,6 +29,23 @@
       typeof m.hadCategory==='boolean' && typeof m.previous==='string' &&
       (!m.previous || (m.hadCategory && OUT_CATEGORIES.includes(m.previous)));
   }
+  // One primary action per original row; advisory workflow state is not a missing purpose.
+  function reviewGroup(e) {
+    if(!e || e.status==='void' || e.kind==='move' || isCardPayment(e))return '';
+    if(e.kind==='out' && !e.category)return 'expense';
+    if(e.kind==='in' && !e.category)return 'income';
+    if((e.kind==='out'&&!e.method)||e.check||['pending','review'].includes(e.ai?.status))return 'other';
+    if(e.ai?.status==='applied'&&e.vatTreatment==='review'&&e.ai?.source!=='chat'&&!(e.kind==='in'&&e.category===OWNER_IN))return 'tax';
+    if(e.status===NEEDS&&e.category)return 'assigned';
+    return '';
+  }
+  function reviewCounts(book){
+    const counts={expense:0,income:0,other:0,tax:0,assigned:0};
+    for(const e of Object.values(book?.entries||{})){const g=reviewGroup(e);if(g)counts[g]++;}
+    const waiting=o=>Object.values(o||{}).filter(x=>x?.status==='REVIEW').length;
+    const bank=waiting(book?.bankReviews),extra=['transferReviews','alertReviews','importReviews'].reduce((n,k)=>n+waiting(book?.[k]),0)+waiting(book?.meta?.pcCollectorReviews);
+    return {...counts,action:counts.expense+counts.income+counts.other,bank,extra};
+  }
   const isBusinessExpense=e=>e?.kind==='out' && !NOT_EXPENSE.has(e.category) && !isCardPayment(e);
   function cardPaymentAction(e,book){
     if(!bankPaymentRail(e) || !/^[A-Za-z0-9_-]{1,100}$/.test(e.id||'') ||
@@ -226,7 +243,7 @@
       spend, refund, fee: s.fee, feeKnown: s.feeKnown,
       net: ownSales - s.fee - spend,            // 남는 돈(추정): 매출 − 채널 수수료(알려진 만큼) − 지출
       vat, vatSales: Math.round(salesGross / 11), vatDeductible: deductibleVat, vatReview,
-      needs: entries.filter(e => checkReasons(e).length).length,
+      needs: reviewCounts(book).action,
       byCategory: OUT_CATEGORIES.filter(c => !NOT_EXPENSE.has(c)).map(c => ({ category: c, amount: sum(outRows.filter(e => e.category === c)) })).filter(r => r.amount),
       ownerMeal: sum(outRows.filter(e => e.category === OWNER_MEAL)),   // 지출에 들어 있음 — 신고 때 거를 후보(세무 확인)
       count: rows.length
@@ -543,7 +560,7 @@
     return !!a.time && !!b.time && a.time === b.time;
   }
 
-  const api = { CARD_PAYMENT,isCardPayment,isBusinessExpense,cardPaymentAction,changeCardPayment,matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
+  const api = { reviewGroup,reviewCounts,CARD_PAYMENT,isCardPayment,isBusinessExpense,cardPaymentAction,changeCardPayment,matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
     ACCOUNTS, METHOD_ACCOUNT, accountOf, accountType, accountTotals, accountCheck, moneyGlance, ownerMoney, kstDate, uid, toWon, maskCard, validDate, normEntry, validateEntry, summarize, flowNote, checkReasons, defaultEvidence, classify, parseCSV, fromLedgerCSV, inPeriod, draftFromAlert, sameMoment, bankOriginal, bankTransferPairs, bankReview, confirmedBankReview, bankReviewCandidates, transferRowStamp, pendingTransferIds, PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FinCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

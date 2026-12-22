@@ -335,6 +335,23 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
       return {...original,category};
     });
   }
+  function canReviewPurpose(e){
+    const F=window.FinCore;
+    return e && /^[A-Za-z0-9_-]{1,100}$/.test(e.id||'') && ['expense','income'].includes(F.reviewGroup(e)) &&
+      ['ok',F.NEEDS].includes(e.status) && !e.category && !e.check && !e.ai && !e.cardSettlement && !e.transferId && !e.from && !e.to &&
+      !e.duplicateOf && !e.refundOf && !e.receiptVerified && !e.vatAmount && !F.pendingTransferIds(book).has(e.id) &&
+      (!e.vatTreatment||e.vatTreatment==='review') && Number.isSafeInteger(e.amount) && e.amount>0 && F.validDate(e.date);
+  }
+  async function setReviewedPurpose(shown,category,confirmed){
+    ensureActive();const F=window.FinCore,allowed=shown?.kind==='in'?F.IN_CATEGORIES:F.OUT_CATEGORIES;
+    if(confirmed!==true || !allowed.includes(category) || !canReviewPurpose(shown))throw Error('이 행의 목적과 증빙을 확인한 뒤 다시 선택해 주세요.');
+    return saveOneChecked(shown.id,shown,e=>{
+      if(!canReviewPurpose(e))throw Error('더 이상 이 거래를 이 화면에서 분류할 수 없어요.');
+      const n=manualCategory(e,category,new Date().toISOString());
+      // Firebase drops null children. Verify the exact expected persisted row.
+      return Object.fromEntries(Object.entries(n).filter(([,v])=>v!==null&&v!==undefined));
+    });
+  }
   async function setCardPayment(shown,action,confirmed) {
     ensureActive();const F=window.FinCore;
     if(confirmed!==true || !shown || !['mark','undo'].includes(action) || F.cardPaymentAction(shown,book)!==action)
@@ -376,7 +393,7 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
 
   const api = {
     load,
-    saveOnlyExpenseCategory,setCardPayment,
+    saveOnlyExpenseCategory,setCardPayment,canReviewPurpose,setReviewedPurpose,
     requestAi(id, note) { return changeEntry(id, (e,now) => requestAi(e,note,'req_'+(globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)),now)); },
     setCategory(id, category) { return changeEntry(id,(e,now) => manualCategory(e,category,now)); },
     undoAi(id) { return changeEntry(id,(e,now) => undoAi(e,now)); },

@@ -47,13 +47,12 @@ test('unclassified disclosure exposes only static reasons and date/amount of can
  assert.deepEqual(v.unclassified,[
   {date:'2027-05-16',amount:123,reason:'지출 분류가 비어 있어요.'},
   {date:'2027-05-15',amount:345,reason:'현재 장부에 없는 분류예요.'},
-  {date:'2027-05-15',amount:234,reason:'지출 분류 확인이 끝나지 않았어요.'},
  ]);
  assert(!JSON.stringify(v).includes('DENY_'));
  assert.equal(v.groupAmount+v.reviewAmount-v.refund.amount,v.net);
  assert.equal(JSON.stringify(b),old);
  const partial=spendingBreakdown(F,b,'2027-05-15','2027-05-15',now);
- assert.deepEqual(partial.unclassified.map(x=>x.amount),[345,234]);
+ assert.deepEqual(partial.unclassified.map(x=>x.amount),[345]);
  const mismatch=spendingBreakdown({...F,summarize:()=>({spend:42,refund:0,byCategory:[]})},b,'2027-05-01','2027-05-16',now);
  assert.equal(mismatch.status,'mismatch');
  assert.equal('unclassified' in mismatch,false);

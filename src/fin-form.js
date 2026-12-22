@@ -2,8 +2,8 @@
 // 칸: 날짜 · 금액 · 수단 · 분류 · 거래처 · 메모 · 부가세 · 증빙 · 영수증 사진(+ 들어온 돈). 저장하면 hub/financeV1/entries 한 줄.
 // '확인 필요' 목록: 분류가 비어 있는 줄(휴대폰 결제 알림이 채운 초안 · AI 기록 포함) — 분류 버튼 한 번으로 저장.
 // 입력 경로(수기 · 알림 · AI)가 달라도 줄 모양은 하나이고 '출처(source)' 칸만 다르다.
-import { shrinkPhoto, canSetOnlyExpenseCategory } from './fin-hub.js?v=card-payment-20261222';
-import { chooseCategory, confirmCardPayment } from './fin-picker.js?v=card-payment-20261222';
+import { shrinkPhoto, canSetOnlyExpenseCategory } from './fin-hub.js?v=review-queue-20261222';
+import { chooseCategory, confirmCardPayment } from './fin-picker.js?v=review-queue-20261222';
 import { AI_LABEL, VAT_LABEL } from './fin-classify.js';
 
 const F = () => window.FinCore;
@@ -175,7 +175,7 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
   [needsRoot,recentRoot].forEach(r=>r?.querySelectorAll?.('details.q-ai-editor[data-ai-open]').forEach(d=>{if(d.open)aiOpen.add(d.dataset.aiOpen);else aiOpen.delete(d.dataset.aiOpen);}));   // 지금 화면의 열림 상태를 먼저 기억(확인 필요 n: · 최근 r: 따로)
   const bankReviews = Object.values(book.bankReviews || {}).filter(r => r && r.status === 'REVIEW').sort((a,b) => (Number(b.ts)||0)-(Number(a.ts)||0));
   // Keep an active note editor alive during timer/onChange redraws.
-  if ([needsRoot,recentRoot].some(r=>r?.contains(document.activeElement) && document.activeElement.matches('[data-ai-note]'))) return Object.values(book.entries||{}).filter(e=>F_.checkReasons(e).length).length + bankReviews.length;
+  if ([needsRoot,recentRoot].some(r=>r?.contains(document.activeElement) && document.activeElement.matches('[data-ai-note]'))) return F_.reviewCounts(book).action + bankReviews.length;
   const every = Object.values(book.entries || {}).sort((a, b) => ((b.date || '') + (b.time || '') + (b.createdAt || '')).localeCompare((a.date || '') + (a.time || '') + (a.createdAt || '')));
   const voids = every.filter(e => e.status === 'void').length;
   const all = showVoid ? every : every.filter(e => e.status !== 'void');
@@ -183,16 +183,21 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
   const target=every.find(e=>e.id===targetId);
   const shown = all.filter(e => (!filter.account || (F_.accountOf(e) || '계좌 모름') === filter.account || e.from === filter.account || e.to === filter.account) && (!filter.method || e.method === filter.method));
   // 확인 필요 = 분류 없음 또는 나간 돈의 수단 없음(fin-core checkReasons). 이유마다 고르는 버튼을 단다.
-  const needs = all.filter(e => F_.checkReasons(e).length);
+  const isAction=e=>['expense','income','other'].includes(F_.reviewGroup(e));
+  const needs=all.filter(isAction), info=all.filter(e=>['tax','assigned'].includes(F_.reviewGroup(e)));
+  const rc=F_.reviewCounts(book);
+  const reviewLead='<p class="q-msg">원장 확인 '+rc.action+'건: 미분류 지출 '+rc.expense+' · 입금 용도 '+rc.income+' · 기타 '+rc.other+
+    ' / 별도 은행 알림 '+rc.bank+' · 다른 자료 검토 '+rc.extra+'</p><a class="inline-link" href="finance.html?review=1#fin-needs">확인 목록만 열기 (자동수집 없음)</a>';
+  const advice=info.length?'<details><summary>이미 분류된 기록 '+rc.assigned+' · 별도 세무 확인 '+rc.tax+' (원장 확인 건수 제외)</summary>'+info.map(e=>entryRow(e,'')).join('')+'</details>':'';
   const cardTools=e=>{
     const action=cardPayments&&F_.cardPaymentAction(e,book);
     if(!action)return '';
     return '<button type="button" class="q-link" data-card-settlement="'+esc(e.id)+'" data-action="'+action+'" aria-haspopup="dialog">'+(action==='mark'?'카드대금으로 분류':'카드대금 분류 되돌리기')+'</button>';
   };
   if (needsRoot) {
-    needsRoot.hidden = !(needs.length + bankReviews.length);
+    needsRoot.hidden = !(needs.length + bankReviews.length + info.length);
     const rows = needsRoot.querySelector('.f-needs-rows') || needsRoot;
-    rows.innerHTML = needs.map(e => {
+    rows.innerHTML = reviewLead + needs.map(e => {
       const why = F_.checkReasons(e);
       const cat = `<div class="q-fix q-tools"><button type="button" class="q-category" data-pick="${esc(e.id)}" aria-haspopup="dialog">${esc(e.category || '분류 고르기')} <span aria-hidden="true">⌄</span></button></div>`;
       const met = why.includes('수단') ? `<div class="q-row q-fix"><span class="q-why">결제 수단</span>${F_.METHODS.map(m => `<button type="button" class="q-chip" data-fixmethod="${esc(e.id)}" data-method="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : '';
@@ -203,7 +208,7 @@ export function renderLists({ book, needsRoot, recentRoot, recentCount = 10, fil
       const kept = categoryOnly && e.category && e.status===F_.NEEDS ?
         '<small class="q-why">분류는 입력됨 · 기존 확인 상태는 유지 중</small>' : '';
       return entryRow(e, F_.isCardPayment(e)?cardTools(e):cat + one + kept + met + chk + cardTools(e) + aiControl(e,'n:'));
-    }).join('') + bankReviews.map(bankReviewRow).join('');
+    }).join('') + advice + bankReviews.map(bankReviewRow).join('');
   }
   if (recentRoot) {
     const toggle = voids ? `<button type="button" class="q-link q-void-toggle" data-togglevoid="1" aria-pressed="${showVoid}">${showVoid ? '취소된 줄 숨기기' : `취소 포함 보기 (${voids})`}</button>` : '';

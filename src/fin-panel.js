@@ -1,12 +1,12 @@
-import {mountSpendingStructure} from './fin-spend-structure.mjs?v=card-payment-20261222';
-import {mountSpendingRange} from './fin-spend-range.mjs?v=card-payment-20261222';
+import {mountSpendingStructure} from './fin-spend-structure.mjs?v=review-queue-20261222';
+import {mountSpendingRange} from './fin-spend-range.mjs?v=review-queue-20261222';
 import {createFinSession} from './fin-session.js?v=access20261028';
 import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // PC 재무 화면(finance.html) 맨 위 '수기 입력 · 확인 필요' 패널 — 휴대폰 화면(quick.html)과 같은 부품(fin-form) · 같은 공용 장부(hub/financeV1).
 // ERP 화면은 이 PC 저장(localStorage)으로 그려지고 자주 다시 그려지므로, 패널 자리(#fin-hub-panel)가 새로 생길 때마다 다시 붙인다(장부 연결은 하나로 유지).
 import { onAuth, signIn } from './fbauth.js?v=access20261028';
-import { openFinStore } from './fin-hub.js?v=card-payment-20261222';
-import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=card-payment-20261222';
+import { openFinStore } from './fin-hub.js?v=review-queue-20261222';
+import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, ledgerFilter, glanceView, chatLog, chatOn, chatBusy, esc, won } from './fin-form.js?v=review-queue-20261222';
 
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
 let activeUid='',reviewUI=null,spendingRange=null,spendingStructure=null;
@@ -37,7 +37,7 @@ const SHELL = `<div class="panelhead"><h2>이번 달 장부 · 수기 입력</h2
   <div class="fin-cols" hidden>
     <div><form class="fin-form" autocomplete="off"></form></div>
     <div>
-    <div class="fin-needs-box" id="fin-needs" hidden><h3>확인 필요 <b>0</b>건 <small>— 은행 알림과 장부 분류를 확인해 주세요</small></h3><div class="f-needs-rows"></div></div>
+    <div class="fin-needs-box" id="fin-needs" hidden><h3>원장 확인 <b>0</b>건 <small>— 은행 알림·자료는 별도</small></h3><div class="f-needs-rows"></div></div>
       <h3 class="fin-recent-h" id="fin-ledger">장부 <small>모든 돈 · 계좌 · 수단으로 거르기</small></h3><div class="fin-filter-box"></div><div class="fin-recent"></div><p class="q-msg fin-list-msg" role="alert"></p>
       <a class="inline-link" href="quick.html">폰 화면으로 열기 <span aria-hidden="true">↗</span></a>
     </div>
@@ -86,14 +86,15 @@ function draw() {
   if (!fb.firstChild) fb.innerHTML = ledgerFilter(filter);
   let n = renderLists({ book, needsRoot: host.querySelector('.fin-needs-box'), recentRoot: host.querySelector('.fin-recent'), recentCount: ledgerCount, filter, chatBox: true, categoryOnly: session.allowed && loaded });
   n+=reviewUI?.decorate(host.querySelector('.fin-needs-box'),host.querySelector('.fin-recent'))||0;
-  host.querySelector('.fin-needs-box h3 b').textContent = n;
-  drawSummary(n);
+  const actionCount=window.FinCore.reviewCounts(book).action;
+  host.querySelector('.fin-needs-box h3 b').textContent = actionCount;
+  drawSummary(actionCount);
   host.querySelector('.fin-glance').innerHTML = glanceView(book);   // 맨 위 '돈 한눈에'(사장님 11/3)
   host.querySelector('.fin-status').innerHTML = window.FinStatus.view(book);   // 재무 현황: 달마다 · 부가세 · 소득(사장님 12/8)
   drawChat();
   host.querySelector('.fin-settle').innerHTML = coupangCalendar(book.meta, book.entries);   // 쿠팡 돈 달력(주차표가 없으면 한 줄 칸)
   if (!loaded) return;
-  rememberNeeds(n);
+  rememberNeeds(actionCount);
   // 홈 '챙길 일'에서 finance.html#fin-needs로 왔으면, 장부를 읽은 뒤 그 줄로 한 번 내려간다
   if (!jumped && location.hash === '#fin-needs' && n) { jumped = true; host.querySelector('#fin-needs')?.scrollIntoView({ block: 'center' }); }
   if (!jumped && location.hash === '#fin-ledger') { jumped = true; host.querySelector('#fin-ledger')?.scrollIntoView({ block: 'start' }); }
@@ -183,6 +184,6 @@ function openLegacy() {
   if (d && !d.open) d.open = true;
   document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
 }
-window.addEventListener('hashchange', openLegacy);
+window.addEventListener('hashchange',()=>{if(location.hash==='#fin-needs'&&!readFinanceOnly){location.replace('finance.html?review=1#fin-needs');return;}openLegacy();});
 new MutationObserver(scan).observe(document.getElementById('root'), { childList: true, subtree: true });
 scan();

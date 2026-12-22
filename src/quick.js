@@ -3,8 +3,8 @@ import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
 // 재무 빠른 장부(quick.html) — 휴대폰 화면. 위: 오늘 · 이번 달 요약, 가운데: 수기 입력(공용 부품 fin-form), 아래: 확인 필요 · 최근 기록.
 // 장부는 Firebase hub/financeV1(사장님 로그인 전용). PC 재무 화면(fin-panel.js)과 같은 부품 · 같은 줄 모양을 쓴다.
 import { onAuth, signIn } from './fbauth.js?v=access20261028';
-import { openFinStore } from './fin-hub.js?v=card-payment-20261222';
-import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, accountsView, esc, won } from './fin-form.js?v=card-payment-20261222';
+import { openFinStore } from './fin-hub.js?v=review-queue-20261222';
+import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCalendar, accountsView, esc, won } from './fin-form.js?v=review-queue-20261222';
 
 const F = window.FinCore;
 const $ = s => document.querySelector(s);
@@ -33,8 +33,9 @@ function draw() {
   let n = renderLists({ book, needsRoot: $('#q-needs-list'), recentRoot: $('#q-recent'), recentCount, cardPayments:loaded && !!store });
   n+=reviewUI?.decorate($('#q-needs-list'),$('#q-recent'))||0;
   if ($('#q-accounts-body')) $('#q-accounts-body').innerHTML = accountsView(book);   // 계좌별(PC '계좌별'과 같은 말 — 총괄 #15)
-  $('#q-needs').hidden = !n; $('#q-needs b').textContent = n;
-  if (loaded) rememberNeeds(n);   // 홈 '챙길 일' 건수(건수 · 시각만)
+  const rc=F.reviewCounts(book),nav=$('#q-needs');nav.hidden=!(n+rc.tax+rc.assigned);
+  nav.innerHTML='원장 확인 <b>'+rc.action+'</b>건 · 은행 알림 '+rc.bank+'건 별도 →';
+  if (loaded) rememberNeeds(rc.action);   // 홈 '챙길 일' 건수(건수 · 시각만)
 }
 
 function start() {

@@ -46,12 +46,12 @@ export function spendingBreakdown(core,book,start,end,now=new Date(),{includePay
   const value=Number(row.amount)||0;
   if(row.kind==='in'&&row.category==='환불 받음'){refund.amount+=value;refund.count++;continue;}
   if(row.kind!=='out')continue;
-  const categoryReason=!row.category?'missing':!known.has(row.category)?'unrecognized':row.status===core.NEEDS?'pending':null;
+  const categoryReason=!row.category?'missing':!known.has(row.category)?'unrecognized':null;
   const amountOk=Number.isSafeInteger(Number(row.amount))&&value>=0;
   let why=null;
   if(categoryReason||!amountOk)why=CHECK[0];
   else if(row.category===core.OWNER_MEAL)why=CHECK[1];
-  else if(core.checkReasons(row).length)why=CHECK[2];
+  else if(['other','tax'].includes(core.reviewGroup(row)))why=CHECK[2];
   const hasAmount=typeof row.amount==='number'||(typeof row.amount==='string'&&/^[0-9]+$/.test(row.amount));
   if(why)add(review,why,value);else {
    add(groups,row.category,value);
