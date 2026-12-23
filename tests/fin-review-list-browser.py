@@ -5,7 +5,7 @@ import json,os
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
 out={'id':'sample','date':'2027-05-13','kind':'out','status':'needs-category','amount':34567,'method':'카뱅이체','bankSource':'kakaobank','bankDirection':'출금','memo':'synthetic evidence','category':'','evidence':'없음','source':'alert'}
-entries={'sample':out,'in':dict(out,id='in',kind='in',amount=800),'already':dict(out,id='already',category='통신비'),'other':dict(out,id='other',category='기타',check='기존 항목 확인'),'tax':dict(out,id='tax',category='소모품',vatTreatment='review',ai={'status':'applied'}),'paid':dict(out,id='paid',category='카드대금',cardSettlement={'version':1,'previous':'','hadCategory':True})}
+entries={'sample':out,'in':dict(out,id='in',kind='in',bankDirection='입금',amount=800),'already':dict(out,id='already',category='통신비'),'other':dict(out,id='other',category='기타',check='기존 항목 확인'),'tax':dict(out,id='tax',category='소모품',vatTreatment='review',ai={'status':'applied'}),'paid':dict(out,id='paid',category='카드대금',cardSettlement={'version':1,'previous':'','hadCategory':True})}
 def handle(r):
  u=urlsplit(r.request.url)
  if u.hostname!='ledger.test':return r.abort()
@@ -19,9 +19,9 @@ const original=window.fetch.bind(window);window.fetch=async(input,opts={})=>{
  if(!u.hostname.endsWith('firebasedatabase.app'))return original(input,opts);
  const p=u.pathname,m=opts.method||'GET';calls.push([p,m]);const resp=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{ETag:'"original"','Content-Type':'application/json'}});
  if(p==='/hub/financeV1.json'&&m==='GET')return resp(fixed);
- if(p==='/hub/financeV1/entries/sample.json'&&m==='GET')return resp(fixed.entries.sample);
- if(p==='/hub/financeV1/entries/sample.json'&&m==='PUT'&&opts.headers['if-match']==='"original"'){
-   fixed.entries.sample=JSON.parse(opts.body);return resp(fixed.entries.sample);}
+ const row=p.match(/^\/hub\/financeV1\/entries\/(sample|in)\.json$/)?.[1];
+ if(row&&m==='GET')return resp(fixed.entries[row]);
+ if(row&&m==='PUT'&&opts.headers['if-match']==='"original"'){fixed.entries[row]=JSON.parse(opts.body);return resp(fixed.entries[row]);}
  if(p.includes('nbox'))throw Error('Review-only mode must not consume the queued event');
  return resp(null,403);
 };"""
@@ -48,6 +48,18 @@ with sync_playwright() as p:
   assert saved['sample']['memo']==out['memo'] and all(saved[k]==v for k,v in entries.items() if k!='sample')
   assert page.evaluate("calls.filter(x=>x[1]==='PUT').length===1 && !calls.some(x=>x[0].includes('nbox'))")
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');assert not errs,errs
+  page.locator('[data-group=income] summary').click()
+  page.locator('[data-group=income]').get_by_role('button',name='이 거래 분류 고르기').click()
+  category='정산입금(미대사)' if w==1280 else '은행 캐시백'
+  d.get_by_role('combobox').select_option(category);d.get_by_role('checkbox').check();d.get_by_role('button',name='이 한 건 분류 저장').click()
+  expect(page.locator('[data-cash-confirmed]')).to_contain_text(category+' 1건 · 800원')
+  expect(page.locator('[data-review-breakdown]')).to_contain_text('입금 용도 확인 0건')
+  page.get_by_role('button',name='목록 새로 읽기').click()
+  persisted=page.evaluate('fixed.entries.in')
+  assert {k:v for k,v in persisted.items() if k not in ('category','status','updatedAt')}=={k:v for k,v in entries['in'].items() if k not in ('category','status','updatedAt')}
+  assert persisted['category']==category and persisted['status']=='ok'
+  assert len(page.evaluate('Object.keys(fixed.entries)'))==len(entries)
+  assert page.evaluate("calls.filter(x=>x[1]==='PUT').length===2 && !calls.some(x=>x[0].includes('nbox'))")
   print('PASS',w,'review totals; safe classification; original bank transaction and unrelated queue untouched')
   cx.close()
  b.close()

@@ -71,7 +71,7 @@ def smoke(b,width,base):
  expect(top.locator('.fin-category-payment')).to_have_count(3)
  expect(top.locator('time').first).to_have_attribute('datetime','2027-05-16')
  expect(top.locator('.fin-category-payee').first).to_have_text('다이소')
- expect(top.locator('.fin-category-payee').last).to_have_text('결제 내용 확인 필요')
+ expect(top.locator('.fin-category-payee').last).to_have_text('상품 매입 · 거래처 미표시')
  assert top.locator('.fin-category-payment').first.locator(':scope > *').count()==3
  assert all(v not in container.inner_html() for v in ['private-person','NEVER_COPY_','김아무개','99882233','data-id='])
  assert q.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -131,6 +131,15 @@ def smoke(b,width,base):
    expect(q.locator('.fin-range-login')).to_be_visible()
    assert q.evaluate('_qa.methods.length===0')
   assert q.locator('.fin-category,.fin-category-payment,.fin-cols').count()==0
+  assert 'NEVER_COPY' not in q.locator('body').inner_html()
+  q.goto(base+'finance.html?expense-details=1')
+  if mode=='read-only':
+   group=q.locator('.fin-category').filter(has_text='상품 매입');group.locator('summary').click()
+   expect(group.locator('.fin-category-payment')).to_have_count(3)
+   expect(group.locator('.fin-category-payee').last).to_have_text('상품 매입 · 거래처 미표시')
+   assert not q.locator('.fin-form').count() and q.evaluate("_qa.methods.filter(x=>x[0].includes('finance')).every(x=>x[1]==='GET' && x[0]==='/hub/financeV1.json')")
+  else:
+   expect(q.locator('.fin-range-login')).to_be_visible();assert not q.locator('.fin-category-payment').count()
   assert 'NEVER_COPY' not in q.locator('body').inner_html()
   assert not errors,errors
   cx.close()

@@ -1,4 +1,4 @@
-import {mountSpendingStructure} from './fin-spend-structure.mjs?v=import-parts-20261222';
+import {mountSpendingStructure} from './fin-spend-structure.mjs?v=cash-purpose-20261223';
 import {mountSpendingRange} from './fin-spend-range.mjs?v=import-parts-20261222';
 import {createFinSession} from './fin-session.js?v=access20261028';
 import {mountBankReviewUI} from './fin-review-ui.js?v=bankpairs20261029';
@@ -11,8 +11,8 @@ import { mountEntryForm, renderLists, bindListActions, rememberNeeds, coupangCal
 let store = null, book = { entries: {}, sales: {}, meta: {} }, signedIn = false, host = null, loaded = false, jumped = false;
 let activeUid='',reviewUI=null,spendingRange=null,spendingStructure=null;
 const params=new URLSearchParams(location.search),summaryOnly=params.get('expense-summary')==='1',
- structureOnly=!summaryOnly&&params.get('expense-structure')==='1',readFinanceOnly=summaryOnly||structureOnly;
-const structureBlock='<section class="fin-structure" hidden aria-label="지출 한눈에 보기"></section>';
+ receiptDetails=!summaryOnly&&params.get('expense-details')==='1',structureOnly=!summaryOnly&&(params.get('expense-structure')==='1'||receiptDetails),readFinanceOnly=summaryOnly||structureOnly;
+const structureBlock='<section class="fin-structure" hidden aria-label="지출 한눈에 보기"></section>'+(structureOnly&&!receiptDetails?'<p><a class="q-link" href="finance.html?expense-details=1">분류별 결제처 보기</a></p>':'');
 const structureShell='<div class="panelbody"><p class="fin-range-login" role="status">승인된 운영 계정으로 로그인하면 지출 구조를 볼 수 있어요.</p>'+structureBlock+'</div>';
 const rangeForm='<form autocomplete="off"><label>시작일 <input type="date" name="start" required></label><label>종료일 <input type="date" name="end" required></label><button type="submit">기간 합계 보기</button></form><output aria-live="polite"></output><p class="fin-range-basis"></p>';
 const summaryShell='<div class="panelhead"><h2>공용 장부 기간 합계</h2></div><div class="panelbody"><p class="fin-range-login" role="status">승인된 운영 계정으로 로그인하면 날짜별 장부 지출 합계를 볼 수 있어요.</p><section class="fin-range" hidden><h3>원장 기준 지출</h3>'+rangeForm+'</section></div>';
@@ -151,7 +151,7 @@ function mount(el) {
   if(structure&&carried)structure.replaceWith(carried);
   else {
     spendingStructure?.reset();
-    spendingStructure=mountSpendingStructure(structure,{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded,readOnly:readFinanceOnly});
+    spendingStructure=mountSpendingStructure(structure,{core:window.FinCore,getBook:()=>book,isAllowed:()=>session.allowed&&loaded,readOnly:readFinanceOnly&&!receiptDetails});
   }
   if(readFinanceOnly){showState();draw();return;}
   reviewUI=mountBankReviewUI({host:el,getBook:()=>book,getStore:()=>store,getUid:()=>activeUid,onSuccess:(type,action)=>{const m=host?.querySelector('.fin-list-msg');if(m)m.textContent=type==='bank'?'은행 알림을 장부에 확인했어요.':type==='collector'?(action==='keep'?'기존 자료를 유지했어요.':'새 제안을 적용했어요.'):type==='transfer'?(action==='keep'?'기존 짝을 유지했어요. 늦은 후보는 확인 대기에 남아요.':'선택한 계좌 이동 짝을 반영했어요.'):'확인한 내용을 장부에 반영했어요.';}});

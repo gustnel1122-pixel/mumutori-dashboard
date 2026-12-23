@@ -349,10 +349,13 @@ export function openFinStore({ root = ROOT, onChange, onStatus } = {}) {
     return saveOneChecked(shown.id,shown,e=>F.changeImportCharges(e,book,action,parts));
   }
   async function setReviewedPurpose(shown,category,confirmed){
-    ensureActive();const F=window.FinCore,allowed=shown?.kind==='in'?F.IN_CATEGORIES:F.OUT_CATEGORIES;
+    ensureActive();const F=window.FinCore,allowed=shown?.kind==='in'?[...F.IN_CATEGORIES,...F.CASH_IN_PURPOSES]:F.OUT_CATEGORIES;
     if(confirmed!==true || !allowed.includes(category) || !canReviewPurpose(shown))throw Error('이 행의 목적과 증빙을 확인한 뒤 다시 선택해 주세요.');
     return saveOneChecked(shown.id,shown,e=>{
       if(!canReviewPurpose(e))throw Error('더 이상 이 거래를 이 화면에서 분류할 수 없어요.');
+      // Classification only. No new row, VAT declaration, sales entry, order match or tax override.
+      if(F.CASH_IN_PURPOSES.includes(category)&&!F.cashInRow(e))throw Error('원본 은행 입금이 아니어서 저장하지 않았어요.');
+      if(F.cashInRow(e)&&F.CASH_IN_PURPOSES.includes(category))return {...e,category,status:'ok',updatedAt:new Date().toISOString()};
       const n=manualCategory(e,category,new Date().toISOString());
       // Firebase drops null children. Verify the exact expected persisted row.
       return Object.fromEntries(Object.entries(n).filter(([,v])=>v!==null&&v!==undefined));

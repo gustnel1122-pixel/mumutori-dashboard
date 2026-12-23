@@ -26,6 +26,14 @@ export function paymentDisplayName(value){
  // A business-like suffix on a freely entered vendor is not proof that it contains no person's name.
  return KNOWN_PAYMENT.has(label.toLowerCase())?label:PAYMENT_UNKNOWN;
 }
+// Existing ledger UI already contains a business-labelled vendor. Only emit the fixed
+// public business name; never project or store its suffix, memo or purchase evidence.
+export function bookPayee(v){
+ const basic=paymentDisplayName(v);if(basic!==PAYMENT_UNKNOWN)return basic;
+ if(typeof v!=='string'||v.length>96||/[\p{C}]/u.test(v))return PAYMENT_UNKNOWN;
+ const canonical=v.normalize('NFKC').trim();
+ return /^쿠팡(?:\s*·\s+|\s*\()/.test(canonical)?'쿠팡 (장부 결제처)':PAYMENT_UNKNOWN;
+}
 const bucket=()=>({amount:0,count:0});
 const add=(map,name,value)=>{const x=map.get(name)??bucket();x.amount+=value;x.count++;map.set(name,x);};
 const sorted=map=>[...map].map(([name,value])=>({name,...value})).sort((a,b)=>b.amount-a.amount||a.name.localeCompare(b.name,'ko'));
@@ -57,7 +65,7 @@ export function spendingBreakdown(core,book,start,end,now=new Date(),{includePay
    add(groups,row.category,value);
    if(paymentGroups&&hasAmount&&safeDate(row.date)){
     const rows=paymentGroups.get(row.category)??[];
-    rows.push({date:row.date,amount:value,label:paymentDisplayName(row.vendor)});paymentGroups.set(row.category,rows);
+    rows.push({date:row.date,amount:value,label:bookPayee(row.vendor)});paymentGroups.set(row.category,rows);
    }
   }
   // For the unclassified disclosure never pass the original row or any of its strings except an exact calendar date.
@@ -117,10 +125,10 @@ function createGroupRow(readOnly,isAllowed){
   const list=$('ul','fin-category-payments');
   for(const row of payments){
    const date=$('time','',row.date);date.dateTime=row.date;
-   list.append($('li','fin-category-payment',date,$('strong','fin-structure-money',textKrw(row.amount)),$('span','fin-category-payee',row.label)));
+   list.append($('li','fin-category-payment',date,$('strong','fin-structure-money',textKrw(row.amount)),$('span','fin-category-payee',row.label===PAYMENT_UNKNOWN?label.textContent+' · 거래처 미표시':row.label)));
   }
   panel.replaceChildren(list);
-  if(payments.some(row=>row.label===PAYMENT_UNKNOWN))panel.append($('p','fin-structure-quiet','이름이 확인되지 않은 결제는 날짜와 금액으로 기존 장부에서 확인해 주세요.'),jump('기존 거래 목록 보기','#fin-ledger'));
+  if(payments.some(row=>row.label===PAYMENT_UNKNOWN))panel.append($('p','fin-structure-quiet','이 항목의 지출 분류는 완료됐어요. 안전하게 표시할 업체명이 없는 줄만 거래처 미표시로 남겨요. 품목과 주문 증빙은 비공개 보조명세에서 확인해 주세요.'),jump('기존 거래 목록 보기','#fin-ledger'));
  }
  fold?.addEventListener('toggle',refresh);
  return {li,fold,summary,refresh,reset(){payments=null;panel.replaceChildren();if(fold)fold.open=false;li.remove();},

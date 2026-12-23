@@ -14,6 +14,11 @@
   // '사장님 인출'은 비용이 아니다(사장님 개인 통장으로 간 돈) — 돈 흐름의 나간 돈에는 넣고 지출 · 손익에서는 뺀다. '사장님 돈' 표에 따로.
   const OWNER_OUT = '사장님 인출', OWNER_IN = '자금 충전';
   const OUT_CATEGORIES = ['매입', '매입 부대비', '배송비', '광고비', '수수료', '구독료', '소모품', '식비', OWNER_MEAL, '접대(업무추진비)', '차량(주유·주차)', '세금·공과', '임차료', '기타', OWNER_OUT, '통신비'];
+  // Statement-confirmed cash purposes; never infer these from a payer name, and never count as sales.
+  const CASH_IN_PURPOSES = Object.freeze(['정산입금(미대사)','은행 캐시백']);
+  function cashInRow(e) {
+    return e?.kind==='in'&&e.bankDirection==='입금'&&((e.bankSource==='kakaobank'&&e.method==='카뱅이체')||(e.bankSource==='tossbank'&&e.method==='토스이체'));
+  }
   const IN_CATEGORIES = ['매출', OWNER_IN, '환불 받음', '기타 수입'];
   const MOVE_CATEGORY = '내 계좌 이동';   // kind 'move': 내 계좌 사이 이동 — 손익 · 돈 흐름 · 확인 필요에서 빼고 계좌별 잔액에만
   const NOT_EXPENSE = new Set([OWNER_OUT]);
@@ -168,7 +173,7 @@
     if (!validDate(x.date)) throw Error('날짜가 이상합니다.');
     if (x.method && !ALL_METHODS.includes(x.method)) throw Error('결제 수단이 목록에 없습니다.');
     const cats = x.kind === 'in' ? IN_CATEGORIES : x.kind === 'move' ? [MOVE_CATEGORY] : OUT_CATEGORIES;
-    if (x.category && !cats.includes(x.category) && !isCardPayment(x)) throw Error('분류가 목록에 없습니다.');
+    if (x.category && !cats.includes(x.category) && !(cashInRow(x)&&CASH_IN_PURPOSES.includes(x.category)) && !isCardPayment(x)) throw Error('분류가 목록에 없습니다.');
     if (!EVIDENCE.includes(x.evidence)) throw Error('증빙이 목록에 없습니다.');
     return x;
   }
@@ -596,7 +601,7 @@
     return !!a.time && !!b.time && a.time === b.time;
   }
 
-  const api = { importChargeParts,expenseAmount,importChargeAction,changeImportCharges,reviewGroup,reviewCounts,CARD_PAYMENT,isCardPayment,isBusinessExpense,cardPaymentAction,changeCardPayment,matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
+  const api = { CASH_IN_PURPOSES,cashInRow, importChargeParts,expenseAmount,importChargeAction,changeImportCharges,reviewGroup,reviewCounts,CARD_PAYMENT,isCardPayment,isBusinessExpense,cardPaymentAction,changeCardPayment,matchIncomeGroup, stampIncomeGroup, incomeGroupOf, VERSION, METHODS, OFFSET_METHOD, COUPANG_METHOD, ALL_METHODS, OUT_CATEGORIES, IN_CATEGORIES, MOVE_CATEGORY, OWNER_MEAL, OWNER_OUT, OWNER_IN, EVIDENCE, NEEDS,
     ACCOUNTS, METHOD_ACCOUNT, accountOf, accountType, accountTotals, accountCheck, moneyGlance, ownerMoney, kstDate, uid, toWon, maskCard, validDate, normEntry, validateEntry, summarize, flowNote, checkReasons, defaultEvidence, classify, parseCSV, fromLedgerCSV, inPeriod, draftFromAlert, sameMoment, bankOriginal, bankTransferPairs, bankReview, confirmedBankReview, bankReviewCandidates, transferRowStamp, pendingTransferIds, PATTERNS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FinCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
