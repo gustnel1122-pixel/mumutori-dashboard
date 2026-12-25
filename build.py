@@ -47,7 +47,7 @@ EXTRA['bank']=EXTRA['finance']
 # 재무 위 채팅창 '바로 답하기'(사장님 11/3): 보내면 Apps Script 웹앱을 바로 부름(주소는 로그인 뒤 장부에서만 받음) — 재무 화면에만
 EXTRA['finance']=(EXTRA['finance'][0],EXTRA['finance'][1]+' https://script.google.com https://script.googleusercontent.com')
 EXTRA['settings']=('',' https://mumutori-letter-default-rtdb.asia-southeast1.firebasedatabase.app https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com')
-PAGE_HEAD={'ads':'<link rel="stylesheet" href="src/ads-trend.css?v={v}"><link rel="stylesheet" href="src/ad-board-guide.css?v={v}">','finance':'<link rel="stylesheet" href="src/fin-form.css?v={v}">','bank':'<link rel="stylesheet" href="src/fin-form.css?v={v}">','overview':'<link rel="stylesheet" href="src/home-ad-reports.css?v={v}"><link rel="stylesheet" href="src/ad-board-guide.css?v={v}">'}
+PAGE_HEAD={'ads':'<link rel="stylesheet" href="src/ads-trend.css?v={v}"><link rel="stylesheet" href="src/home-today.css?v={v}">','finance':'<link rel="stylesheet" href="src/fin-form.css?v={v}"><link rel="stylesheet" href="src/fin-spend-range.css?v={v}"><link rel="stylesheet" href="src/fin-spend-structure.css?v={v}">','bank':'<link rel="stylesheet" href="src/fin-form.css?v={v}">','overview':'<link rel="stylesheet" href="src/home-today.css?v={v}">'}
 PAGE_TAGS={'settings':'<script src="assets/vendor/firebase/firebase-messaging-compat.js?sdk=12.19.0"></script><script type="module" src="src/app-push.js?v={v}"></script><script type="module" src="src/ledger-ai-receiver-ui.js?v={v}"></script>', 'finance':'<script src="src/fin-core.js?v={v}"></script><script src="src/fin-status.js?v={v}"></script><script type="module" src="src/fin-entrypoint.mjs?v={v}"></script>',
            'bank':'<script src="src/fin-core.js?v={v}"></script><script type="module" src="src/fin-accounts.js?v={v}"></script>',
            'overview':''}   # 홈: 공용 장부 이번 달 · 확인 필요(읽기만, 구글 로그인) · 20261117_0004: 총괄 운영실 작은 카드(읽기만)
@@ -73,21 +73,24 @@ for filename,(page,title) in pages.items():
 # previous v4 gate at products-preview.html for the explicit legacy link.
 product_v5=(R/'preview-v5/fresh.html').read_text(encoding='utf-8')
 product_v5=product_v5.replace('href="./styles.css"',f'href="preview-v5/styles.css?v={version}"')
-product_v5=product_v5.replace('href="../products-preview.html"','href="products-preview.html"')
+product_v5=product_v5.replace('href="../src/product-home-link.css"',f'href="src/product-home-link.css?v={version}"').replace('href="../index.html"','href="index.html"')
 product_v5=product_v5.replace('src="../assets/', 'src="assets/')
 product_v5=product_v5.replace('src="./fresh-entry.js"',f'src="preview-v5/fresh-entry.js?v={version}"')
 stock_panel=(R/'src/stock-count-panel.html').read_text(encoding='utf-8')
 stock_link='<a class="btn" href="../stock-count.html" id="stock-actions-link">실사 기록 · POS 미등록 판매</a>'
 stock_tools='''<button class="btn" type="button" data-stock-record="count" aria-haspopup="dialog">실사 기록</button>
-          <button class="btn" type="button" data-stock-record="manual" aria-haspopup="dialog">POS 미등록 판매</button>'''
+          <button class="btn" type="button" data-stock-record="manual" aria-haspopup="dialog">POS 미등록 판매</button>
+<button class="btn" type="button" id="bulk-open" aria-haspopup="dialog">실사 한 번에 맞추기</button>'''
 stock_dialog=f'''<dialog class="count-page count-dialog" id="stock-dialog" aria-labelledby="stock-dialog-title">
   <div class="count-dialog-header"><h2 id="stock-dialog-title">재고 기록</h2><button class="btn" id="stock-dialog-close" type="button">닫기</button></div>
   {stock_panel}
 </dialog>'''
 product_v5=product_v5.replace(stock_link,stock_tools)
 product_v5=product_v5.replace('</main>','</main>'+stock_dialog,1)
-product_v5=product_v5.replace('</head>',f'<link rel="stylesheet" href="src/stock-count.css?v={version}"></head>')
-product_v5=product_v5.replace('</body>',f'<script type="module" src="src/stock-count.js?v={version}"></script></body>')
+# '실사 한 번에 맞추기'(12/12)는 공개 products.html에만 손으로 들어가 있던 것을 2026-12-26에 원본으로 옮겼다 — 다시 만들어도 안 사라진다.
+product_v5=product_v5.replace('  <dialog id="basket-dialog"',(R/'src/stock-bulk-panel.html').read_text(encoding='utf-8')+'  <dialog id="basket-dialog"',1)
+product_v5=product_v5.replace('</head>',f'<link rel="stylesheet" href="src/stock-count.css?v={version}"><link rel="stylesheet" href="src/stock-bulk.css?v={version}"></head>')
+product_v5=product_v5.replace('</body>',f'<script type="module" src="src/stock-count.js?v={version}"></script><script type="module" src="src/stock-bulk.js?v={version}"></script></body>')
 product_v5=product_v5.replace('</head>',PWA_HEAD+'</head>')
 product_v5=product_v5.replace('<body>',f'<body data-build="{version}">')
 (R/'products.html').write_text(product_v5,encoding='utf-8',newline=chr(10))
@@ -115,7 +118,7 @@ for name,template in {**operations_pages,**redirect_pages}.items():
         shell=shell.replace('</head>',AUTH_TAGS+NOTICE_TAGS+'</head>')
     (R/f'{name}.html').write_text(shell,encoding='utf-8',newline=chr(10))
 # A strict allowlist keeps all JSON/seed, login, finance code and APIs out of Cache Storage.
-excluded={'fbauth.js','home-fin.js','home-ops.js','home-mentions.js','finance.js','bank.js','overview.js','overview-legacy.js','home-ad-reports.js','app-push.js','stock-count.js'}
+excluded={'fbauth.js','home-fin.js','home-ops.js','home-mentions.js','finance.js','bank.js','overview.js','overview-legacy.js','home-ad-reports.js','home-today.js','ads-daily.js','app-push.js','stock-count.js'}
 assets={p.relative_to(R).as_posix():hashlib.sha256(content_bytes(p)).hexdigest()
         for folder in ['src','assets'] for p in sorted((R/folder).rglob('*'))
         if p.is_file() and p.suffix in {'.js','.css','.svg','.png','.jpg','.jpeg','.webp','.woff','.woff2'}

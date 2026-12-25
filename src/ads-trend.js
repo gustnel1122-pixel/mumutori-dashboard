@@ -71,12 +71,12 @@ function reasonList(items,key){
 }
 
 // days: 최신 날짜부터 [{date, data|null}]
-export function renderTrend(host,{today,trend,days}){
-  host.replaceChildren(el('h2','trend-title','트렌드 → 광고'));
+export function renderTrend(host,{today,trend}){
+  host.replaceChildren(el('h2','trend-title','오늘 뜨는 말'));
   const waiting='오늘 조사 전(10:15 뒤 생김)';
   const watch=list(trend?.watchlist).slice(0,10);
 
-  const [top,topBody]=block('오늘 뜨는 말 위 10',md(today));
+  const [top,topBody]=block('위 10',md(today));
   if(watch.length)topBody.append(watchTable(watch));else topBody.append(none(trend?'오늘 뜨는 말이 없어요.':waiting));
   const season=list(trend?.season),excluded=list(trend?.excluded);
   if(season.length||excluded.length){
@@ -97,48 +97,13 @@ export function renderTrend(host,{today,trend,days}){
     body.append(words.length?chips(words):none(trend?'없어요.':waiting));pair.append(s);
   }
   host.append(pair);
-
-  const [learn,learnBody]=block('학습 후보','앞으로 계속 지켜볼 말');
-  const learning=list(trend?.learningCandidates);
-  if(learning.length)learnBody.append(reasonList(learning,'word'),el('p','note','보고판 트렌드 방에 ‘넣어 ○○’ 또는 ‘빼 ○○’라고 적어 주세요.'));
-  else learnBody.append(none(trend?'새로 올라온 말이 없어요.':waiting));
-  host.append(learn);
-
-  const [report,reportBody]=block('광고 자동 추가 보고','최근 7일');
-  const reports=days.filter(d=>d.data);
-  if(!reports.length)reportBody.append(none('최근 7일 보고가 아직 없어요.'));
-  reports.forEach((day,i)=>{
-    const added=list(day.data.added),rejected=list(day.data.rejected),held=list(day.data.held);
-    const d=el('details','trend-day');d.open=i===0;
-    const state=day.data.campaignState==='ON'?'캠페인 켜짐':day.data.campaignState==='OFF'?'캠페인 꺼짐':'캠페인 상태 미확인';
-    d.append(el('summary','',`${md(day.date)} · 넣음 ${added.length} · 뺌 ${rejected.length} · 보류 ${held.length} · ${state}`));
-    for(const [title,items] of [['넣음',added],['뺌',rejected],['보류',held]])if(items.length)d.append(el('h4','',title),reasonList(items,'keyword'));
-    reportBody.append(d);
-  });
-  host.append(report);
-
-  const [change,changeBody]=block('넣은 말 검색 수 변화','등록 때 → 지금 (월 검색)');
-  const latest=days.find(d=>list(d.data?.registeredTrends).length);
-  if(latest){
-    const ul=el('ul','trend-change');
-    for(const r of list(latest.data.registeredTrends)){
-      const li=el('li'),from=number(r.monthlyAtReg),to=number(r.monthlyNow);
-      const diff=from!=null&&to!=null?to-from:null;
-      li.append(el('b','',r.keyword||''),el('span','trend-numbers',shown(r.monthlyAtReg)+' → '+shown(r.monthlyNow)),
-        el('span','badge'+(diff>0?' green':diff<0?' amber':''),diff==null?'비교 못 함':diff===0?'그대로':(diff>0?'▲ ':'▼ ')+Math.abs(diff).toLocaleString('ko-KR')),
-        el('small','muted',r.registeredAt?md(String(r.registeredAt).slice(0,10))+' 등록':''));
-      ul.append(li);
-    }
-    changeBody.append(el('p','muted trend-asof',md(latest.date)+' 확인'),ul);
-  }else changeBody.append(none('넣은 말의 검색 수 기록이 아직 없어요.'));
-  host.append(change);
 }
 
 export function mountAdsTrend(host){
   let closed=false,epoch=0,abort=null,unsubscribe=()=>{};
   const active=v=>!closed&&host.isConnected&&epoch===v;
   function message(text,retry){
-    host.replaceChildren(el('h2','trend-title','트렌드 → 광고'));
+    host.replaceChildren(el('h2','trend-title','오늘 뜨는 말'));
     const p=el('p','note',text);p.setAttribute('role','status');host.append(p);
     if(retry){const b=el('button','','다시 불러오기');b.type='button';b.onclick=retry;host.append(b);}
   }
@@ -155,10 +120,11 @@ export function mountAdsTrend(host){
       return response.json();
     };
     try{
-      const today=kstToday(),dates=lastDays(today);
-      const [trend,...reports]=await Promise.all([read('hub/trendDaily/'+today),...dates.map(d=>read('hub/adsAutoAdd/'+d))]);
+      const [now,before]=lastDays(kstToday(),2);
+      let today=now,trend=await read('hub/trendDaily/'+now);
+      if(!trend){today=before;trend=await read('hub/trendDaily/'+before);}   // 오늘 조사(10:15) 전에는 어제 것
       if(!active(version)||auth.current()?.uid!==user.uid)return;
-      renderTrend(host,{today,trend,days:dates.map((date,i)=>({date,data:reports[i]}))});
+      renderTrend(host,{today,trend});
     }catch(e){
       if(!active(version))return;
       if(e.status===401||e.status===403)message('이 계정의 접근 권한을 확인해 주세요.');

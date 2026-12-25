@@ -5,17 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://mumutori-letter-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com wss://*.asia-southeast1.firebasedatabase.app; frame-src 'self' https://mumutori-letter.firebaseapp.com https://accounts.google.com; object-src 'none'; form-action 'none'; base-uri 'self'"><title>상품 관리 v5</title>
-  <link rel="stylesheet" href="preview-v5/styles.css?v=historylabel20261219">
-  <link rel="stylesheet" href="src/product-home-link.css?v=07cd29039174">
-<link rel="stylesheet" href="src/stock-count.css?v=896df118be2c"><link rel="stylesheet" href="src/stock-bulk.css?v=bulk20261212b"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=896df118be2c"><script src="src/pwa.js?v=896df118be2c" defer></script></head>
-<body data-build="07cd29039174">
+  <link rel="stylesheet" href="preview-v5/styles.css?v=c6083433910f">
+  <link rel="stylesheet" href="src/product-home-link.css?v=c6083433910f">
+<link rel="stylesheet" href="src/stock-count.css?v=c6083433910f"><link rel="stylesheet" href="src/stock-bulk.css?v=c6083433910f"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="무무토리"><meta name="mobile-web-app-capable" content="yes"><link rel="stylesheet" href="src/pwa.css?v=c6083433910f"><script src="src/pwa.js?v=c6083433910f" defer></script></head>
+<body data-build="c6083433910f">
 <div id="fresh-status" role="status">접근 권한을 확인하고 있어요.</div><div id="fresh-protected" hidden>
   <header class="band"><div class="wrap">
     <div class="product-titlebar">
       <h1>상품 관리</h1>
       <nav aria-label="운영 화면 이동"><a class="product-home-link" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H4m7-7-7 7 7 7"/></svg>운영홈</a></nav>
     </div>
-    <div class="sub"><span class="pill demo">상품 관리 v5</span><span class="pill note">새 상품 장부</span><a href="products-preview.html">옛 상품 화면</a></div>
     <div class="tabs" role="tablist" aria-label="상품 관리 구분">
       <button class="tab" role="tab" id="tab-p" data-tab="p" aria-selected="true" aria-controls="view-p">상품<span class="n" id="cnt-p"></span></button>
       <button class="tab" role="tab" id="tab-s" data-tab="s" aria-selected="false" aria-controls="view-s">세트<span class="n" id="cnt-s"></span></button>
@@ -28,7 +27,7 @@
         <div class="daily-checklist-head"><p class="daily-checklist-date" data-checklist-date></p><a class="btn" data-checklist-download hidden>이미지 저장</a></div>
         <div class="daily-checklist-scroll" tabindex="0" aria-label="오늘 체크리스트 이미지 스크롤"><img class="daily-checklist-picture" data-checklist-picture hidden alt=""></div>
         <p class="daily-checklist-status" data-checklist-status role="status"></p>
-        <div class="daily-checklist-feed"><label class="btn">전날 POS 마감 파일 불러오기 <input type="file" data-checklist-pos-report accept=".md,.txt,text/plain,text/markdown"></label><span data-checklist-status-copy></span><small>POS 마감 자료가 준비되면 자동으로 표시해요. 수동 파일은 이 화면에서만 읽고 저장하지 않아요.</small></div>
+        <span data-checklist-status-copy hidden></span>
         <details><summary>텍스트 목록으로 보기</summary><div data-checklist-readable></div></details>
         <div class="daily-checklist-tools"><strong>바구니로 찾기</strong><div role="group" aria-label="바구니로 찾기" data-checklist-locate></div></div>
       </section>
@@ -74,7 +73,6 @@
       </form>
     </section>
   </div><aside class="side">
-    <div class="box"><h3>상품 장부 안내</h3><p class="empty">이 화면은 새 상품 자료를 사용합니다.</p></div>
     <div class="box"><h3>색 읽는 법</h3><div class="legend">
       <span><i class="sw good-dot"></i>최소 ROAS 250% 이하</span>
       <span><i class="sw warn-dot"></i>250~400%</span>
@@ -196,11 +194,12 @@
         <p id="bulk-link-feedback" role="status"></p>
       </details>
     </section>
-  </dialog>  <dialog id="basket-dialog" class="basket-dialog" aria-labelledby="basket-title">
+  </dialog>
+  <dialog id="basket-dialog" class="basket-dialog" aria-labelledby="basket-title">
     <div class="basket-heading"><h2 id="basket-title">바구니</h2><button type="button" class="btn" data-basket-action="close">닫기</button></div>
     <div id="basket-body"></div><p id="basket-message" role="status"></p>
   </dialog>
 </div>
 <script src="assets/vendor/firebase/firebase-app-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-auth-compat.js?sdk=12.19.0"></script><script src="assets/vendor/firebase/firebase-database-compat.js?sdk=12.19.0"></script>
-<script type="module" src="preview-v5/fresh-entry.js?v=historylabel20261219"></script>
-<script type="module" src="src/stock-count.js?v=896df118be2c"></script><script type="module" src="src/stock-bulk.js?v=bulk20261212b"></script></body></html>
+<script type="module" src="preview-v5/fresh-entry.js?v=c6083433910f"></script>
+<script type="module" src="src/stock-count.js?v=c6083433910f"></script><script type="module" src="src/stock-bulk.js?v=c6083433910f"></script></body></html>

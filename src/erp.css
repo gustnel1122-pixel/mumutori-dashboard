@@ -414,3 +414,4 @@ a{color:inherit;text-decoration:none}button,a,input,select,textarea{-webkit-tap-
 .dw-wall-body{flex:1;min-width:0}
 .dw-wall-title{margin:0;font-size:12px;font-weight:700}
 @media(max-width:860px){.dw-tiles{grid-template-columns:repeat(2,1fr)}}
+.top-quick{background:#174d3c;color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:11px 16px;border-radius:8px;white-space:nowrap}.top-quick:hover{background:#0f3a2d}.handoff-strip:not(:has(a)){display:none}

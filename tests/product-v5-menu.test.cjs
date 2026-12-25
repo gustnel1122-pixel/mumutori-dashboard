@@ -15,8 +15,8 @@ test('all normal product entry points lead to products.html and legacy remains e
   assert.match(read('src/mobile-nav.js'),/\['상품','products\.html'\]/);
   assert.match(read('src/project-data.js'),/\['상품','products\.html'\]/);
   assert.doesNotMatch(read('src/project-progress.json'),/products-preview\.html/);
-  assert.match(read('products.html'),/href="products-preview\.html">옛 상품 화면/);
-  assert.match(read('preview-v5/fresh.html'),/href="\.\.\/products-preview\.html">옛 상품 화면/);
+  // 2026-12-26: 옛 화면으로 가는 글자는 뺐다. 옛 주소(products-preview.html)는 그대로 열린다.
+  assert.doesNotMatch(read('products.html'),/옛 상품 화면/);
   assert.match(read('products-preview.html'),/preview-v4\/gate\.js/);
 });
 
@@ -35,6 +35,5 @@ test('product v5 is a network-only app entry and receives the current build',()=
   assert.equal(Object.hasOwn(pages,'products.html'),false);
   assert.ok(docs.includes('products.html'));
   assert.ok(docs.includes('products-preview.html'));
-  const productVersion=worker.match(/base\.pathname\+'products\.html'\) return '([a-f0-9]{12})'/)?.[1];
-  assert.equal(productVersion,version);
+  assert.equal(worker.match(/const VERSION = '([a-f0-9]{12})'/)[1],version);
 });

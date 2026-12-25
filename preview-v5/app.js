@@ -274,13 +274,9 @@ function rowSummary(p){
   const cost=calc?.unitCost ?? null;
   const roas=showCost && channel!==null&&!calc.partialCost?minimumRoas(price,calc.cost,CHANNEL_FEES[channel]):null;
   const colour=roasClass(roas), colourLabel=roas===null?'확인 필요':colour==='g'?'초록':colour==='w'?'주황':'빨강';
-  const marks=[['own','자','자사몰'],['smart','스','스마트스토어'],['coupang','쿠','쿠팡']].map(([key,short,label])=>{
-    const on=sale.listings[key].registered;
-    return `<span class="market-mark ${on?'is-on':''}" data-market="${key}" role="img" aria-label="${label} ${on?'등록됨':'등록 표시 없음'}">${short}</span>`;
-  }).join('');
   const costCell=showCost?`<span class="product-row-cost" aria-label="${esc(productCostText(calc))}${pendingCostText(calc)?` · ${esc(pendingCostText(calc))}`:''}" title="${esc(productCostText(calc))}${pendingCostText(calc)?` · ${esc(pendingCostText(calc))}`:''}"><small>${cost===null&&calc.costReason==='통화 확인 필요'?'통화 확인 필요':calc.provisional?'원가 · 잠정':'원가'}</small><span>${esc(cost===null?'—':money(cost))}</span>${calc.partialCost?`<small class="product-cost-note">${calc.issues.includes('부자재 통화 확인 필요')?'통화 확인 필요':'부자재 확인 필요'}</small>`:calc.costNotes?.length?`<small class="product-cost-note">${calc.costNotes.some(note=>note.includes('추가'))?'추가비용 확인':'비용 확인'}</small>`:''}</span>`:'<span class="product-row-cost-placeholder" aria-hidden="true"></span>';
   const roasCell=showCost?`<span class="product-row-roas ${colour}" role="img" aria-label="최소 ROAS ${colourLabel}" title="최소 ROAS ${colourLabel}"></span>`:'<span class="product-row-roas-placeholder" aria-hidden="true"></span>';
-  return `<span class="product-row-photo" aria-hidden="true">${img}</span><span class="product-row-name" title="${esc(p.name)}"><span>${esc(p.name)}</span>${basketLabels(p)}</span><span class="product-row-batch" aria-label="${esc(batch||'차수 미확인')}">${esc(shortBatch||'–')}</span><span class="product-row-decision ${decisionClass(sale.decision)}">${esc(sale.decision)}</span>${costCell}<span class="product-row-price" aria-label="${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스마트스토어':''} 판매가 ${esc(price===null?'없음':money(price))}"><small>${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스스':'판매가'}</small><span>${esc(price===null?'판매가 없음':money(price))}</span></span><span class="product-row-stock" aria-label="재고 ${esc(stock)}${stock==='—'?'':'개'}"><small>재고</small><span>${esc(stock)}</span></span>${roasCell}<span class="product-row-market">${marks}</span><span class="product-row-arrow" aria-hidden="true">⌄</span>`;
+  return `<span class="product-row-photo" aria-hidden="true">${img}</span><span class="product-row-name" title="${esc(p.name)}"><span>${esc(p.name)}</span>${basketLabels(p)}</span><span class="product-row-batch" aria-label="${esc(batch||'차수 미확인')}">${esc(shortBatch||'–')}</span><span class="product-row-decision ${decisionClass(sale.decision)}">${esc(sale.decision)}</span>${costCell}<span class="product-row-price" aria-label="${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스마트스토어':''} 판매가 ${esc(price===null?'없음':money(price))}"><small>${channel==='store'?'매장':channel==='own'?'자사몰':channel==='smart'?'스스':'판매가'}</small><span>${esc(price===null?'판매가 없음':money(price))}</span></span><span class="product-row-stock" aria-label="재고 ${esc(stock)}${stock==='—'?'':'개'}"><small>재고</small><span>${esc(stock)}</span></span>${roasCell}<span class="product-row-market" aria-hidden="true"></span><span class="product-row-arrow" aria-hidden="true">⌄</span>`;
 }
 function updateRowSummary(card,p){
   const button=card?.querySelector('[data-product-toggle]');
@@ -352,7 +348,7 @@ function renderProducts(){
   const basket = queryBasket();
   $('view-p').toggleAttribute('data-basket-search',Boolean(basket));
   const shown=ordered(products.filter(matching));
-  $('sum-p').innerHTML=`<span>상품 <b>${shown.length}</b>개</span><span>${isLive?'새 상품 장부':'금액과 상품은 가상의 예시'}</span>`;
+  $('sum-p').innerHTML=`<span>상품 <b>${shown.length}</b>개</span>${isLive?'':'<span>금액과 상품은 가상의 예시</span>'}`;
   const emptyMessage = basket ? '이 바구니에 담긴 상품이 없어요.' :
     searchText(state.productQuery) ? '일치하는 상품이 없어요. 검색어 또는 판매 상태를 바꿔 보세요.' : '조건에 맞는 상품이 없어요. 필터를 바꿔 주세요.';
   $('grid-p').innerHTML=tagBatchBar()+(shown.length?shown.map(card).join(''):`<div class="empty-card">${emptyMessage}</div>`);

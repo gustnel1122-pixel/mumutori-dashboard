@@ -32,7 +32,7 @@ test('missing or unsafe brief fields and future timestamp do not become decision
  assert.equal(readOwnerBrief({...brief,summary:{decision:'enable',reason:'example'}},day,at),null);
  assert.equal(readOwnerBrief({...brief,sourceRef:'https://evil.test/file/d/id/view'},day,at).sourceRef,null);
 });
-test('targeted home PWA version updates stale home without perpetual other-page prompt',async()=>{
+test('every page carries the version the worker answers, so no page shows a perpetual update prompt',async()=>{
  const {readFile}=await import('node:fs/promises');
  const {runInNewContext}=await import('node:vm');
  const worker=await readFile(new URL('../sw.js',import.meta.url),'utf8'),html=await readFile(new URL('../index.html',import.meta.url),'utf8');
@@ -51,6 +51,4 @@ test('targeted home PWA version updates stale home without perpetual other-page 
   const tag=body.match(/data-build="([^"]+)"/);
   if(tag)assert.equal(get(name),tag[1],name);
  }
- assert.notEqual(get('ads.html'),get('index.html'));
- assert.notEqual(get('sales.html'),get('index.html'));
 });

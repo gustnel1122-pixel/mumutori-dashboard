@@ -1,0 +1,39 @@
+.ht-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:22px}
+.ht-head h1{font-size:32px;letter-spacing:-1.4px;margin:0;color:#143d2f}
+.ht-head span{font-size:13px;color:#5d6d64}
+.ht-head .ht-stale{color:#fff;background:#a44235;padding:7px 12px;border-radius:6px;font-weight:700}
+.ht-todos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:3px solid #143d2f;border-bottom:1px solid #cfd8d0;margin-bottom:26px}
+.ht-todo{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;padding:20px 18px;color:#5d6d64;text-decoration:none;border-left:1px solid #dfe5de}
+.ht-todo:first-child{border-left:0;padding-left:4px}
+.ht-todo b{grid-row:1/3;font-size:20px;font-weight:700;letter-spacing:-1px;color:#8b9790}
+.ht-todo span{font-size:15px;font-weight:700;align-self:end}
+.ht-todo small{font-size:12px;align-self:start;margin-top:3px;min-height:16px}
+.ht-todo.on b{font-size:42px;line-height:1;color:#b0432f}.ht-todo.on span{color:#25352f}
+.ht-todo em,.ht-big em{font-style:normal;font-size:.45em;margin-left:2px;letter-spacing:0}
+a.ht-todo:hover{background:#edf4ef}
+.ht-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.ht-card{background:#fff;border:1px solid #dfe5de;border-radius:10px;padding:22px 24px;scroll-margin-top:16px}
+.ht-card h2{font-size:15px;margin:0;color:#25352f}.ht-card h2 small{font-weight:500;color:#6b7a71;font-size:12px;margin-left:9px}
+.ht-card .ht-second{margin-top:24px;padding-top:20px;border-top:1px solid #e5eae5}
+.ht-big{font-size:38px;font-weight:800;letter-spacing:-1.6px;line-height:1.1;margin:10px 0 0;color:#143d2f}
+.ht-sub{font-size:12px;margin:8px 0 0;color:#6b7a71}
+.ht-bars{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:14px}
+.ht-bars li{display:grid;grid-template-columns:128px 1fr 104px;align-items:center;gap:12px;font-size:14px}
+.ht-bars span{font-weight:600}.ht-bars small{display:block;font-weight:500;font-size:12px;color:#6b7a71;margin-top:2px}
+.ht-bars i{height:12px;background:#edf1ec;border-radius:3px;overflow:hidden}.ht-bars u{display:block;height:100%;background:#2d6650;border-radius:3px}
+.ht-bars b{text-align:right;font-variant-numeric:tabular-nums}
+.ht-list{list-style:none;margin:12px 0 0;padding:0}
+.ht-list li{display:grid;grid-template-columns:minmax(0,1fr) auto 58px;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid #eef2ee;font-size:14px}
+.ht-list li:first-child{border-top:0}.ht-list span{font-weight:600;overflow-wrap:anywhere}.ht-list small{font-size:12px;color:#6b7a71}
+.ht-list b{text-align:right;font-variant-numeric:tabular-nums}.ht-list .zero{color:#b0432f}
+.ht-ads{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.ht-ads th,.ht-ads td{padding:9px 0;text-align:right;font-variant-numeric:tabular-nums}
+.ht-ads th:first-child{text-align:left}.ht-ads thead th{font-size:12px;font-weight:500;color:#6b7a71;padding:0}.ht-ads tbody tr+tr>*{border-top:1px solid #eef2ee}
+.ht-none{font-size:14px;margin:12px 0}
+@media(max-width:1000px){.ht-todos{grid-template-columns:1fr 1fr}.ht-todo:nth-child(odd){border-left:0;padding-left:4px}.ht-todo:nth-child(n+3){border-top:1px solid #dfe5de}}
+@media(max-width:760px){.ht-head{display:block;margin-bottom:16px}.ht-head h1{font-size:26px}.ht-head span{display:inline-block;margin-top:6px}
+.ht-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ht-card{padding:19px 17px}.ht-todo{padding:15px 10px;column-gap:10px}.ht-todo.on b{font-size:32px}.ht-todo span{font-size:14px}.ht-big{font-size:32px}
+.ht-bars li{grid-template-columns:96px 1fr 88px;gap:9px}}
+.ad-daily{margin-bottom:26px}.ad-scroll{overflow-x:auto}.ad-days{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;white-space:nowrap}
+.ad-days th,.ad-days td{padding:8px 12px;text-align:right;font-variant-numeric:tabular-nums}.ad-days thead th{font-size:12px;font-weight:600;color:#6b7a71;padding-bottom:4px}
+.ad-days th[colspan]{color:#25352f;font-size:14px}.ad-days tr:not(:last-child) th:first-child,.ad-days tbody th{text-align:left;padding-left:0}.ad-days tbody tr>*{border-top:1px solid #eef2ee}.ad-days .off{color:#9aa69f}
