@@ -1,12 +1,12 @@
-// 첫 화면: 지금 할 일 · 이번 달 매출과 쓴 돈 · 품절 · 어제 광고. 이전 화면은 home-ad-reports.js · overview-legacy.js와 Git 기록에 있다.
-const {mountHomeToday}=await import(`../home-today.js?v=${document.body.dataset.build}`);
+// 첫 화면: 회사 — 부서 일곱 곳의 오늘, 사장님 결재함, 이번 달 돈, 올라온 제안, 품절. 이전 화면은 home-ad-reports.js · overview-legacy.js와 Git 기록에 있다.
+const {mountCompany}=await import(`../company-home.js?v=${document.body.dataset.build}`);
 let serial=0, cleanup=()=>{};
 export default function overview(){
   cleanup();
   const generation=String(++serial);
   queueMicrotask(()=>{
-    const host=document.getElementById('home-today');
-    if(host?.dataset.generation===generation)cleanup=mountHomeToday(host);
+    const host=document.getElementById('company-home');
+    if(host?.dataset.generation===generation)cleanup=mountCompany(host);
   });
-  return `<section id="home-today" aria-label="운영 홈" data-generation="${generation}"><p class="ht-none" role="status">불러오는 중이에요.</p></section>`;
+  return `<section id="company-home" aria-label="운영 홈" data-generation="${generation}"><p class="ht-none" role="status">불러오는 중이에요.</p></section>`;
 }
