@@ -5,10 +5,10 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const num=v=>Number(v).toLocaleString('ko-KR');
 const day=v=>`${+v.slice(5,7)}/${+v.slice(8,10)}`;
 const dated=v=>`${day(v)} ${WEEKDAY[new Date(v+'T12:00:00Z').getUTCDay()]}요일`;
-const money=(v,cur)=>cur==='USD'?'US$'+Number(v).toFixed(2):num(Math.round(v))+'원';
+const money=(v,cur)=>cur==='USD'?'$'+Number(v).toFixed(2):num(Math.round(v))+'원';
 const kst=ms=>new Date(ms+324e5).toISOString().slice(0,10);
 // Firebase는 빈 목록과 빈 값을 지운다. 지워진 칸을 다시 채우고 그린다.
-export const filled=d=>({...d,lines:d.lines||[],days:d.days||[],from:d.from||[],goods:d.goods||[],words:d.words||[],ads:(d.ads||[]).map(a=>({...a,days:a.days||[]})),visits:{...d.visits,region:d.visits.region||[]}});
+export const filled=d=>({...d,lines:d.lines||[],days:d.days||[],from:d.from||[],goods:d.goods||[],words:d.words||[],ads:(d.ads||[]).map(a=>({...a,days:a.days||[]})),visits:{...d.visits,region:d.visits.region||[]},changes:(d.changes||[]).map(c=>({...c,seen:c.seen||[],goal:c.goal||[]})),paths:d.paths?{enter:d.paths.enter||[],rows:d.paths.rows||[]}:null});
 export const adState=a=>a.on?a.dark?{key:'bad',text:'켜졌는데 안 보임'}:{key:'on',text:'켜짐'}:{key:'off',text:a.last?`쉬는 중, ${day(a.last)}까지 씀`:'쉬는 중'};
 export const lineList=rows=>`<ol class="iv-lines">${rows.map(l=>`<li class="${l.bad?'bad':''}"><b>${esc(l.t)}</b><p>${esc(l.why)}</p>${l.todo?`<span><i>${esc(l.who||'총괄실')}이 할 일</i>${esc(l.todo)}</span>`:''}</li>`).join('')}</ol>`;
 const compare=(now,before,unit)=>`그 전 7일 ${num(before)}${unit}`;
@@ -26,25 +26,40 @@ function sources(rows){
 }
 const funnel=rows=>`<ol class="iv-steps">${rows.map(([name,n],i)=>`<li><span>${esc(name)}</span><i><u style="width:${n/Math.max(1,rows[0][1])*100}%"></u></i><b>${num(n)}번</b>${i?`<small>${rows[i-1][1]?Math.round(n/rows[i-1][1]*100):0}%</small>`:'<small></small>'}</li>`).join('')}</ol>`;
 const goods=rows=>rows.length?`<div class="ad-scroll"><table class="iv-goods"><thead><tr><th>상품</th><th>봄</th><th>담음</th><th>삼</th><th>남은 것</th></tr></thead><tbody>${rows.map(g=>`<tr><th>${esc(g.name)}</th><td>${num(g.seen)}</td><td class="${g.cart?'':'zero'}">${num(g.cart)}</td><td class="${g.buy?'':'zero'}">${num(g.buy)}</td><td>${g.left==null?'':num(g.left)+'개'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="ht-none">없음</p>';
-function ads(d){
-  const week=a=>a.days.filter(r=>r.d>=d.week[0]).reduce((s,r)=>({spend:s.spend+r.spend,seen:s.seen+r.seen,clicks:s.clicks+r.clicks}),{spend:0,seen:0,clicks:0});
-  const rows=[...d.ads].sort((a,b)=>b.on-a.on),used=rows.filter(a=>a.days.some(r=>r.spend)),dates=[...new Set(used.flatMap(a=>a.days.map(r=>r.d)))].sort().reverse();
-  return `<ul class="iv-ads">${rows.map(a=>{const s=adState(a),w=week(a);return `<li><header><b>${esc(a.name)}</b><em class="${s.key}">${esc(s.text)}</em></header>${a.on||w.spend?`<dl><div><dt>7일 쓴 돈</dt><dd>${money(w.spend,a.cur)}</dd></div><div><dt>보인 횟수</dt><dd>${num(w.seen)}</dd></div><div><dt>누른 횟수</dt><dd>${num(w.clicks)}</dd></div><div><dt>한 번 누를 때</dt><dd>${w.clicks?money(w.spend/w.clicks,a.cur):'없음'}</dd></div><div><dt>산 것</dt><dd>${a.buy7==null?'아직 못 셈':num(a.buy7)+'번'}</dd></div></dl>`:''}</li>`;}).join('')}</ul>
-  ${d.words.length?`<h3>파워링크에서 7일 동안 누른 말</h3><ul class="iv-words">${d.words.map(w=>`<li>${esc(w.word)} <b>${num(w.clicks)}번</b><small>${num(w.spend)}원</small></li>`).join('')}</ul>`:''}
+const cells=(r,a)=>`<td>${money(r.spend,a.cur)}</td><td class="wide">${num(r.seen)}</td><td>${num(r.clicks)}</td><td class="wide">${r.clicks?money(r.spend/r.clicks,a.cur):''}</td><td>${r.gone==null?'':r.gone+'%'}</td><td>${r.cart==null?'':num(r.cart)}</td><td>${r.buy==null?'아직 못 셈':num(r.buy)}</td>`;
+// 네이버와 인스타를 따로(사장님 12/26 14:53). 광고마다 7일과 4주를 같은 칸으로 견준다.
+function adBoard(d,list){
+  const rows=[...list].sort((a,b)=>b.on-a.on),used=rows.filter(a=>a.days.some(r=>r.spend)),dates=[...new Set(used.flatMap(a=>a.days.map(r=>r.d)))].sort().reverse();
+  const week=a=>a.days.filter(r=>r.d>=d.week[0]).reduce((s,r)=>({...s,spend:s.spend+r.spend,seen:s.seen+r.seen,clicks:s.clicks+r.clicks}),{spend:0,seen:0,clicks:0,cart:a.cart7,gone:a.gone7,buy:a.buy7});
+  return `<ul class="iv-ads">${rows.map(a=>{const s=adState(a),w=week(a),all=a.all?.clicks&&!(a.all.since>=d.week[0]&&w.clicks===a.all.clicks)?a.all:null;return `<li><header><b>${esc(a.name)}</b><em class="${s.key}">${esc(s.text)}</em></header>${a.on||w.spend||all?`<div class="ad-scroll"><table class="iv-ad"><thead><tr><th></th><th>쓴 돈</th><th class="wide">보임</th><th>누름</th><th class="wide">한 번 누를 때</th><th>바로 나감</th><th>담음</th><th>삼</th></tr></thead><tbody>${a.on||w.spend?`<tr><th>7일</th>${cells(w,a)}</tr>`:''}${all?`<tr><th>${all.since?day(all.since)+'부터':'4주'}</th>${cells({seen:0,...all},a)}</tr>`:''}</tbody></table></div>`:''}</li>`;}).join('')}</ul>
   ${dates.length?`<details class="iv-table"><summary>2주 날짜별로 보기</summary><div class="ad-scroll"><table class="ad-days"><thead><tr><th rowspan="2">날짜</th>${used.map(a=>`<th colspan="2">${esc(a.name)}</th>`).join('')}</tr><tr>${used.map(()=>'<th>쓴 돈</th><th>클릭</th>').join('')}</tr></thead><tbody>${dates.map(x=>`<tr><th>${day(x)}</th>${used.map(a=>{const r=a.days.find(r=>r.d===x);return r?`<td>${money(r.spend,a.cur)}</td><td>${num(r.clicks)}</td>`:'<td colspan="2" class="off">0</td>';}).join('')}</tr>`).join('')}</tbody></table></div></details>`:''}`;
 }
+const words=rows=>rows.length?`<h3>파워링크에서 7일 동안 누른 말</h3><ul class="iv-words">${rows.map(w=>`<li>${esc(w.word)} <b>${num(w.clicks)}번</b><small>${num(w.spend)}원</small></li>`).join('')}</ul>`:'';
+const part=(n,all)=>all?Math.round(n/all*100):0;
+// 손님 길: 처음 연 화면 → 화면마다 거기서 끝낸 사람과 다음에 간 곳.
+const paths=p=>`<h3>처음 연 화면</h3><div class="ad-scroll"><table class="iv-enter"><thead><tr><th>화면</th><th>들어옴</th><th>바로 나감</th><th>담음</th><th>삼</th></tr></thead><tbody>${p.enter.map(r=>`<tr><th>${esc(r.name)}</th><td>${num(r.n)}</td><td>${num(r.gone)}<small>${part(r.gone,r.n)}%</small></td><td class="${r.cart?'':'zero'}">${num(r.cart)}</td><td class="${r.buy?'':'zero'}">${num(r.buy)}</td></tr>`).join('')}</tbody></table></div>
+  <h3>화면마다 어디서 나갔나</h3><div class="ad-scroll"><table class="iv-leave"><thead><tr><th>화면</th><th>본 사람</th><th>여기서 나감</th><th class="iv-bar"></th><th>다음에 간 곳</th></tr></thead><tbody>${p.rows.map(r=>{const out=part(r.out,r.n);return `<tr><th>${esc(r.name)}</th><td>${num(r.n)}명</td><td class="${r.n>=40&&out>=25?'hot':''}">${num(r.out)}명<small>4주 평균 ${part(r.out4,r.n4)}%</small></td><td class="iv-bar"><i style="width:${out}%"></i><span>${out}%</span></td><td>${(r.next||[]).map(([n,c])=>`${esc(n)} <b>${c}%</b>`).join('<br>')||'없음'}</td></tr>`;}).join('')}</tbody></table></div>`;
+const VERDICT={up:'늘었어요',down:'줄었어요',same:'차이 없음'};
+export const changeCard=c=>{const wait=c.after[1]<c.full;return `<li><header><b>${esc(c.title)}</b><em class="${c.verdict}">${wait&&c.verdict==='same'?'아직 차이 없음':VERDICT[c.verdict]}</em></header>
+  <table class="iv-vs"><thead><tr><th>100번 들어오면</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead><tbody>${c.goal.map(g=>`<tr><th>${esc(g.t)}</th><td>${num(g.ap)}번</td><td><b>${num(g.bp)}번</b></td></tr>`).join('')}</tbody></table>
+  <p>바꾸기 전 ${day(c.before[0])}~${day(c.before[1])} ${num(c.n[0])}번, 바꾼 뒤 ${day(c.after[0])}~${day(c.after[1])} ${num(c.n[1])}번 들어온 것으로 셌어요. 광고로 온 방문은 뺐어요.${wait?` ${day(c.full)}에 2주치가 다 차요.`:''}${c.note?` ${esc(c.note)}.`:''}</p>
+  ${c.seen.length?`<p>${c.seen.map(s=>`${esc(s.t)}: ${num(s.view)}번 보이고 ${num(s.click)}번 눌림`).join('<br>')}</p>`:''}</li>`;};
 export function renderInsight(raw,now=Date.now()){
   const d=filled(raw),v=d.visits,stale=now-Date.parse(d.at)>STALE_H*36e5||d.through<kst(now-2*864e5);
   return `<header class="ht-head"><h1>손님과 광고</h1><span class="${stale?'ht-stale':''}">${stale?'자료가 멈췄어요. ':''}${dated(d.through)}까지</span></header>
+  <nav class="iv-jump" aria-label="이 화면에서 찾기"><a href="#iv-come">어디서 왔나</a>${d.paths?'<a href="#iv-path">손님 길</a>':''}${d.changes.length?'<a href="#iv-change">바꾼 뒤</a>':''}<a href="#iv-naver">네이버 광고</a><a href="#iv-insta">인스타 광고</a></nav>
   <section class="ht-card iv-know"><h2>알게 된 것</h2>${lineList(d.lines)}</section>
   <section class="ht-card"><h2>자사몰에 들어온 손님</h2>
     <ul class="iv-nums"><li><span>${day(d.through)} 온 손님</span><b>${num(v.yday)}<em>명</em></b></li><li><span>7일 방문, 광고 빼고</span><b>${num(v.free)}<em>번</em></b><small>${compare(v.free,v.freePrev,'번')}</small></li><li><span>7일 방문, 광고로</span><b>${num(v.ad)}<em>번</em></b><small>${compare(v.ad,v.adPrev,'번')}</small></li><li><span>7일 주문</span><b>${num(v.orders)}<em>건</em></b><small>${compare(v.orders,v.ordersPrev,'건')}</small></li></ul>
     ${chart(d.days)}
     <p class="iv-who">7일 방문 중 <b>처음 온 방문 ${v.newPct}%</b>, <b>휴대폰 ${v.phonePct}%</b>. 많이 온 곳은 ${v.region.map(([n,c])=>`${esc(n)} ${num(c)}명`).join(', ')}.</p></section>
-  <section class="ht-card"><h2>어디서 왔나</h2>${sources(d.from)}</section>
+  <section class="ht-card" id="iv-come"><h2>어디서 왔나</h2>${sources(d.from)}</section>
+  ${d.changes.length?`<section class="ht-card" id="iv-change"><h2>자사몰 바꾼 뒤<small>바꾸기 전과 견줌</small></h2><ul class="iv-changes">${d.changes.map(changeCard).join('')}</ul></section>`:''}
+  ${d.paths?`<section class="ht-card" id="iv-path"><h2>손님 길<small>7일, 광고 빼고</small></h2>${paths(d.paths)}</section>`:''}
   <div class="ht-grid"><section class="ht-card"><h2>들어와서 살 때까지<small>7일 방문</small></h2>${funnel(d.funnel)}</section>
   <section class="ht-card"><h2>많이 본 상품<small>7일</small></h2>${goods(d.goods.slice(0,8))}</section></div>
-  <section class="ht-card"><h2>광고</h2>${ads(d)}</section>
+  <section class="ht-card" id="iv-naver"><h2>네이버 광고</h2>${adBoard(d,d.ads.filter(a=>a.id!=='insta'))}${words(d.words)}</section>
+  <section class="ht-card" id="iv-insta"><h2>인스타 광고</h2>${adBoard(d,d.ads.filter(a=>a.id==='insta'))}</section>
   <p class="iv-foot">구글 애널리틱스와 네이버 광고에서 읽은 숫자예요. 우리가 본 방문도 조금 섞여 있고, 하루 이틀 지나면 숫자가 조금 바뀔 수 있어요.</p>`;
 }
 // 그래프: 손가락 · 마우스 · 화살표로 날을 고르면 맨 위 한 줄이 그 날 숫자로 바뀐다.

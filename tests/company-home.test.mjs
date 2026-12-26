@@ -47,7 +47,8 @@ test('자료가 30분 넘게 안 오면 멈췄다고 알린다',()=>{
 });
 const insight={version:1,at:new Date(at(0)).toISOString(),through:'2025-01-02',week:['2024-12-27','2025-01-02'],visits:{people:9,yday:3,free:30,freePrev:20,ad:0,adPrev:5,orders:1,ordersPrev:0,newPct:60,phonePct:80,region:[['서울',5]]},
   days:Array.from({length:28},(_,i)=>({d:new Date(Date.UTC(2024,11,6+i)).toISOString().slice(0,10),free:i+1,ad:0,orders:0})),from:[{name:'<b>인스타',n:20,prev:10,n4:100,buy4:2,ad:false}],funnel:[['들어옴',30],['상품을 봄',10]],goods:[{name:'감자',seen:5,cart:0,buy:0,left:null}],hours:Array(24).fill(0),words:[],
-  ads:[{id:'nshop',name:'네이버 쇼핑검색',on:true,budget:10000,cur:'KRW',days:[{d:'2025-01-02',spend:0,seen:0,clicks:0}],buy7:null,dark:'2025-01-01',last:null},{id:'insta',name:'인스타 광고',on:false,cur:'USD',days:[],buy7:0,dark:null,last:'2024-12-16'}],lines:[{id:'x',bad:true,t:'<i>안 보여요',why:'까닭',todo:'고치기',who:'마케팅팀'}]};
+  ads:[{id:'nshop',name:'네이버 쇼핑검색',on:true,budget:10000,cur:'KRW',days:[{d:'2025-01-02',spend:0,seen:0,clicks:0}],buy7:null,dark:'2025-01-01',last:null},{id:'insta',name:'인스타 광고',on:false,cur:'USD',days:[],buy7:0,dark:null,last:'2024-12-16'}],paths:{enter:[{name:'첫 화면',n:20,gone:5,cart:1,buy:0}],rows:[{id:'/',name:'<b>첫 화면',n:50,out:20,n4:100,out4:30,next:[['소품상점',60]]},{id:'/cart',name:'장바구니',n:2,out:0,n4:9,out4:1,next:[]}]},
+  changes:[{id:'c',title:'<i>띠배너',day:'2024-12-22',before:['2024-12-07','2024-12-20'],after:['2024-12-23','2024-12-25'],full:'2025-01-05',n:[610,77],verdict:'same',note:'',goal:[{t:'소품상점에 들어감',a:283,b:33,ap:46,bp:43}],seen:[]}],lines:[{id:'x',bad:true,t:'<i>안 보여요',why:'까닭',todo:'고치기',who:'마케팅팀'}]};
 test('손님과 광고: 켜졌는데 안 보이는 광고와 못 센 구매를 그대로 말하고, 글자를 안전하게 넣는다',()=>{
   const html=renderInsight(insight,at(0));
   assert.match(html,/켜졌는데 안 보임/);assert.match(html,/아직 못 셈/);assert.match(html,/쉬는 중, 12\/16까지 씀/);assert.match(html,/마케팅팀이 할 일/);
@@ -55,6 +56,21 @@ test('손님과 광고: 켜졌는데 안 보이는 광고와 못 센 구매를 �
   const cols=html.match(/<table class="iv-from">([\s\S]*?)<\/table>/)[1].split('</tr>');
   assert.equal(cols[0].match(/<th[ >]/g).length,cols[1].match(/<t[hd][ >]/g).length,'머리와 줄의 칸 수');
   assert.equal(renderInsight(prune(insight),at(0)),html);
+});
+test('손님과 광고: 네이버와 인스타를 따로, 손님 길과 바꾼 뒤를 보여 준다',()=>{
+  const html=renderInsight(insight,at(0)),piece=id=>html.split(`id="${id}"`)[1].split('</section>')[0];
+  assert.match(piece('iv-naver'),/네이버 쇼핑검색/);assert.doesNotMatch(piece('iv-naver'),/인스타/);assert.match(piece('iv-insta'),/인스타 광고/);
+  assert.match(piece('iv-path'),/20명<small>4주 평균 30%/);assert.match(piece('iv-path'),/소품상점 <b>60%/);assert.match(piece('iv-path'),/&lt;b&gt;첫 화면/);
+  assert.match(piece('iv-change'),/아직 차이 없음/);assert.match(piece('iv-change'),/1\/5에 2주치/);assert.match(piece('iv-change'),/&lt;i&gt;띠배너/);
+  for(const t of html.match(/<table class="iv-(leave|enter|vs|ad)">[\s\S]*?<\/table>/g)){const rows=t.split('</tr>').slice(0,-1).map(x=>x.match(/<t[hd][ >]/g).length);assert.equal(new Set(rows).size,1,'머리와 줄의 칸 수');}
+  const old={...insight};delete old.paths;delete old.changes;assert.doesNotMatch(renderInsight(old,at(0)),/iv-path|iv-change|undefined/);
+});
+test('다시 여쭌 줄에는 지난번에 쓰신 말과 총괄 답이 같이 보인다',()=>{
+  const ask={id:'q',text:'장부',why:'',options:[{id:'y',label:'네',say:'네'}]},row={...ask,since:1000},all={a:{ask:ask.id,text:'왜몰라?',at:900,reply:'<b>채웠어요',seen:950}};
+  const html=renderCompany({...doc,asks:[row]},at(1),undefined,all);
+  assert.match(html,/co-was"><b>왜몰라\?<\/b><span>총괄: &lt;b&gt;채웠어요/);assert.match(html,/data-pick/);
+  assert.match(renderCompany({...doc,asks:[{...row,id:'new',was:ask.id}]},at(1),undefined,all),/co-was/);
+  assert.doesNotMatch(renderCompany({...doc,asks:[{...row,since:1000+2592e5+1}]},at(1),undefined,all),/co-was/);
 });
 test('손님과 광고: 자료가 8시간 넘게 안 오면 멈췄다고 알린다',()=>{
   assert.doesNotMatch(renderInsight(insight,at(0)),/멈췄어요/);assert.match(renderInsight(insight,at(60*9)),/자료가 멈췄어요/);

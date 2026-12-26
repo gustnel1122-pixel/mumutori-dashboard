@@ -30,14 +30,16 @@ export function summary(doc){
 const face=(id,size,alt='')=>`<img src="src/company/${esc(id)}.webp?v=${esc(BUILD)}" width="${size}" height="${size}" alt="${esc(alt)}">`;
 // 그 줄이 생긴 뒤에 누른 마지막 답. 다시 여쭌 줄(since가 새로움)은 다시 비어 보인다.
 export const answersFor=(all,rows)=>Object.fromEntries(rows.flatMap(r=>{const a=Object.values(all||{}).filter(a=>a?.ask===r.id&&a.at>(r.since||0)).sort((x,y)=>y.at-x.at)[0];return a?[[r.id,a]]:[];}));
+// 다시 여쭌 줄에는 지난번에 쓰신 말과 총괄 답을 사흘 동안 같이 보여 준다. 답만 하고 사라지면 읽었는지 알 수 없다(사장님 12/26 "너가 언제 어떻게 보는거야?").
+export const pastFor=(all,rows)=>Object.fromEntries(rows.flatMap(r=>{const a=Object.values(all||{}).filter(a=>a?.reply&&(a.ask===r.id||a.ask===r.was)&&a.at<=(r.since||0)&&a.at>r.since-2592e5).sort((x,y)=>y.at-x.at)[0];return a?[[r.id,a]]:[];}));
 export function replyText(option,got){return [option.say,option.use&&got.map(([l,v])=>`${l} ${v}`).join(', ')].filter(Boolean).join(', ').slice(0,200);}
 // 고를 말이 마땅치 않을 때 어느 줄에서나 직접 쓴다(사장님 12/26). 맨 아래 한 줄은 아무 말이나 남기는 칸이다.
 const TALK={id:'talk',text:'총괄에게 하실 말',options:[],fields:[]};
 const status=a=>a.reply?`총괄: ${esc(a.reply)}`:a.seen?`총괄이 ${clock(a.seen)}에 읽었어요`:`${clock(a.at)}에 보냈어요`;
-function reply(r,a,ui){
+function reply(r,a,ui,past){
   const again=ui?.redo.has(r.id),talk=r===TALK,open=talk||ui?.free.has(r.id);
   if(a&&!again)return `<p class="co-sent"><b>${esc(a.text)}</b><span>${status(a)}</span><button type="button" data-again>${talk?'또 쓰기':'고쳐 답하기'}</button></p>`;
-  return `${r.fields.length?`<fieldset class="co-in"><legend>${esc(r.text||r.title)}</legend>${r.fields.map(f=>`<label class="${f.type==='text'?'long':''}">${esc(f.label)}<input type="text" ${f.type==='text'?'autocapitalize="none" maxlength="60"':'inputmode="decimal" maxlength="5"'} data-f="${esc(r.id)}.${esc(f.id)}" placeholder="${esc(f.hint)}"></label>`).join('')}</fieldset>`:''}${r.options.map((o,i)=>`<button type="button" class="co-pick${i?'':' main'}" data-pick="${esc(o.id)}">${esc(o.label)}</button>`).join('')}${talk?'':`<button type="button" class="co-free" data-free aria-expanded="${!!open}">직접 쓰기</button>`}${open?`<span class="co-say"><textarea data-f="${esc(r.id)}.say" rows="2" maxlength="500" aria-label="${esc(r.text||r.title)} 직접 쓰기"></textarea><button type="button" class="co-pick main" data-pick="say">보내기</button></span>`:''}<span class="co-note" role="alert"></span>`;
+  return `${past?`<p class="co-was"><b>${esc(past.text)}</b><span>총괄: ${esc(past.reply)}</span></p>`:''}${r.fields.length?`<fieldset class="co-in"><legend>${esc(r.text||r.title)}</legend>${r.fields.map(f=>`<label class="${f.type==='text'?'long':''}">${esc(f.label)}<input type="text" ${f.type==='text'?'autocapitalize="none" maxlength="60"':'inputmode="decimal" maxlength="5"'} data-f="${esc(r.id)}.${esc(f.id)}" placeholder="${esc(f.hint)}"></label>`).join('')}</fieldset>`:''}${r.options.map((o,i)=>`<button type="button" class="co-pick${i?'':' main'}" data-pick="${esc(o.id)}">${esc(o.label)}</button>`).join('')}${talk?'':`<button type="button" class="co-free" data-free aria-expanded="${!!open}">직접 쓰기</button>`}${open?`<span class="co-say"><textarea data-f="${esc(r.id)}.say" rows="2" maxlength="500" aria-label="${esc(r.text||r.title)} 직접 쓰기"></textarea><button type="button" class="co-pick main" data-pick="say">보내기</button></span>`:''}<span class="co-note" role="alert"></span>`;
 }
 const minutes=r=>{const [h,m]=r.at.split(':');return h*60+ +m;}, byTime=(a,b)=>minutes(a)-minutes(b);
 const WORD={done:'끝',part:'일부',stuck:'막힘',miss:'안 됨',run:'하는 중',wait:'예정'};
@@ -59,13 +61,13 @@ function team(t,doc,open){
 }
 const list=(rows,cells)=>rows.length?`<ul class="ht-list">${rows.map(r=>`<li>${cells(r)}</li>`).join('')}</ul>`:'<p class="ht-none">없음</p>';
 // 손님과 광고(사장님 12/26 11:03): 어제까지의 손님 수와 알게 된 것 세 줄. 나머지는 광고 화면에.
-const look=v=>v?`<section class="co-look" id="co-look"><h2 class="co-title">손님과 광고<a href="ads.html">다 보기</a></h2><div><ul class="iv-nums"><li><span>${day(v.through)} 온 손님</span><b>${num(v.yday)}<em>명</em></b></li><li><span>7일 방문</span><b>${num(v.free)}<em>번</em></b><small>그 전 ${num(v.freePrev)}번, 광고 뺌</small></li><li><span>7일 주문</span><b>${num(v.orders)}<em>건</em></b><small>그 전 ${num(v.ordersPrev)}건</small></li></ul>${lineList(v.lines||[])}</div></section>`:'';
+const look=v=>v?`<section class="co-look" id="co-look"><h2 class="co-title">손님과 광고<a href="ads.html">다 보기</a></h2><div><ul class="iv-nums"><li><span>${day(v.through)} 온 손님</span><b>${num(v.yday)}<em>명</em></b></li><li><span>7일 방문</span><b>${num(v.free)}<em>번</em></b><small>그 전 ${num(v.freePrev)}번, 광고 뺌</small></li><li><span>7일 주문</span><b>${num(v.orders)}<em>건</em></b><small>그 전 ${num(v.ordersPrev)}건</small></li></ul>${lineList(v.lines||[])}${v.change?`<p class="co-change"><b>${esc(v.change.t)}</b> ${esc(v.change.why)}</p>`:''}</div></section>`:'';
 // Firebase는 빈 목록([])을 저장하지 않고 지운다. 비어 있던 칸을 다시 채워 넣고 그린다.
 const choice=r=>({...r,options:r.options||[],fields:r.fields||[]});
 const filled=doc=>({...doc,asks:(doc.asks||[]).map(choice),proposals:(doc.proposals||[]).map(choice),home:{...doc.home,sales:doc.home.sales||[],best:doc.home.best||[],stock:{out:doc.home.stock?.out||[],soon:doc.home.stock?.soon||[]}},
   teams:doc.teams.map(t=>({...t,links:t.links||[],now:t.now||[],last:t.last||[],did:t.did||[],lastDid:t.lastDid||[],week:t.week||[]}))});
 export function renderCompany(raw,now=Date.now(),open,all,ui){
-  const doc=filled(raw),got=answersFor(all,[...doc.asks,...doc.proposals,TALK]),answer=r=>reply(r,got[r.id],ui),wide=a=>a.fields.length||a.goods?.length||got[a.id]||ui?.free.has(a.id)||ui?.redo.has(a.id),left=doc.asks.filter(a=>!got[a.id]).length;
+  const doc=filled(raw),got=answersFor(all,[...doc.asks,...doc.proposals,TALK]),was=pastFor(all,[...doc.asks,...doc.proposals]),answer=r=>reply(r,got[r.id],ui,was[r.id]),wide=a=>was[a.id]||a.fields.length||a.goods?.length||got[a.id]||ui?.free.has(a.id)||ui?.redo.has(a.id),left=doc.asks.filter(a=>!got[a.id]).length;
   const {sales,spend,stock,best}=doc.home,total=sales.reduce((s,r)=>s+r.won+(r.est||0),0),about=sales.some(r=>r.est)?'<em>약</em> ':'',stale=staleMinutes(doc,now)>STALE_MIN,month=+doc.home.month.slice(5);
   const [,m,d]=doc.day.split('-').map(Number),faces=Object.fromEntries(doc.teams.map(t=>[t.id,t]));
   return `<header class="co-head"><h1>${m}월 ${d}일 ${weekday(doc.day)}요일</h1><p>${esc(summary(doc))}</p><span class="${stale?'co-stale':''}">${stale?`자료가 멈췄어요. 마지막 ${doc.day===new Date(now+324e5).toISOString().slice(0,10)?'':day(doc.at)+' '}`:''}${clock(doc.at)}${stale?'':' 기준'}</span>${link(doc.board)?`<a class="co-talk" href="${esc(doc.board)}" target="_blank" rel="noopener">보고판 열기</a>`:''}</header>
