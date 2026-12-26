@@ -23,6 +23,11 @@ test('막힌 일이 앞에 오고, 돈은 셈한 값이면 약이라 쓰고, 글
   const html=renderCompany(doc,at(1));
   assert.match(html,/로그인이 풀려 못 함/);assert.match(html,/<em>약<\/em> 4,500<em>원/);assert.match(html,/약 3,500원/);assert.match(html,/&lt;b&gt;정하기/);assert.doesNotMatch(html,/javascript:/);assert.match(html,/https:\/\/drive\.google\.com\/x/);
 });
+test('답하기 단추는 말을 복사할 수 있게 담고 보고판을 연다',()=>{
+  const html=renderCompany({...doc,board:'https://claude.ai/artifact/x',asks:[{text:'세기',why:'',say:'고추  식빵 ',label:'개수 답하기'},{text:'정하기',why:'',say:'재주문'},{text:'보기만',why:'',say:''}]},at(1));
+  assert.match(html,/data-word="고추  식빵 " href="https:\/\/claude\.ai\/artifact\/x"[^>]*>개수 답하기</);assert.match(html,/data-word="재주문"[^>]*>&quot;재주문&quot; 답하기</);assert.match(html,/co-how/);
+  assert.equal(html.split('co-answer').length-1,3);
+});
 test('저장소가 빈 목록과 빈 값을 지우고 돌려줘도 똑같이 그린다',()=>{
   const prune=v=>{if(Array.isArray(v)){const a=v.map(prune);return a.length?a:undefined;}if(v&&typeof v==='object'){const o=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,prune(x)]).filter(([,x])=>x!==undefined&&x!==null));return Object.keys(o).length?o:undefined;}return v;};
   for(const d of [doc,{...doc,asks:[],proposals:[],home:{...doc.home,best:[],stock:{out:[],soon:[]}}}])assert.equal(renderCompany(prune(d),at(1)),renderCompany(d,at(1)));

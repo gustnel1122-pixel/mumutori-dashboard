@@ -26,7 +26,8 @@ export function summary(doc){
   return rows.some(r=>r.state!=='wait')?say('오늘',rows):'아직 출근 전이에요. '+say('어제',doc.teams.flatMap(t=>t.last));
 }
 const face=(id,size,alt='')=>`<img src="src/company/${esc(id)}.webp?v=${esc(BUILD)}" width="${size}" height="${size}" alt="${esc(alt)}">`;
-const say=(word,board)=>!word?'':`<span class="co-say">${board?`<a href="${esc(board)}" target="_blank" rel="noopener">보고판에</a>`:"보고판에"} <b>${esc(word)}</b></span>`;
+// 답은 보고판 대화방에 쓴다(사장님 12/26 "답은어디다하는데?"). 누르면 그 말을 복사하고 보고판을 연다. 여기서 바로 일을 시키지는 않는다.
+const say=(r,board)=>!r.say?'':board?`<a class="co-answer" data-word="${esc(r.say)}" href="${esc(board)}" target="_blank" rel="noopener">${esc(r.label||`"${r.say}" 답하기`)}</a>`:`<span class="co-say">보고판에 <b>${esc(r.say)}</b></span>`;
 const minutes=r=>{const [h,m]=r.at.split(':');return h*60+ +m;}, byTime=(a,b)=>minutes(a)-minutes(b);
 const WORD={done:'끝',part:'일부',stuck:'막힘',miss:'안 됨',run:'하는 중',wait:'예정'};
 const shift=r=>`<li class="${esc(r.state)}"><time>${esc(r.at)}</time><b>${esc(r.name)}</b><span>${esc(r.line)}</span><i>${WORD[r.state]||''}</i></li>`;
@@ -56,13 +57,13 @@ export function renderCompany(raw,now=Date.now(),open){
   return `<header class="co-head"><h1>${m}월 ${d}일 ${weekday(doc.day)}요일</h1><p>${esc(summary(doc))}</p><span class="${stale?'co-stale':''}">${stale?`자료가 멈췄어요. 마지막 ${doc.day===new Date(now+324e5).toISOString().slice(0,10)?'':day(doc.at)+' '}`:''}${clock(doc.at)}${stale?'':' 기준'}</span>${link(doc.board)?`<a class="co-talk" href="${esc(doc.board)}" target="_blank" rel="noopener">총괄에게 말하기</a>`:''}</header>
   <nav class="co-floor" aria-label="부서">${doc.teams.map(t=>{const s=teamState(t,doc.day);return `<a href="#team-${esc(t.id)}" class="${s.key}">${face(t.face,104)}<b>${esc(t.name)}</b><span>${esc(s.text)}</span></a>`;}).join('')}</nav>
   <div class="co-top">
-    <section class="co-asks"><h2>사장님 결재함<small>${doc.asks.length}건</small></h2>${doc.asks.length?`<ol>${doc.asks.map(a=>`<li><b>${esc(a.text)}</b><p>${esc(a.why)}</p><div>${link(a.link)?`<a href="${esc(a.link)}" target="_blank" rel="noopener">보기</a>`:''}${link(a.href)?`<a href="${esc(a.href)}">열기</a>`:''}${say(a.say,link(doc.board))}</div></li>`).join('')}</ol>`:'<p class="ht-none">없음</p>'}</section>
+    <section class="co-asks"><h2>사장님 결재함<small>${doc.asks.length}건</small></h2>${link(doc.board)&&doc.asks.some(a=>a.say)?'<p class="co-how">답하기를 누르면 말이 복사되고 보고판이 열려요. 대화 칸에 붙여 넣고 보내면 돼요.</p>':''}${doc.asks.length?`<ol>${doc.asks.map(a=>`<li><b>${esc(a.text)}</b><p>${esc(a.why)}</p><div>${link(a.link)?`<a href="${esc(a.link)}" target="_blank" rel="noopener">보기</a>`:''}${link(a.href)?`<a href="${esc(a.href)}">열기</a>`:''}${say(a,link(doc.board))}</div></li>`).join('')}</ol>`:'<p class="ht-none">없음</p>'}</section>
     <section class="co-money"><h2>${month}월 매출</h2><p class="ht-big">${about}${num(total)}<em>원</em></p>
       <ul>${sales.map(r=>`<li><span>${esc(r.name)}<small>${r.est?`${day(r.through)} 뒤는 팔린 개수로 셈`:day(r.through)+'까지'}</small></span><b>${r.est?'약 ':''}${num(r.won+(r.est||0))}원</b></li>`).join('')}</ul>
       <h2>${month}월 쓴 돈</h2><p class="ht-big">${num(spend.r.amountKrw)}<em>원</em></p><small>${day(doc.home.spendThrough)}까지 장부에 적힌 것</small></section>
   </div>
   <h2 class="co-title">부서</h2><div class="co-teams">${doc.teams.map(t=>team(t,doc,open)).join('')}</div>
-  <section class="co-props"><h2 class="co-title">올라온 제안<small>2주 안에 올라온 것</small></h2>${doc.proposals.length?`<ul>${doc.proposals.map(p=>`<li>${faces[p.team]?face(faces[p.team].face,40,faces[p.team].name):''}<div><b>${esc(p.title)}</b><p>${esc(p.text)}</p></div><time>${day(p.day)}</time><div class="co-do">${link(p.link)?`<a href="${esc(p.link)}" target="_blank" rel="noopener">보기</a>`:''}${say(p.say,link(doc.board))}</div></li>`).join('')}</ul>`:'<p class="ht-none">없음</p>'}</section>
+  <section class="co-props"><h2 class="co-title">올라온 제안<small>2주 안에 올라온 것</small></h2>${doc.proposals.length?`<ul>${doc.proposals.map(p=>`<li>${faces[p.team]?face(faces[p.team].face,40,faces[p.team].name):''}<div><b>${esc(p.title)}</b><p>${esc(p.text)}</p></div><time>${day(p.day)}</time><div class="co-do">${link(p.link)?`<a href="${esc(p.link)}" target="_blank" rel="noopener">보기</a>`:''}${say(p,link(doc.board))}</div></li>`).join('')}</ul>`:'<p class="ht-none">없음</p>'}</section>
   <div class="ht-grid co-stock">
     <section class="ht-card" id="co-stock"><h2>품절<small>5개 이하, 한 달 판매순</small></h2>${list(stock.out,r=>`<span>${esc(r.name)}</span><small>한 달 ${num(r.sold)}개</small><b class="${r.left?'':'zero'}">${num(r.left)}개</b>`)}
       <h2 class="ht-second">곧 품절<small>2주 안</small></h2>${list(stock.soon,r=>`<span>${esc(r.name)}</span><small>한 달 ${num(r.sold)}개</small><b>${num(r.left)}개</b>`)}</section>
@@ -83,8 +84,10 @@ export function mountCompany(host){
       if(html!==last){last=html;host.innerHTML=html;}
     }catch{if(!closed&&!last)say('오늘 자료를 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.');}
   }
+  const copy=e=>{const a=e.target.closest?.('[data-word]');if(a)navigator.clipboard?.writeText(a.dataset.word).then(()=>{a.textContent='복사했어요';last='';}).catch(()=>{});};
+  host.addEventListener('click',copy);
   const again=()=>{if(!document.hidden&&auth?.current())load();};
   document.addEventListener('visibilitychange',again);timer=setInterval(again,60000);
   import('./fbauth.js?v=access20261028').then(a=>{if(closed)return;auth=a;off=a.onAuth(u=>{if(closed)return;u?load():say('로그인하면 회사가 보여요.',true);});}).catch(()=>say('로그인 도구를 불러오지 못했어요. 새로고침해 주세요.'));
-  return ()=>{closed=true;off();clearInterval(timer);document.removeEventListener('visibilitychange',again);};
+  return ()=>{closed=true;off();clearInterval(timer);host.removeEventListener('click',copy);document.removeEventListener('visibilitychange',again);};
 }

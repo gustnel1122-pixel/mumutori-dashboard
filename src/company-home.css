@@ -20,6 +20,8 @@
 .co-asks li div>a,.co-do>a,.co-links a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #174d3c;border-radius:6px;color:#174d3c;font-size:13px;font-weight:700;text-decoration:none;background:#fff}
 .co-asks li div>a:hover,.co-do>a:hover,.co-links a:hover{background:#edf4ef}
 .co-say{font-size:13px;color:#5d6d64}.co-say a{color:inherit}.co-asks .co-say b,.co-say b{font-size:13px;color:#143d2f;background:#f4dc92;padding:3px 8px;border-radius:4px;margin-left:2px}
+.co-asks li div>a.co-answer,.co-do>a.co-answer{background:#f4dc92;border-color:#f4dc92;color:#143d2f}.co-asks li div>a.co-answer:hover,.co-do>a.co-answer:hover{background:#ecd07c}
+.co-how{font-size:13px;line-height:1.5;color:#5d6d64;margin:6px 0 0}
 .co-money ul{list-style:none;margin:14px 0 22px;padding:0 0 18px;border-bottom:1px solid #e5eae5}.co-money li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;font-size:14px}
 .co-money li small{color:#6b7a71;margin-left:8px;font-size:12px}.co-money li b{font-variant-numeric:tabular-nums}.co-money>small{font-size:12px;color:#6b7a71}
 .co-money .ht-big{font-size:34px}
