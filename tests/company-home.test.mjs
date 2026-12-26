@@ -9,6 +9,7 @@ const team=(id,now,extra={})=>({id,name:id+'팀',face:'rice',job:'',links:[],num
 const doc={version:1,at:'2025-01-04T12:00:00+09:00',day:'2025-01-04',yday:'2025-01-03',board:'javascript:alert(1)',asks:[{text:'<b>정하기',why:'까닭',say:'올려',link:'javascript:alert(1)'}],proposals:[{team:'store',title:'양 키링',text:'',link:'https://drive.google.com/x',say:'양',day:'2025-01-02'}],
  teams:[team('store',[row('done'),row('wait','17:50')]),team('ads',[row('stuck','9:00','로그인이 풀려 못 함')]),team('letter',[],{people:true})],
  home:{month:'2025-01',sales:[{name:'매장',won:3000,through:'2025-01-02',est:500},{name:'자사몰',won:1000,through:'2025-01-03'}],spend:{r:{amountKrw:500},needs:0},spendThrough:'2025-01-03',stock:{out:[{name:'가',left:0,sold:4}],soon:[]},best:[{name:'나',sold:9,left:30}],soldThrough:'2025-01-03'}};
+const ui=(redo=[],free=[])=>({redo:new Set(redo),free:new Set(free)});
 const at=m=>Date.parse(doc.at)+m*6e4;
 test('부서 상태: 출근 전 · 일하는 중 · 막힘 · 끝',()=>{
   const s=rows=>teamState(team('x',rows),doc.day).text;
@@ -29,7 +30,11 @@ test('결재함에서 바로 고르고, 보낸 답과 총괄이 읽은 때를 �
   assert.match(html,/data-f="count\.a" placeholder="50"/);assert.match(html,/class="co-pick main" data-pick="send">개수 보내기</);assert.match(html,/결재함<small>2건/);
   assert.match(renderCompany(d,at(1),null,sent()),/고추 &lt;49&gt;<\/b><span>[\d:]+에 보냈어요/);assert.match(renderCompany(d,at(1),null,sent()),/결재함<small>1건/);
   assert.match(renderCompany(d,at(1),null,sent({seen:3000})),/에 읽었어요/);assert.match(renderCompany(d,at(1),null,sent({seen:3000,reply:'재고에 넣었어요'})),/총괄: 재고에 넣었어요/);
-  assert.match(renderCompany(d,at(1),null,sent(),new Set(['count'])),/data-pick="send"/);
+  assert.match(renderCompany(d,at(1),null,sent(),ui(['count'])),/data-pick="send"/);
+  assert.match(renderCompany(d,at(1),null,null,ui([],['b'])),/data-f="b\.say"/);assert.match(html,/data-f="talk\.say"/);assert.doesNotMatch(html,/data-f="count\.say"/);
+  assert.match(renderCompany(d,at(1),null,{k:{ask:'talk',text:'<i>내일 쉬어',at:2000,reply:'네'}}),/&lt;i&gt;내일 쉬어<\/b><span>총괄: 네<\/span><button type="button" data-again>또 쓰기/);
+  const pack=renderCompany({...d,asks:[{id:'pack-1',text:'빼 두기',why:'',goods:[{name:'토마토',qty:2,left:1},{name:'<땅콩>',qty:1}],options:[{id:'packed',label:'다 빼 뒀어',say:'다 빼 뒀어'}]}]},at(1));
+  assert.match(pack,/class="short">토마토 <b>2<\/b> 매장에 1개뿐/);assert.match(pack,/&lt;땅콩&gt; <b>1<\/b><\/span>/);
   assert.match(renderCompany({...d,asks:[{...ask,since:2500}]},at(1),null,sent()),/data-pick="send"/);
   assert.equal(replyText(ask.options[0],[['고추','49'],['걍빵','50']]),'고추 49, 걍빵 50');assert.equal(replyText({say:'올려',use:true},[['아이디','x']]),'올려, 아이디 x');
 });

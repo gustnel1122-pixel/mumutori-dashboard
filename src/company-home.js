@@ -30,11 +30,13 @@ const face=(id,size,alt='')=>`<img src="src/company/${esc(id)}.webp?v=${esc(BUIL
 // 그 줄이 생긴 뒤에 누른 마지막 답. 다시 여쭌 줄(since가 새로움)은 다시 비어 보인다.
 export const answersFor=(all,rows)=>Object.fromEntries(rows.flatMap(r=>{const a=Object.values(all||{}).filter(a=>a?.ask===r.id&&a.at>(r.since||0)).sort((x,y)=>y.at-x.at)[0];return a?[[r.id,a]]:[];}));
 export function replyText(option,got){return [option.say,option.use&&got.map(([l,v])=>`${l} ${v}`).join(', ')].filter(Boolean).join(', ').slice(0,200);}
+// 고를 말이 마땅치 않을 때 어느 줄에서나 직접 쓴다(사장님 12/26). 맨 아래 한 줄은 아무 말이나 남기는 칸이다.
+const TALK={id:'talk',text:'총괄에게 하실 말',options:[],fields:[]};
 const status=a=>a.reply?`총괄: ${esc(a.reply)}`:a.seen?`총괄이 ${clock(a.seen)}에 읽었어요`:`${clock(a.at)}에 보냈어요`;
-function reply(r,a,again){
-  if(!r.options.length)return '';
-  if(a&&!again)return `<p class="co-sent"><b>${esc(a.text)}</b><span>${status(a)}</span><button type="button" data-again>고쳐 답하기</button></p>`;
-  return `${r.fields.length?`<fieldset class="co-in"><legend>${esc(r.text||r.title)}</legend>${r.fields.map(f=>`<label class="${f.type==='text'?'long':''}">${esc(f.label)}<input type="text" ${f.type==='text'?'autocapitalize="none" maxlength="60"':'inputmode="decimal" maxlength="5"'} data-f="${esc(r.id)}.${esc(f.id)}" placeholder="${esc(f.hint)}"></label>`).join('')}</fieldset>`:''}${r.options.map((o,i)=>`<button type="button" class="co-pick${i?'':' main'}" data-pick="${esc(o.id)}">${esc(o.label)}</button>`).join('')}<span class="co-note" role="alert"></span>`;
+function reply(r,a,ui){
+  const again=ui?.redo.has(r.id),talk=r===TALK,open=talk||ui?.free.has(r.id);
+  if(a&&!again)return `<p class="co-sent"><b>${esc(a.text)}</b><span>${status(a)}</span><button type="button" data-again>${talk?'또 쓰기':'고쳐 답하기'}</button></p>`;
+  return `${r.fields.length?`<fieldset class="co-in"><legend>${esc(r.text||r.title)}</legend>${r.fields.map(f=>`<label class="${f.type==='text'?'long':''}">${esc(f.label)}<input type="text" ${f.type==='text'?'autocapitalize="none" maxlength="60"':'inputmode="decimal" maxlength="5"'} data-f="${esc(r.id)}.${esc(f.id)}" placeholder="${esc(f.hint)}"></label>`).join('')}</fieldset>`:''}${r.options.map((o,i)=>`<button type="button" class="co-pick${i?'':' main'}" data-pick="${esc(o.id)}">${esc(o.label)}</button>`).join('')}${talk?'':`<button type="button" class="co-free" data-free aria-expanded="${!!open}">직접 쓰기</button>`}${open?`<span class="co-say"><textarea data-f="${esc(r.id)}.say" rows="2" maxlength="500" aria-label="${esc(r.text||r.title)} 직접 쓰기"></textarea><button type="button" class="co-pick main" data-pick="say">보내기</button></span>`:''}<span class="co-note" role="alert"></span>`;
 }
 const minutes=r=>{const [h,m]=r.at.split(':');return h*60+ +m;}, byTime=(a,b)=>minutes(a)-minutes(b);
 const WORD={done:'끝',part:'일부',stuck:'막힘',miss:'안 됨',run:'하는 중',wait:'예정'};
@@ -59,14 +61,14 @@ const list=(rows,cells)=>rows.length?`<ul class="ht-list">${rows.map(r=>`<li>${c
 const choice=r=>({...r,options:r.options||[],fields:r.fields||[]});
 const filled=doc=>({...doc,asks:(doc.asks||[]).map(choice),proposals:(doc.proposals||[]).map(choice),home:{...doc.home,sales:doc.home.sales||[],best:doc.home.best||[],stock:{out:doc.home.stock?.out||[],soon:doc.home.stock?.soon||[]}},
   teams:doc.teams.map(t=>({...t,links:t.links||[],now:t.now||[],last:t.last||[],did:t.did||[],lastDid:t.lastDid||[],week:t.week||[]}))});
-export function renderCompany(raw,now=Date.now(),open,all,redo){
-  const doc=filled(raw),got=answersFor(all,[...doc.asks,...doc.proposals]),answer=r=>reply(r,got[r.id],redo?.has(r.id)),left=doc.asks.filter(a=>!got[a.id]).length;
+export function renderCompany(raw,now=Date.now(),open,all,ui){
+  const doc=filled(raw),got=answersFor(all,[...doc.asks,...doc.proposals,TALK]),answer=r=>reply(r,got[r.id],ui),wide=a=>a.fields.length||a.goods?.length||got[a.id]||ui?.free.has(a.id)||ui?.redo.has(a.id),left=doc.asks.filter(a=>!got[a.id]).length;
   const {sales,spend,stock,best}=doc.home,total=sales.reduce((s,r)=>s+r.won+(r.est||0),0),about=sales.some(r=>r.est)?'<em>약</em> ':'',stale=staleMinutes(doc,now)>STALE_MIN,month=+doc.home.month.slice(5);
   const [,m,d]=doc.day.split('-').map(Number),faces=Object.fromEntries(doc.teams.map(t=>[t.id,t]));
-  return `<header class="co-head"><h1>${m}월 ${d}일 ${weekday(doc.day)}요일</h1><p>${esc(summary(doc))}</p><span class="${stale?'co-stale':''}">${stale?`자료가 멈췄어요. 마지막 ${doc.day===new Date(now+324e5).toISOString().slice(0,10)?'':day(doc.at)+' '}`:''}${clock(doc.at)}${stale?'':' 기준'}</span>${link(doc.board)?`<a class="co-talk" href="${esc(doc.board)}" target="_blank" rel="noopener">총괄에게 말하기</a>`:''}</header>
+  return `<header class="co-head"><h1>${m}월 ${d}일 ${weekday(doc.day)}요일</h1><p>${esc(summary(doc))}</p><span class="${stale?'co-stale':''}">${stale?`자료가 멈췄어요. 마지막 ${doc.day===new Date(now+324e5).toISOString().slice(0,10)?'':day(doc.at)+' '}`:''}${clock(doc.at)}${stale?'':' 기준'}</span>${link(doc.board)?`<a class="co-talk" href="${esc(doc.board)}" target="_blank" rel="noopener">보고판 열기</a>`:''}</header>
   <nav class="co-floor" aria-label="부서">${doc.teams.map(t=>{const s=teamState(t,doc.day);return `<a href="#team-${esc(t.id)}" class="${s.key}">${face(t.face,104)}<b>${esc(t.name)}</b><span>${esc(s.text)}</span></a>`;}).join('')}</nav>
   <div class="co-top">
-    <section class="co-asks"><h2>사장님 결재함<small>${left}건</small></h2>${doc.asks.length?`<ol>${doc.asks.map(a=>`<li data-ask="${esc(a.id)}" class="${a.fields.length||got[a.id]?'wide':''}"><b>${esc(a.text)}</b><p>${esc(a.why)}</p><div>${answer(a)}${link(a.link)?`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkLabel||'보기')}</a>`:''}${link(a.href)?`<a href="${esc(a.href)}">열기</a>`:''}</div></li>`).join('')}</ol>`:'<p class="ht-none">없음</p>'}</section>
+    <section class="co-asks"><h2>사장님 결재함<small>${left}건</small></h2><ol>${doc.asks.map(a=>`<li data-ask="${esc(a.id)}" class="${wide(a)?'wide':''}"><b>${esc(a.text)}</b><p>${esc(a.why)}</p>${a.goods?.length?`<p class="co-goods">${a.goods.map(g=>`<span class="${g.left<g.qty?'short':''}">${esc(g.name)} <b>${num(g.qty)}</b>${g.left<g.qty?` 매장에 ${num(g.left)}개뿐`:''}</span>`).join('')}</p>`:''}<div>${answer(a)}${link(a.link)?`<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.linkLabel||'보기')}</a>`:''}${link(a.href)?`<a href="${esc(a.href)}">열기</a>`:''}</div></li>`).join('')}<li data-ask="talk" class="wide"><b>${TALK.text}</b><div>${answer(TALK)}</div></li></ol></section>
     <section class="co-money"><h2>${month}월 매출</h2><p class="ht-big">${about}${num(total)}<em>원</em></p>
       <ul>${sales.map(r=>`<li><span>${esc(r.name)}<small>${r.est?`${day(r.through)} 뒤는 팔린 개수로 셈`:day(r.through)+'까지'}</small></span><b>${r.est?'약 ':''}${num(r.won+(r.est||0))}원</b></li>`).join('')}</ul>
       <h2>${month}월 쓴 돈</h2><p class="ht-big">${num(spend.r.amountKrw)}<em>원</em></p><small>${day(doc.home.spendThrough)}까지 장부에 적힌 것</small></section>
@@ -81,13 +83,13 @@ export function renderCompany(raw,now=Date.now(),open,all,redo){
 }
 export function mountCompany(host){
   let closed=false,off=()=>{},auth=null,timer=0,last='',doc=null,all=null;
-  const redo=new Set();
+  const ui={redo:new Set(),free:new Set()};
   const say=(text,action)=>{last='';doc=null;host.innerHTML=`<p class="ht-none" role="status">${esc(text)}</p>`;if(action){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='구글 로그인';b.onclick=()=>auth.signIn().catch(()=>say('로그인하지 못했어요. 다시 눌러 주세요.',true));host.append(b);}};
   const read=async(path,query='')=>fetch(await auth.dbUrl(path)+query,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
   // 숫자를 적는 중에는 화면을 갈아 끼우지 않는다. 적어 둔 숫자는 새로 그린 뒤에도 남긴다.
   function draw(now){
     if(!doc||(!now&&document.activeElement?.matches?.('[data-f]')&&host.contains(document.activeElement)))return;
-    const open=new Set([...host.querySelectorAll('details[open]')].map(x=>x.dataset.team)),typed=new Map([...host.querySelectorAll('[data-f]')].map(x=>[x.dataset.f,x.value])),html=renderCompany(doc,Date.now(),open,all,redo);
+    const open=new Set([...host.querySelectorAll('details[open]')].map(x=>x.dataset.team)),typed=new Map([...host.querySelectorAll('[data-f]')].map(x=>[x.dataset.f,x.value])),html=renderCompany(doc,Date.now(),open,all,ui);
     if(html===last)return;
     last=html;host.innerHTML=html;host.querySelectorAll('[data-f]').forEach(x=>{x.value=typed.get(x.dataset.f)||'';});
   }
@@ -101,19 +103,21 @@ export function mountCompany(host){
     }catch{if(!closed&&!last)say('오늘 자료를 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.');}
   }
   async function pick(button){
-    const li=button.closest('[data-ask]'),{asks,proposals}=filled(doc),r=[...asks,...proposals].find(x=>x.id===li.dataset.ask),o=r?.options.find(x=>x.id===button.dataset.pick),me=auth?.current();if(!o||!me)return;
-    const note=t=>{li.querySelector('.co-note').textContent=t;},busy=v=>li.querySelectorAll('button,input').forEach(x=>{x.disabled=v;});
+    const li=button.closest('[data-ask]'),{asks,proposals}=filled(doc),r=[...asks,...proposals,TALK].find(x=>x.id===li.dataset.ask),o=button.dataset.pick==='say'?{id:'say',use:true}:r?.options.find(x=>x.id===button.dataset.pick),me=auth?.current();if(!o||!me)return;
+    const note=t=>{li.querySelector('.co-note').textContent=t;},busy=v=>li.querySelectorAll('button,input,textarea').forEach(x=>{x.disabled=v;});
     const got=r.fields.map(f=>[f.label,li.querySelector(`[data-f="${r.id}.${f.id}"]`).value.trim()]).filter(([,v])=>v);
-    if(o.use&&!got.length){note(r.fields[0].type==='text'?`${r.fields[0].label}를 적어 주세요`:'숫자를 적어 주세요');li.querySelector('[data-f]').focus();return;}
+    if(o.use&&o.id!=='say'&&!got.length){note(r.fields[0].type==='text'?`${r.fields[0].label}를 적어 주세요`:'숫자를 적어 주세요');li.querySelector('[data-f]').focus();return;}
+    let text=replyText(o,got);
+    if(o.id==='say'){const box=li.querySelector('textarea'),v=box.value.trim();if(!v){note('하실 말을 적어 주세요');box.focus();return;}text=[text,v].filter(Boolean).join(' / ');}
     busy(true);note('보내는 중');
     try{
       const key='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-      const res=await fetch(await auth.dbUrl(`${ANSWERS}/${key}`),{method:'PUT',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({ask:r.id,title:r.title||r.text,pick:o.id,text:replyText(o,got),at:{'.sv':'timestamp'},uid:me.uid,email:me.email})});
+      const res=await fetch(await auth.dbUrl(`${ANSWERS}/${key}`),{method:'PUT',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify({ask:r.id,title:r.title||r.text,pick:o.id,text,at:{'.sv':'timestamp'},uid:me.uid,email:me.email})});
       if(!res.ok)throw Error(String(res.status));
-      all={...all,[key]:await res.json()};redo.delete(r.id);draw(true);
+      all={...all,[key]:await res.json()};ui.redo.delete(r.id);ui.free.delete(r.id);li.querySelectorAll('[data-f]').forEach(x=>{x.value='';});draw(true);
     }catch{busy(false);note('보내지 못했어요. 다시 눌러 주세요.');}
   }
-  const click=e=>{const b=e.target.closest?.('button');if(!b||b.disabled)return;if('pick' in b.dataset)pick(b);else if('again' in b.dataset){redo.add(b.closest('[data-ask]').dataset.ask);draw(true);}};
+  const click=e=>{const b=e.target.closest?.('button');if(!b||b.disabled)return;if('pick' in b.dataset)pick(b);else{const id=b.closest('[data-ask]')?.dataset.ask;if('again' in b.dataset){ui.redo.add(id);draw(true);}else if('free' in b.dataset){ui.free.has(id)?ui.free.delete(id):ui.free.add(id);draw(true);if(ui.free.has(id))host.querySelector(`[data-f="${id}.say"]`).focus();}}};
   const input=e=>{if(e.target.matches('[data-f][inputmode=decimal]'))e.target.value=e.target.value.replace(/[^0-9.]/g,'');};
   host.addEventListener('click',click);host.addEventListener('input',input);
   const again=()=>{if(!document.hidden&&auth?.current())load();};
