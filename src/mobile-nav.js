@@ -11,7 +11,7 @@
   }
   // 2026-12-25 사장님 "필요한 것만 두고 나머진 빼고" — 뺀 화면의 주소와 자료는 그대로다. PC 메뉴(departments.js DAILY)와 같은 목록.
   const menus = [
-    ['', [['운영 홈','index.html'],['상품','products.html'],['라벨 · 가격표','labels.html'],['재무','finance.html'],['계좌별','bank.html'],['장부 확인','finance.html#fin-needs'],['광고','ads.html'],['레터','letter-hub.html'],['설정','settings.html']]]
+    ['', [['운영 홈','index.html'],['상품','products.html'],['라벨 · 가격표','labels.html'],['재무','finance.html'],['계좌별','bank.html'],['장부 확인','finance.html#fin-needs'],['손님 · 광고','ads.html'],['레터','letter-hub.html'],['설정','settings.html']]]
   ];
   const icons={stock:'m12 3 9 9-9 9-9-9Z M12 7v10M7 12h10',home:'M3 10 12 3l9 7M5 9v11h5v-6h4v6h5V9',ledger:'M5 3h14v18H5z M8 8h8M8 12h8M8 16h8',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',task:'M4 5h16v15H4z M8 9h8M8 13h8M8 17h5',all:'M4 6h16M4 12h16M4 18h16'};
   const tabs=[['home','홈'],['ledger','장부'],['stock','상품'],['bell','알림'],['all','전체']];

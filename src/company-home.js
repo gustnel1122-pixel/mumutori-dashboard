@@ -1,6 +1,7 @@
 // 운영 홈 첫 화면 = 회사(2026-12-26). 부서 일곱 곳이 오늘 한 일과 막힌 일을 PC 프로그램이 5분마다 한 장(hub/companyToday/current)에 올린다.
 // 결재함과 제안함은 여기서 바로 누른다(사장님 12/26). 고른 답 한 줄만 hub/companyAnswers에 저장되고, PC의 총괄이 읽고 판단한다.
 // 자료가 30분 넘게 안 오면 숨기지 않고 맨 위에 빨갛게 알린다.
+import {lineList} from './insight.js';
 const PATH='hub/companyToday/current', ANSWERS='hub/companyAnswers', STALE_MIN=30, BUILD=globalThis.document?.body?.dataset.build||'';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>typeof v==='string'?v:Number(v).toLocaleString('ko-KR');
@@ -57,6 +58,8 @@ function team(t,doc,open){
   </section>`;
 }
 const list=(rows,cells)=>rows.length?`<ul class="ht-list">${rows.map(r=>`<li>${cells(r)}</li>`).join('')}</ul>`:'<p class="ht-none">없음</p>';
+// 손님과 광고(사장님 12/26 11:03): 어제까지의 손님 수와 알게 된 것 세 줄. 나머지는 광고 화면에.
+const look=v=>v?`<section class="co-look" id="co-look"><h2 class="co-title">손님과 광고<a href="ads.html">다 보기</a></h2><div><ul class="iv-nums"><li><span>${day(v.through)} 온 손님</span><b>${num(v.yday)}<em>명</em></b></li><li><span>7일 방문</span><b>${num(v.free)}<em>번</em></b><small>그 전 ${num(v.freePrev)}번, 광고 뺌</small></li><li><span>7일 주문</span><b>${num(v.orders)}<em>건</em></b><small>그 전 ${num(v.ordersPrev)}건</small></li></ul>${lineList(v.lines||[])}</div></section>`:'';
 // Firebase는 빈 목록([])을 저장하지 않고 지운다. 비어 있던 칸을 다시 채워 넣고 그린다.
 const choice=r=>({...r,options:r.options||[],fields:r.fields||[]});
 const filled=doc=>({...doc,asks:(doc.asks||[]).map(choice),proposals:(doc.proposals||[]).map(choice),home:{...doc.home,sales:doc.home.sales||[],best:doc.home.best||[],stock:{out:doc.home.stock?.out||[],soon:doc.home.stock?.soon||[]}},
@@ -73,6 +76,7 @@ export function renderCompany(raw,now=Date.now(),open,all,ui){
       <ul>${sales.map(r=>`<li><span>${esc(r.name)}<small>${r.est?`${day(r.through)} 뒤는 팔린 개수로 셈`:day(r.through)+'까지'}</small></span><b>${r.est?'약 ':''}${num(r.won+(r.est||0))}원</b></li>`).join('')}</ul>
       <h2>${month}월 쓴 돈</h2><p class="ht-big">${num(spend.r.amountKrw)}<em>원</em></p><small>${day(doc.home.spendThrough)}까지 장부에 적힌 것</small></section>
   </div>
+  ${look(doc.look)}
   <h2 class="co-title">부서</h2><div class="co-teams">${doc.teams.map(t=>team(t,doc,open)).join('')}</div>
   <section class="co-props"><h2 class="co-title">올라온 제안<small>2주 안에 올라온 것</small></h2>${doc.proposals.length?`<ul>${doc.proposals.map(p=>`<li data-ask="${esc(p.id)}">${faces[p.team]?face(faces[p.team].face,40,faces[p.team].name):''}<div><b>${esc(p.title)}</b><p>${esc(p.text)}</p></div><time>${day(p.day)}</time><div class="co-do">${link(p.link)?`<a href="${esc(p.link)}" target="_blank" rel="noopener">보기</a>`:''}${answer(p)}</div></li>`).join('')}</ul>`:'<p class="ht-none">없음</p>'}</section>
   <div class="ht-grid co-stock">

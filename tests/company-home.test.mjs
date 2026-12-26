@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {renderCompany,replyText,teamState,summary} from '../src/company-home.js';
-import {renderAdsDaily} from '../src/ads-daily.js';
+import {renderInsight} from '../src/insight.js';
 import {DEPARTMENTS,menuGroups,hrefFor} from '../src/departments.js';
 const row=(state,at='9:00',line='')=>({name:'일',at,state,line});
 const team=(id,now,extra={})=>({id,name:id+'팀',face:'rice',job:'',links:[],num:null,now,last:[],did:[],lastDid:[],week:[['2025-01-03',1,2]],next:{day:'2025-01-04',at:'17:50',name:'마감'},people:false,...extra});
@@ -11,6 +11,7 @@ const doc={version:1,at:'2025-01-04T12:00:00+09:00',day:'2025-01-04',yday:'2025-
  home:{month:'2025-01',sales:[{name:'매장',won:3000,through:'2025-01-02',est:500},{name:'자사몰',won:1000,through:'2025-01-03'}],spend:{r:{amountKrw:500},needs:0},spendThrough:'2025-01-03',stock:{out:[{name:'가',left:0,sold:4}],soon:[]},best:[{name:'나',sold:9,left:30}],soldThrough:'2025-01-03'}};
 const ui=(redo=[],free=[])=>({redo:new Set(redo),free:new Set(free)});
 const at=m=>Date.parse(doc.at)+m*6e4;
+const prune=v=>{if(Array.isArray(v)){const a=v.map(prune);return a.length?a:undefined;}if(v&&typeof v==='object'){const o=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,prune(x)]).filter(([,x])=>x!==undefined&&x!==null));return Object.keys(o).length?o:undefined;}return v;};
 test('부서 상태: 출근 전 · 일하는 중 · 막힘 · 끝',()=>{
   const s=rows=>teamState(team('x',rows),doc.day).text;
   assert.equal(s([row('wait','17:50')]),'17:50 출근');assert.equal(s([row('done'),row('wait')]),'다음 일 17:50');assert.equal(s([row('run')]),'일하는 중');
@@ -39,16 +40,30 @@ test('결재함에서 바로 고르고, 보낸 답과 총괄이 읽은 때를 �
   assert.equal(replyText(ask.options[0],[['고추','49'],['걍빵','50']]),'고추 49, 걍빵 50');assert.equal(replyText({say:'올려',use:true},[['아이디','x']]),'올려, 아이디 x');
 });
 test('저장소가 빈 목록과 빈 값을 지우고 돌려줘도 똑같이 그린다',()=>{
-  const prune=v=>{if(Array.isArray(v)){const a=v.map(prune);return a.length?a:undefined;}if(v&&typeof v==='object'){const o=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,prune(x)]).filter(([,x])=>x!==undefined&&x!==null));return Object.keys(o).length?o:undefined;}return v;};
   for(const d of [doc,{...doc,asks:[],proposals:[],home:{...doc.home,best:[],stock:{out:[],soon:[]}}}])assert.equal(renderCompany(prune(d),at(1)),renderCompany(d,at(1)));
 });
 test('자료가 30분 넘게 안 오면 멈췄다고 알린다',()=>{
   assert.doesNotMatch(renderCompany(doc,at(29)),/멈췄어요/);assert.match(renderCompany(doc,at(31)),/co-stale">자료가 멈췄어요/);
 });
-test('광고 표는 돈을 쓴 채널만, 0원과 자료 없음을 다르게 보여 준다',()=>{
-  const html=renderAdsDaily({'2025-01-03':{naver_powerlink:{spend:100,clicks:3,currency:'KRW'}},'2025-01-02':{naver_powerlink:{spend:0,clicks:0}}},Date.parse('2025-01-04T03:00:00Z'));
-  assert.match(html,/파워링크/);assert.doesNotMatch(html,/인스타/);assert.match(html,/>0원</);assert.match(html,/>·</);
-  assert.match(renderAdsDaily(null,at(0)),/쓴 광고비가 없어요/);
+const insight={version:1,at:new Date(at(0)).toISOString(),through:'2025-01-02',week:['2024-12-27','2025-01-02'],visits:{people:9,yday:3,free:30,freePrev:20,ad:0,adPrev:5,orders:1,ordersPrev:0,newPct:60,phonePct:80,region:[['서울',5]]},
+  days:Array.from({length:28},(_,i)=>({d:new Date(Date.UTC(2024,11,6+i)).toISOString().slice(0,10),free:i+1,ad:0,orders:0})),from:[{name:'<b>인스타',n:20,prev:10,n4:100,buy4:2,ad:false}],funnel:[['들어옴',30],['상품을 봄',10]],goods:[{name:'감자',seen:5,cart:0,buy:0,left:null}],hours:Array(24).fill(0),words:[],
+  ads:[{id:'nshop',name:'네이버 쇼핑검색',on:true,budget:10000,cur:'KRW',days:[{d:'2025-01-02',spend:0,seen:0,clicks:0}],buy7:null,dark:'2025-01-01',last:null},{id:'insta',name:'인스타 광고',on:false,cur:'USD',days:[],buy7:0,dark:null,last:'2024-12-16'}],lines:[{id:'x',bad:true,t:'<i>안 보여요',why:'까닭',todo:'고치기',who:'마케팅팀'}]};
+test('손님과 광고: 켜졌는데 안 보이는 광고와 못 센 구매를 그대로 말하고, 글자를 안전하게 넣는다',()=>{
+  const html=renderInsight(insight,at(0));
+  assert.match(html,/켜졌는데 안 보임/);assert.match(html,/아직 못 셈/);assert.match(html,/쉬는 중, 12\/16까지 씀/);assert.match(html,/마케팅팀이 할 일/);
+  assert.match(html,/&lt;b&gt;인스타/);assert.match(html,/&lt;i&gt;안 보여요/);assert.doesNotMatch(html,/<b>인스타<|undefined|NaN/);
+  const cols=html.match(/<table class="iv-from">([\s\S]*?)<\/table>/)[1].split('</tr>');
+  assert.equal(cols[0].match(/<th[ >]/g).length,cols[1].match(/<t[hd][ >]/g).length,'머리와 줄의 칸 수');
+  assert.equal(renderInsight(prune(insight),at(0)),html);
+});
+test('손님과 광고: 자료가 8시간 넘게 안 오면 멈췄다고 알린다',()=>{
+  assert.doesNotMatch(renderInsight(insight,at(0)),/멈췄어요/);assert.match(renderInsight(insight,at(60*9)),/자료가 멈췄어요/);
+});
+test('운영 홈에 손님과 광고 한 칸이 있고, 자료가 없으면 그리지 않는다',()=>{
+  const look={through:'2025-01-02',yday:3,free:30,freePrev:20,orders:1,ordersPrev:0,lines:insight.lines};
+  const html=renderCompany({...doc,look},at(1));
+  assert.match(html,/id="co-look"/);assert.match(html,/href="ads.html">다 보기/);assert.match(html,/&lt;i&gt;안 보여요/);
+  assert.doesNotMatch(renderCompany(doc,at(1)),/co-look/);
 });
 test('메뉴는 일곱 개, 휴대폰 메뉴도 같은 화면이고 뺀 화면의 파일은 남아 있다',()=>{
   const {daily}=menuGroups(),read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
