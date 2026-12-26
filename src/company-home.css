@@ -60,5 +60,5 @@
  .co-team header{grid-template-columns:56px minmax(0,1fr) auto}.co-team header em{grid-column:3;grid-row:1/3;text-align:right}
  .co-work ul li{grid-template-columns:minmax(0,1fr);gap:1px}.co-work ol li{grid-template-columns:42px minmax(0,1fr) 44px}.co-work ol span{grid-column:2/-1;grid-row:2;color:#5d6d64}.co-work ol .wait span{display:none}.co-work summary{min-height:44px}
  .co-asks li div>a,.co-do>a,.co-links a,.co-asks li div>button,.co-do>button{min-height:44px}.co-in{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}.co-in label{justify-content:space-between}.co-in .long{grid-column:1/-1}.co-in .long input{flex:1;width:auto}
- .co-props li{grid-template-columns:40px minmax(0,1fr) auto;gap:6px 12px}.co-do{grid-column:2/-1;justify-content:flex-start;min-width:0}
+ .co-props li{grid-template-columns:40px minmax(0,1fr) auto;gap:6px 12px}.co-do{grid-column:2/-1;justify-content:flex-start;min-width:0;flex-wrap:wrap}.co-do .co-in{width:100%}
 }
