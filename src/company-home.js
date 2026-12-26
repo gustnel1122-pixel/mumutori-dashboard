@@ -31,7 +31,7 @@ const face=(id,size,alt='')=>`<img src="src/company/${esc(id)}.webp?v=${esc(BUIL
 // 그 줄이 생긴 뒤에 누른 마지막 답. 다시 여쭌 줄(since가 새로움)은 다시 비어 보인다.
 export const answersFor=(all,rows)=>Object.fromEntries(rows.flatMap(r=>{const a=Object.values(all||{}).filter(a=>a?.ask===r.id&&a.at>(r.since||0)).sort((x,y)=>y.at-x.at)[0];return a?[[r.id,a]]:[];}));
 // 다시 여쭌 줄에는 지난번에 쓰신 말과 총괄 답을 사흘 동안 같이 보여 준다. 답만 하고 사라지면 읽었는지 알 수 없다(사장님 12/26 "너가 언제 어떻게 보는거야?").
-export const pastFor=(all,rows)=>Object.fromEntries(rows.flatMap(r=>{const a=Object.values(all||{}).filter(a=>a?.reply&&(a.ask===r.id||a.ask===r.was)&&a.at<=(r.since||0)&&a.at>r.since-2592e5).sort((x,y)=>y.at-x.at)[0];return a?[[r.id,a]]:[];}));
+export const pastFor=(all,rows)=>Object.fromEntries(rows.flatMap(r=>{const a=Object.values(all||{}).filter(a=>a?.reply&&(a.ask===r.id?a.at<=(r.since||0):r.was&&a.ask===r.was)&&a.at>(r.since||a.at)-2592e5).sort((x,y)=>y.at-x.at)[0];return a?[[r.id,a]]:[];}));
 export function replyText(option,got){return [option.say,option.use&&got.map(([l,v])=>`${l} ${v}`).join(', ')].filter(Boolean).join(', ').slice(0,200);}
 // 고를 말이 마땅치 않을 때 어느 줄에서나 직접 쓴다(사장님 12/26). 맨 아래 한 줄은 아무 말이나 남기는 칸이다.
 const TALK={id:'talk',text:'총괄에게 하실 말',options:[],fields:[]};

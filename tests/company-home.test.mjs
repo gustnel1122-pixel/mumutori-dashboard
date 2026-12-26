@@ -69,7 +69,7 @@ test('다시 여쭌 줄에는 지난번에 쓰신 말과 총괄 답이 같이 �
   const ask={id:'q',text:'장부',why:'',options:[{id:'y',label:'네',say:'네'}]},row={...ask,since:1000},all={a:{ask:ask.id,text:'왜몰라?',at:900,reply:'<b>채웠어요',seen:950}};
   const html=renderCompany({...doc,asks:[row]},at(1),undefined,all);
   assert.match(html,/co-was"><b>왜몰라\?<\/b><span>총괄: &lt;b&gt;채웠어요/);assert.match(html,/data-pick/);
-  assert.match(renderCompany({...doc,asks:[{...row,id:'new',was:ask.id}]},at(1),undefined,all),/co-was/);
+  assert.match(renderCompany({...doc,asks:[{...row,id:'new',was:ask.id,since:800}]},at(1),undefined,all),/co-was/);
   assert.doesNotMatch(renderCompany({...doc,asks:[{...row,since:1000+2592e5+1}]},at(1),undefined,all),/co-was/);
 });
 test('손님과 광고: 자료가 8시간 넘게 안 오면 멈췄다고 알린다',()=>{
