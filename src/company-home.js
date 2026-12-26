@@ -46,7 +46,11 @@ function team(t,doc,open){
   </section>`;
 }
 const list=(rows,cells)=>rows.length?`<ul class="ht-list">${rows.map(r=>`<li>${cells(r)}</li>`).join('')}</ul>`:'<p class="ht-none">없음</p>';
-export function renderCompany(doc,now=Date.now(),open){
+// Firebase는 빈 목록([])을 저장하지 않고 지운다. 비어 있던 칸을 다시 채워 넣고 그린다.
+const filled=doc=>({...doc,asks:doc.asks||[],proposals:doc.proposals||[],home:{...doc.home,sales:doc.home.sales||[],best:doc.home.best||[],stock:{out:doc.home.stock?.out||[],soon:doc.home.stock?.soon||[]}},
+  teams:doc.teams.map(t=>({...t,links:t.links||[],now:t.now||[],last:t.last||[],did:t.did||[],lastDid:t.lastDid||[],week:t.week||[]}))});
+export function renderCompany(raw,now=Date.now(),open){
+  const doc=filled(raw);
   const {sales,spend,stock,best}=doc.home,total=sales.reduce((s,r)=>s+r.won+(r.est||0),0),about=sales.some(r=>r.est)?'<em>약</em> ':'',stale=staleMinutes(doc,now)>STALE_MIN,month=+doc.home.month.slice(5);
   const [,m,d]=doc.day.split('-').map(Number),faces=Object.fromEntries(doc.teams.map(t=>[t.id,t]));
   return `<header class="co-head"><h1>${m}월 ${d}일 ${weekday(doc.day)}요일</h1><p>${esc(summary(doc))}</p><span class="${stale?'co-stale':''}">${stale?`자료가 멈췄어요. 마지막 ${doc.day===new Date(now+324e5).toISOString().slice(0,10)?'':day(doc.at)+' '}`:''}${clock(doc.at)}${stale?'':' 기준'}</span>${link(doc.board)?`<a class="co-talk" href="${esc(doc.board)}" target="_blank" rel="noopener">총괄에게 말하기</a>`:''}</header>

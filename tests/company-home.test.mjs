@@ -23,6 +23,10 @@ test('막힌 일이 앞에 오고, 돈은 셈한 값이면 약이라 쓰고, 글
   const html=renderCompany(doc,at(1));
   assert.match(html,/로그인이 풀려 못 함/);assert.match(html,/<em>약<\/em> 4,500<em>원/);assert.match(html,/약 3,500원/);assert.match(html,/&lt;b&gt;정하기/);assert.doesNotMatch(html,/javascript:/);assert.match(html,/https:\/\/drive\.google\.com\/x/);
 });
+test('저장소가 빈 목록과 빈 값을 지우고 돌려줘도 똑같이 그린다',()=>{
+  const prune=v=>{if(Array.isArray(v)){const a=v.map(prune);return a.length?a:undefined;}if(v&&typeof v==='object'){const o=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,prune(x)]).filter(([,x])=>x!==undefined&&x!==null));return Object.keys(o).length?o:undefined;}return v;};
+  for(const d of [doc,{...doc,asks:[],proposals:[],home:{...doc.home,best:[],stock:{out:[],soon:[]}}}])assert.equal(renderCompany(prune(d),at(1)),renderCompany(d,at(1)));
+});
 test('자료가 30분 넘게 안 오면 멈췄다고 알린다',()=>{
   assert.doesNotMatch(renderCompany(doc,at(29)),/멈췄어요/);assert.match(renderCompany(doc,at(31)),/co-stale">자료가 멈췄어요/);
 });
