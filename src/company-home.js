@@ -26,7 +26,7 @@ export function summary(doc){
   return rows.some(r=>r.state!=='wait')?say('오늘',rows):'아직 출근 전이에요. '+say('어제',doc.teams.flatMap(t=>t.last));
 }
 const face=(id,size,alt='')=>`<img src="src/company/${esc(id)}.webp?v=${esc(BUILD)}" width="${size}" height="${size}" alt="${esc(alt)}">`;
-const say=(word,board)=>!word?'':`<span class="co-say">${board?`<a href="${esc(board)}" target="_blank" rel="noopener">보고판</a>`:'보고판'}에 <b>${esc(word)}</b></span>`;
+const say=(word,board)=>!word?'':`<span class="co-say">${board?`<a href="${esc(board)}" target="_blank" rel="noopener">보고판에</a>`:"보고판에"} <b>${esc(word)}</b></span>`;
 const minutes=r=>{const [h,m]=r.at.split(':');return h*60+ +m;}, byTime=(a,b)=>minutes(a)-minutes(b);
 const WORD={done:'끝',part:'일부',stuck:'막힘',miss:'안 됨',run:'하는 중',wait:'예정'};
 const shift=r=>`<li class="${esc(r.state)}"><time>${esc(r.at)}</time><b>${esc(r.name)}</b><span>${esc(r.line)}</span><i>${WORD[r.state]||''}</i></li>`;
