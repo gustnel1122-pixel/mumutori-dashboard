@@ -72,6 +72,14 @@ test('다시 여쭌 줄에는 지난번에 쓰신 말과 총괄 답이 같이 �
   assert.match(renderCompany({...doc,asks:[{...row,id:'new',was:ask.id,since:800}]},at(1),undefined,all),/co-was/);
   assert.doesNotMatch(renderCompany({...doc,asks:[{...row,since:1000+2592e5+1}]},at(1),undefined,all),/co-was/);
 });
+test('빠진 줄에 쓰신 말과 총괄 답은 이틀 동안 결재함 아래에 남는다',()=>{
+  const one=x=>({ask:'gone',title:'광고 끄기',text:'<i>관리해',at:at(0)-1000,reply:'<b>했어요',...x}),html=(all,asks=[])=>renderCompany({...doc,asks,proposals:[]},at(1),undefined,all);
+  assert.match(html({a:one()}),/답한 것 1건[\s\S]*광고 끄기<\/small><b>&lt;i&gt;관리해<\/b><span>총괄: &lt;b&gt;했어요/);
+  assert.match(html({a:one(),b:one({text:'다시',at:at(0)})}),/답한 것 1건[\s\S]*다시/);
+  for(const x of [{reply:undefined},{at:at(0)-1728e5-1e5},{title:undefined}])assert.doesNotMatch(html({a:one(x)}),/co-done/);
+  assert.doesNotMatch(html({a:one()},[{id:'gone',text:'광고',why:'',options:[],since:0}]),/co-done/);
+  assert.match(renderCompany({...doc,asks:[],proposals:[]},at(1),new Set(['done']),{a:one()}),/data-team="done" open/);
+});
 test('손님과 광고: 자료가 8시간 넘게 안 오면 멈췄다고 알린다',()=>{
   assert.doesNotMatch(renderInsight(insight,at(0)),/멈췄어요/);assert.match(renderInsight(insight,at(60*9)),/자료가 멈췄어요/);
 });
