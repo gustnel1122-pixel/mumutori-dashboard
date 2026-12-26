@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {renderCompany,teamState,summary} from '../src/company-home.js';
+import {renderCompany,replyText,teamState,summary} from '../src/company-home.js';
 import {renderAdsDaily} from '../src/ads-daily.js';
 import {DEPARTMENTS,menuGroups,hrefFor} from '../src/departments.js';
 const row=(state,at='9:00',line='')=>({name:'일',at,state,line});
@@ -23,10 +23,15 @@ test('막힌 일이 앞에 오고, 돈은 셈한 값이면 약이라 쓰고, 글
   const html=renderCompany(doc,at(1));
   assert.match(html,/로그인이 풀려 못 함/);assert.match(html,/<em>약<\/em> 4,500<em>원/);assert.match(html,/약 3,500원/);assert.match(html,/&lt;b&gt;정하기/);assert.doesNotMatch(html,/javascript:/);assert.match(html,/https:\/\/drive\.google\.com\/x/);
 });
-test('답하기 단추는 말을 복사할 수 있게 담고 보고판을 연다',()=>{
-  const html=renderCompany({...doc,board:'https://claude.ai/artifact/x',asks:[{text:'세기',why:'',say:'고추  식빵 ',label:'개수 답하기'},{text:'정하기',why:'',say:'재주문'},{text:'보기만',why:'',say:''}]},at(1));
-  assert.match(html,/data-word="고추  식빵 " href="https:\/\/claude\.ai\/artifact\/x"[^>]*>개수 답하기</);assert.match(html,/data-word="재주문"[^>]*>&quot;재주문&quot; 답하기</);assert.match(html,/co-how/);
-  assert.equal(html.split('co-answer').length-1,3);
+test('결재함에서 바로 고르고, 보낸 답과 총괄이 읽은 때를 그 자리에 보여 준다',()=>{
+  const ask={id:'count',text:'세기',why:'',since:1000,fields:[{id:'a',label:'고추',hint:'50',type:'number'}],options:[{id:'send',label:'개수 보내기',use:true},{id:'no',label:'안 해',say:'안 해'}]},d={...doc,asks:[ask,{id:'b',text:'보기만',why:'',href:'finance.html'}]},sent=x=>({k:{ask:'count',text:'고추 <49>',at:2000,...x}});
+  const html=renderCompany(d,at(1));
+  assert.match(html,/data-f="count\.a" placeholder="50"/);assert.match(html,/class="co-pick main" data-pick="send">개수 보내기</);assert.match(html,/결재함<small>2건/);
+  assert.match(renderCompany(d,at(1),null,sent()),/고추 &lt;49&gt;<\/b><span>[\d:]+에 보냈어요/);assert.match(renderCompany(d,at(1),null,sent()),/결재함<small>1건/);
+  assert.match(renderCompany(d,at(1),null,sent({seen:3000})),/에 읽었어요/);assert.match(renderCompany(d,at(1),null,sent({seen:3000,reply:'재고에 넣었어요'})),/총괄: 재고에 넣었어요/);
+  assert.match(renderCompany(d,at(1),null,sent(),new Set(['count'])),/data-pick="send"/);
+  assert.match(renderCompany({...d,asks:[{...ask,since:2500}]},at(1),null,sent()),/data-pick="send"/);
+  assert.equal(replyText(ask.options[0],[['고추','49'],['걍빵','50']]),'고추 49, 걍빵 50');assert.equal(replyText({say:'올려',use:true},[['아이디','x']]),'올려, 아이디 x');
 });
 test('저장소가 빈 목록과 빈 값을 지우고 돌려줘도 똑같이 그린다',()=>{
   const prune=v=>{if(Array.isArray(v)){const a=v.map(prune);return a.length?a:undefined;}if(v&&typeof v==='object'){const o=Object.fromEntries(Object.entries(v).map(([k,x])=>[k,prune(x)]).filter(([,x])=>x!==undefined&&x!==null));return Object.keys(o).length?o:undefined;}return v;};

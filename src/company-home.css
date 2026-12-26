@@ -17,11 +17,16 @@
 .co-asks h2,.co-money h2{font-size:16px;margin:0;color:#25352f}.co-asks h2 small,.co-title small{font-size:13px;font-weight:500;color:#6b7a71;margin-left:9px}
 .co-asks ol{list-style:none;margin:10px 0 0;padding:0}.co-asks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 18px;padding:13px 0;border-top:1px solid #eef2ee;align-items:center}
 .co-asks li:first-child{border-top:0}.co-asks li b{font-size:15px}.co-asks li p{grid-column:1;font-size:13px;margin:0;color:#5d6d64}.co-asks li div{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-.co-asks li div>a,.co-do>a,.co-links a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #174d3c;border-radius:6px;color:#174d3c;font-size:13px;font-weight:700;text-decoration:none;background:#fff}
+.co-asks li div>a,.co-do>a,.co-links a{white-space:nowrap;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #174d3c;border-radius:6px;color:#174d3c;font-size:13px;font-weight:700;text-decoration:none;background:#fff}
 .co-asks li div>a:hover,.co-do>a:hover,.co-links a:hover{background:#edf4ef}
-.co-say{font-size:13px;color:#5d6d64}.co-say a{color:inherit}.co-asks .co-say b,.co-say b{font-size:13px;color:#143d2f;background:#f4dc92;padding:3px 8px;border-radius:4px;margin-left:2px}
-.co-asks li div>a.co-answer,.co-do>a.co-answer{background:#f4dc92;border-color:#f4dc92;color:#143d2f}.co-asks li div>a.co-answer:hover,.co-do>a.co-answer:hover{background:#ecd07c}
-.co-how{font-size:13px;line-height:1.5;color:#5d6d64;margin:6px 0 0}
+.co-asks li div>button,.co-do>button{min-height:36px;padding:0 14px;white-space:nowrap;border:1px solid #174d3c;border-radius:6px;color:#174d3c;font-size:13px;font-weight:700;background:#fff}
+.co-asks li div>button:hover,.co-do>button:hover{background:#edf4ef}.co-asks button:focus-visible,.co-do button:focus-visible{outline:3px solid #2d6650;outline-offset:2px}
+.co-asks li div>button.main,.co-do>button.main{background:#f4dc92;border-color:#f4dc92;color:#143d2f}.co-asks li div>button.main:hover,.co-do>button.main:hover{background:#ecd07c}.co-pick:disabled{opacity:.55}
+.co-asks li.wide{grid-template-columns:minmax(0,1fr)}.co-asks li.wide div{grid-column:1;grid-row:auto;justify-content:flex-start;margin-top:6px}
+.co-in{border:0;margin:0 0 4px;padding:0;min-width:0;width:100%;display:flex;flex-wrap:wrap;gap:10px 22px}.co-in legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.co-in label{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:14px;color:#25352f}.co-in input{width:66px;min-height:40px;border:1px solid #9fb0a4;border-radius:6px;padding:0 10px;font-size:16px;font-variant-numeric:tabular-nums;background:#fff;color:#143d2f}.co-in .long input{width:220px}.co-in input::placeholder{color:#a3b0a7}
+.co-do .co-in{width:auto;margin:0}.co-note{font-size:13px;color:#a44235;font-weight:700}.co-note:empty{display:none}
+.co-asks li p.co-sent,.co-do .co-sent{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;font-size:13px;color:#174d3c}.co-sent b{font-size:14px;background:#dcebdf;border-radius:4px;padding:4px 10px;color:#143d2f}.co-sent button{border:0;background:none;padding:0 4px;min-height:36px;color:#5d6d64;text-decoration:underline;font-size:13px}
 .co-money ul{list-style:none;margin:14px 0 22px;padding:0 0 18px;border-bottom:1px solid #e5eae5}.co-money li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;font-size:14px}
 .co-money li small{color:#6b7a71;margin-left:8px;font-size:12px}.co-money li b{font-variant-numeric:tabular-nums}.co-money>small{font-size:12px;color:#6b7a71}
 .co-money .ht-big{font-size:34px}
@@ -54,6 +59,6 @@
  .co-team{grid-template-columns:minmax(0,1fr);gap:14px;padding:18px 0}.co-side{grid-column:1;grid-template-columns:minmax(0,1fr)}
  .co-team header{grid-template-columns:56px minmax(0,1fr) auto}.co-team header em{grid-column:3;grid-row:1/3;text-align:right}
  .co-work ul li{grid-template-columns:minmax(0,1fr);gap:1px}.co-work ol li{grid-template-columns:42px minmax(0,1fr) 44px}.co-work ol span{grid-column:2/-1;grid-row:2;color:#5d6d64}.co-work ol .wait span{display:none}.co-work summary{min-height:44px}
- .co-asks li div>a,.co-do>a,.co-links a{min-height:44px}
+ .co-asks li div>a,.co-do>a,.co-links a,.co-asks li div>button,.co-do>button{min-height:44px}.co-in{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}.co-in label{justify-content:space-between}.co-in .long{grid-column:1/-1}.co-in .long input{flex:1;width:auto}
  .co-props li{grid-template-columns:40px minmax(0,1fr) auto;gap:6px 12px}.co-do{grid-column:2/-1;justify-content:flex-start;min-width:0}
 }
