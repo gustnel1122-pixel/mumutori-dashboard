@@ -7,6 +7,13 @@ function mentionsRoute(body,intent,id){
   if(intent==='inbox'||!String(body||'').startsWith('커뮤니티 언급 · '))return '';
   return self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(id)+'#home-mentions');
 }
+// '총괄 답 · …' opens the talk app (its own Home Screen app on this origin), also when it leads a batch.
+const TALK='총괄 답 · ';
+function talkPush(data,id){
+  const body=String(data.body||'');
+  if(!body.startsWith(TALK))return null;
+  return {title:'총괄이 답했어요',body:body.slice(TALK.length,TALK.length+180),route:self.MumutoriRoutes.safe('/mumutori-talk/?notice='+encodeURIComponent(id))};
+}
 function showAppPush(data){
   // New server payloads distinguish a locationless single item from a batch.
   // Old payloads retain conservative routing and are checked again on click.
@@ -15,6 +22,9 @@ function showAppPush(data){
   const inbox=self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+'#notifications');
   const detail=self.MumutoriRoutes.safe('/mumutori-dashboard/index.html?notice='+encodeURIComponent(validId?String(data.eventId):'')+(validId?'&detail=1':'')+'#notifications');
   const destination=typeof self.MumutoriRoutes.destination==='function'?self.MumutoriRoutes.destination(data):self.MumutoriRoutes.route(data);
+  const talk=talkPush(data,validId?String(data.eventId):'');
+  if(talk)return self.registration.showNotification(talk.title,{body:talk.body,icon:new URL('assets/icon-192.png',self.registration.scope).href,badge:new URL('assets/icon-192.png',self.registration.scope).href,
+    tag:String(data.eventId||'mumutori').slice(0,100),data:{mumutori:true,route:talk.route,intent:'route',eventId:data.eventId||'',uid:data.uid||''}});
   const mentions=mentionsRoute(data.body,intent,validId?String(data.eventId):'');
   const route=mentions?mentions:intent==='detail'?detail:intent==='inbox'?inbox:intent==='route'?(destination||inbox):(destination||detail);
   return self.registration.showNotification(String(data.title || '무무토리 알림').slice(0,80), {
