@@ -1,6 +1,6 @@
 // 손님과 광고(사장님 2026-12-26 11:03 "광고관련된 인사이트, 애널리틱스 인사이트 보는곳"): 알게 된 것 · 어디서 왔나 · 상품 앞에서 · 광고.
 // PC 프로그램 insight_today.py가 3시간마다 hub/insightToday/current에 올린 한 장을 읽기만 한다. 숫자는 로그인해야 보인다.
-const PATH='hub/insightToday/current', STALE_H=8, WEEKDAY='일월화수목금토';
+const PATH='hub/insightToday/current', STAMP='hub/stampToday/current', STALE_H=8, WEEKDAY='일월화수목금토';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>Number(v).toLocaleString('ko-KR');
 const day=v=>`${+v.slice(5,7)}/${+v.slice(8,10)}`;
@@ -44,16 +44,38 @@ export const changeCard=c=>{const wait=c.after[1]<c.full;return `<li><header><b>
   <table class="iv-vs"><thead><tr><th>100번 들어오면</th><th>바꾸기 전</th><th>바꾼 뒤</th></tr></thead><tbody>${c.goal.map(g=>`<tr><th>${esc(g.t)}</th><td>${num(g.ap)}번</td><td><b>${num(g.bp)}번</b></td></tr>`).join('')}</tbody></table>
   <p>바꾸기 전 ${day(c.before[0])}~${day(c.before[1])} ${num(c.n[0])}번, 바꾼 뒤 ${day(c.after[0])}~${day(c.after[1])} ${num(c.n[1])}번 들어온 것으로 셌어요. 광고로 온 방문은 뺐어요.${wait?` ${day(c.full)}에 2주치가 다 차요.`:''}${c.note?` ${esc(c.note)}.`:''}</p>
   ${c.seen.length?`<p>${c.seen.map(s=>`${esc(s.t)}: ${num(s.view)}번 보이고 ${num(s.click)}번 눌림`).join('<br>')}</p>`:''}</li>`;};
-export function renderInsight(raw,now=Date.now()){
-  const d=filled(raw),v=d.visits,stale=now-Date.parse(d.at)>STALE_H*36e5||d.through<kst(now-2*864e5);
+// 출석 도장(사장님 2026-12-29 13:14 "출석체크 현황표를 여기서볼수있게해줘"): 손님마다 찍은 날과 모은 개수.
+// PC 프로그램 stamp_today.py가 올린 한 장을 읽기만 한다. 손님은 회원 번호 끝 네 자리로만 온다.
+const STAMP_TOP=12;
+export function renderStamp(doc,now=Date.now()){
+  const today=kst(now),goals=doc.goals||[],won=n=>goals.reduce((w,g)=>n>=g.n?g.won:w,0);
+  const left=n=>{const g=goals.find(g=>n<g.n);return g?`${g.n}개까지 ${g.n-n}개`:'다 채움';};
+  const table=(m,upto)=>{
+    const people=m.people||[],[y,mo]=m.month.split('-').map(Number),size=new Date(Date.UTC(y,mo,0)).getUTCDate(),cols=Array.from({length:size},(_,i)=>i+1);
+    const by=cols.map(d=>people.filter(p=>p.days.includes(d)).length),top=Math.max(1,...by);
+    const row=p=>`<li><b>${esc(p.id)}</b><span class="st-days" role="img" aria-label="${p.days.join('일, ')}일에 찍음">${cols.map(d=>`<i class="${p.days.includes(d)?'on':d>upto?'no':''}"></i>`).join('')}</span><span class="st-sum"><b>${num(p.total)}개</b>${p.safe?`<small>도장 ${num(p.stamps)}, 세이프 ${num(p.safe)}</small>`:''}</span><span class="st-left">${left(p.total)}</span></li>`;
+    return `<ol class="st-list"><li class="st-head"><b>날마다</b><span class="st-days" role="img" aria-label="날마다 찍은 사람 수. 가장 많은 날 ${num(top)}명">${cols.map((d,i)=>`<i title="${mo}/${d} ${num(by[i])}명"><u style="height:${by[i]/top*100}%"></u><em>${d===1||d%5===0&&d<size?d:''}</em></i>`).join('')}</span></li>${people.slice(0,STAMP_TOP).map(row).join('')}</ol>${people.length>STAMP_TOP?`<details class="iv-table"><summary>나머지 ${num(people.length-STAMP_TOP)}명 보기</summary><ol class="st-list">${people.slice(STAMP_TOP).map(row).join('')}</ol></details>`:''}`;};
+  const [m,before]=doc.months||[];if(!m)return '';
+  const people=m.people||[],live=m.month===today.slice(0,7),d=+today.slice(8),first=goals[0]?.n||15;
+  const nums=[[`${day(today)} 찍은 분`,live?people.filter(p=>p.days.includes(d)).length:0],[`${+m.month.slice(5)}월에 찍은 분`,people.length],['이틀 이상 찍은 분',people.filter(p=>p.stamps>1).length],[`${first}개 채운 분`,people.filter(p=>p.total>=first).length]];
+  const late=now-Date.parse(doc.at)>30*36e5,paid=before?(before.people||[]).filter(p=>won(p.total)):[];
+  return `<section class="ht-card" id="iv-stamp"><h2>출석 도장<small class="${late?'ht-stale':''}">${late?'자료가 멈췄어요. ':''}${day(doc.at.slice(0,10))} ${+doc.at.slice(11,13)}시 ${+doc.at.slice(14,16)}분에 읽음</small></h2>
+    <ul class="iv-nums">${nums.map(([t,n])=>`<li><span>${t}</span><b>${num(n)}<em>명</em></b></li>`).join('')}</ul>
+    ${people.length?table(m,live?d:99):'<p class="ht-none">이번 달에 찍은 분이 아직 없어요.</p>'}
+    ${before?`<details class="iv-table"><summary>${+before.month.slice(5)}월 결과: 적립금 드릴 분 ${num(paid.length)}명${paid.length?`, 모두 ${num(paid.reduce((s,p)=>s+won(p.total),0))}원`:''}</summary>${table(before,99)}</details>`:''}
+    <p class="iv-foot">손님은 회원 번호 끝 네 자리예요. 세이프는 결제한 주문 1건마다 3개씩 붙어요.</p></section>`;
+}
+export function renderInsight(raw,now=Date.now(),stamp=null){
+  const d=filled(raw),v=d.visits,st=stamp?renderStamp(stamp,now):'',stale=now-Date.parse(d.at)>STALE_H*36e5||d.through<kst(now-2*864e5);
   return `<header class="ht-head"><h1>손님과 광고</h1><span class="${stale?'ht-stale':''}">${stale?'자료가 멈췄어요. ':''}${dated(d.through)}까지</span></header>
-  <nav class="iv-jump" aria-label="이 화면에서 찾기"><a href="#iv-come">어디서 왔나</a>${d.paths?'<a href="#iv-path">손님 길</a>':''}${d.changes.length?'<a href="#iv-change">바꾼 뒤</a>':''}<a href="#iv-naver">네이버 광고</a><a href="#iv-insta">인스타 광고</a></nav>
+  <nav class="iv-jump" aria-label="이 화면에서 찾기"><a href="#iv-come">어디서 왔나</a>${st?'<a href="#iv-stamp">출석 도장</a>':''}${d.paths?'<a href="#iv-path">손님 길</a>':''}${d.changes.length?'<a href="#iv-change">바꾼 뒤</a>':''}<a href="#iv-naver">네이버 광고</a><a href="#iv-insta">인스타 광고</a></nav>
   <section class="ht-card iv-know"><h2>알게 된 것</h2>${lineList(d.lines)}</section>
   <section class="ht-card"><h2>자사몰에 들어온 손님</h2>
     <ul class="iv-nums"><li><span>${day(d.through)} 온 손님</span><b>${num(v.yday)}<em>명</em></b></li><li><span>7일 방문, 광고 빼고</span><b>${num(v.free)}<em>번</em></b><small>${compare(v.free,v.freePrev,'번')}</small></li><li><span>7일 방문, 광고로</span><b>${num(v.ad)}<em>번</em></b><small>${compare(v.ad,v.adPrev,'번')}</small></li><li><span>7일 주문</span><b>${num(v.orders)}<em>건</em></b><small>${compare(v.orders,v.ordersPrev,'건')}</small></li></ul>
     ${chart(d.days)}
     <p class="iv-who">7일 방문 중 <b>처음 온 방문 ${v.newPct}%</b>, <b>휴대폰 ${v.phonePct}%</b>. 많이 온 곳은 ${v.region.map(([n,c])=>`${esc(n)} ${num(c)}명`).join(', ')}.</p></section>
   <section class="ht-card" id="iv-come"><h2>어디서 왔나</h2>${sources(d.from)}</section>
+  ${st}
   ${d.changes.length?`<section class="ht-card" id="iv-change"><h2>자사몰 바꾼 뒤<small>바꾸기 전과 견줌</small></h2><ul class="iv-changes">${d.changes.map(changeCard).join('')}</ul></section>`:''}
   ${d.paths?`<section class="ht-card" id="iv-path"><h2>손님 길<small>7일, 광고 빼고</small></h2>${paths(d.paths)}</section>`:''}
   <div class="ht-grid"><section class="ht-card"><h2>들어와서 살 때까지<small>7일 방문</small></h2>${funnel(d.funnel)}</section>
@@ -81,10 +103,12 @@ export function mountInsight(host){
     off=auth.onAuth(async user=>{
       if(closed)return;if(!user){say('로그인하면 보여요.',auth.signIn);return;}
       try{
-        const r=await fetch(await auth.dbUrl(PATH),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(closed)return;
+        const get=async p=>fetch(await auth.dbUrl(p),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+        const [r,stamp]=await Promise.all([get(PATH),get(STAMP).then(s=>s.ok?s.json():null).catch(()=>null)]);if(closed)return;
         if(r.status===401||r.status===403){say('이 계정으로는 볼 수 없어요. 운영홈에 등록된 계정으로 로그인해 주세요.',auth.signIn);return;}
         const doc=r.ok?await r.json():null;if(closed)return;if(doc?.version!==1)throw Error('load');
-        host.innerHTML=renderInsight(doc);wire(host,doc.days);
+        host.innerHTML=renderInsight(doc,Date.now(),stamp?.version===1?stamp:null);wire(host,doc.days);
+        if(/^#iv-[a-z]+$/.test(location.hash))host.querySelector(location.hash)?.scrollIntoView();
       }catch{if(!closed)say('손님과 광고 숫자를 불러오지 못했어요. 새로고침해 주세요.');}
     });
   }).catch(()=>say('로그인 도구를 불러오지 못했어요. 새로고침해 주세요.'));

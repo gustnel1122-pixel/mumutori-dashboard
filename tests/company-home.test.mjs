@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {renderCompany,replyText,teamState,summary} from '../src/company-home.js';
-import {renderInsight} from '../src/insight.js';
+import {renderInsight,renderStamp} from '../src/insight.js';
 import {DEPARTMENTS,menuGroups,hrefFor} from '../src/departments.js';
 const row=(state,at='9:00',line='')=>({name:'일',at,state,line});
 const team=(id,now,extra={})=>({id,name:id+'팀',face:'rice',job:'',links:[],num:null,now,last:[],did:[],lastDid:[],week:[['2025-01-03',1,2]],next:{day:'2025-01-04',at:'17:50',name:'마감'},people:false,...extra});
@@ -79,6 +79,17 @@ test('빠진 줄에 쓰신 말과 총괄 답은 이틀 동안 결재함 아래�
   for(const x of [{reply:undefined},{at:at(0)-1728e5-1e5},{title:undefined}])assert.doesNotMatch(html({a:one(x)}),/co-done/);
   assert.doesNotMatch(html({a:one()},[{id:'gone',text:'광고',why:'',options:[],since:0}]),/co-done/);
   assert.match(renderCompany({...doc,asks:[],proposals:[]},at(1),new Set(['done']),{a:one()}),/data-team="done" open/);
+});
+test('출석 도장: 이번 달 찍은 날과 모은 개수, 목표까지 남은 개수를 그리고 자료가 없으면 칸을 뺀다',()=>{
+  const p=(id,days,safe=0)=>({id,days,stamps:days.length,safe,total:days.length+safe});
+  const stamp={version:1,at:new Date(at(0)+9*36e5).toISOString().slice(0,19)+'+09:00',goals:[{n:15,won:3000},{n:30,won:6000}],months:[{month:'2025-01',people:[p('<b>1',[1,4],14),p('BB22',[4]),...Array.from({length:12},(_,i)=>p('C'+i,[2]))]},{month:'2024-12',people:[p('DD44',[1,2],13),p('EE55',[3],29)]}]};
+  const html=renderInsight(insight,at(0),stamp),card=html.split('id="iv-stamp"')[1].split('</section>')[0];
+  assert.match(html,/href="#iv-stamp">출석 도장/);assert.match(card,/1\/4 찍은 분<\/span><b>2<em>명/);assert.match(card,/1월에 찍은 분<\/span><b>14<em>/);
+  assert.match(card,/&lt;b&gt;1/);assert.match(card,/도장 2, 세이프 14/);assert.match(card,/30개까지 14개/);assert.match(card,/15개까지 14개/);
+  assert.match(card,/나머지 2명 보기/);assert.match(card,/12월 결과: 적립금 드릴 분 2명, 모두 9,000원/);assert.doesNotMatch(card,/undefined|NaN|자료가 멈췄/);
+  assert.match(renderStamp(stamp,at(60*40)),/자료가 멈췄어요/);
+  assert.match(renderStamp({...stamp,months:[{month:'2025-01'}]},at(0)),/아직 없어요/);
+  for(const none of [undefined,null,{version:1}])assert.doesNotMatch(renderInsight(insight,at(0),none),/iv-stamp|undefined/);
 });
 test('손님과 광고: 자료가 8시간 넘게 안 오면 멈췄다고 알린다',()=>{
   assert.doesNotMatch(renderInsight(insight,at(0)),/멈췄어요/);assert.match(renderInsight(insight,at(60*9)),/자료가 멈췄어요/);
